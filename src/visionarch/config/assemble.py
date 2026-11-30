@@ -36,6 +36,7 @@ from visionarch.core.registry import Registry
 BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.runtime.fake",
     "visionarch.tasks.fake_detector",
+    "visionarch.tasks.detection.yolox",
     "visionarch.io.sources.synthetic",
     "visionarch.io.sources.video_file",
     "visionarch.io.sinks.jsonl",
