@@ -4,6 +4,8 @@ All notable changes to `visionarch`. Format: [Keep a Changelog](https://keepacha
 versions follow [SemVer](https://semver.org/) — breaking interface changes are allowed during `0.x` and are listed
 under **Changed**. Each release closes a milestone of [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## [Unreleased] — M2 Baseline Inference
+
 ## [0.1.0] — 2026-11-30 · M1 Core Skeleton
 
 First runnable framework: a YAML config assembles a threaded pipeline that reads video or synthetic frames,

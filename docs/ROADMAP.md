@@ -4,7 +4,7 @@ Owner of milestone definitions: goal, scope, and exit criteria, and of **which m
 **Task status is not tracked here** — it lives in the GitHub issues assigned to each milestone
 ([`WORKFLOW.md`](WORKFLOW.md) §1). Release rules: [`WORKFLOW.md`](WORKFLOW.md) §6.
 
-**Current milestone: M1 — Core Skeleton**
+**Current milestone: M2 — Baseline Inference**
 
 Status values: `Proposed`, `Planned` (accepted, not started), `Active`, `Done`.
 
@@ -25,24 +25,24 @@ Exit criteria
 - Milestones M1–M6 accepted by the developer
 - Branch protection configured for `main` and `dev` (developer action — not possible through the agent's API access)
 
-## M1 — Core Skeleton · `Active`
+## M1 — Core Skeleton · `Done` (v0.1.0)
 **Goal**: the framework's contracts exist in code and a config-driven pipeline runs end to end with a fake model, on Linux and Windows CI.
 
 Scope
 - Package skeleton, tooling, CI on Linux + Windows (#3, done)
 - Coverage gates (#15, done)
 - `core` contracts for P1–P3 (`Observation`, open result kinds, `ActionResult`), contract suites, `FakeBackend` (#4, done)
-- Typed configuration and assembly through registries (#20)
-- Pipeline: packets, bounded queues, stages, runner, guard chain, per-stage metrics (#21)
-- Video-file source and JSON-lines sink (#22)
-- `visionarch run` end to end with `FakeBackend`; release `v0.1.0` (#23)
+- Typed configuration and assembly through registries (#20, done)
+- Pipeline: packets, bounded queues, stages, runner, guard chain, per-stage metrics (#21, done)
+- Video-file source and JSON-lines sink (#22, done)
+- `visionarch run` end to end with `FakeBackend`; release `v0.1.0` (#23, done)
 
 Exit criteria
 - `uv run visionarch run <config>` processes a fixture video with `FakeBackend` and writes results
 - CI green on Linux and Windows, including the end-to-end test
 - `v0.1.0` released
 
-## M2 — Baseline Inference · `Planned`
+## M2 — Baseline Inference · `Active`
 **Goal**: real models run through the pipeline on CPU and CUDA, and the first numbers are measured.
 
 Scope
