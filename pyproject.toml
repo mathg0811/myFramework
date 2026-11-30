@@ -114,3 +114,19 @@ layers = [
     "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry",
     "visionarch.core",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Production code never imports test doubles"
+type = "forbidden"
+source_modules = [
+    "visionarch.cli",
+    "visionarch.pipeline",
+    "visionarch.config",
+    "visionarch.runtime",
+    "visionarch.tasks",
+    "visionarch.io",
+    "visionarch.guardrails",
+    "visionarch.telemetry",
+    "visionarch.core",
+]
+forbidden_modules = ["visionarch.testing"]
