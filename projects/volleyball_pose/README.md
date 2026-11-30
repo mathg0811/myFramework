@@ -15,6 +15,8 @@ body's centre of mass follows a ballistic trajectory.
 ## Pipeline
 Video → person detection (YOLOX) → crops → pose (RTMPose, top-down, D-011) → guardrails → results.
 
+What the guardrails must catch: [`docs/failure-modes.md`](docs/failure-modes.md).
+
 ## Success criteria
 Milestones and exit criteria are owned by [`docs/ROADMAP.md`](../../docs/ROADMAP.md) (M2–M5). Project-specific targets
 (accuracy gain, latency budget) are fixed there when the baseline is measured.

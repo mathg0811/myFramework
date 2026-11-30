@@ -315,15 +315,25 @@ class FallbackPolicy(Protocol):
     # FallbackAction: RETRY | SWITCH_BACKEND (cuda → cpu) | USE_LAST_GOOD | EMIT_EMPTY | ABORT
 ```
 
-Default prototype guardrail set:
-| rule_id | Check | Effect |
-|---------|-------|--------|
-| `confidence_floor` | drop score < τ | refine |
-| `geometry_sanity` | bbox outside frame / inverted (x2 < x1) / zero area / abnormal aspect ratio | refine + FLAGGED |
-| `class_allowlist` | drop out-of-domain classes | refine |
-| `count_cap` | abnormally many detections (hallucination burst) | FLAGGED |
-| `person_cap` | too many persons for top-down pose (latency bound, D-011) | refine (keep top-k) + FLAGGED |
-| `numeric_sanity` | NaN/Inf outputs (typical FP16 overflow symptom) | REJECTED → fallback |
+Framework guardrail rules. Every rule exists because of at least one failure mode in [`FAILURE_MODES.md`](FAILURE_MODES.md);
+domain-specific rules (e.g. a volleyball court region) live in projects and are registered through config.
+
+| rule_id | Check | Effect | Milestone |
+|---------|-------|--------|-----------|
+| `confidence_floor` | drop detections with score < τ | refine | M2 |
+| `geometry_sanity` | bbox outside frame / inverted (x2 < x1) / zero area / abnormal aspect ratio / near-duplicate boxes (IoU > τ) | refine + FLAGGED | M2 |
+| `class_allowlist` | drop out-of-domain classes | refine | M2 |
+| `count_cap` | abnormally many detections (hallucination burst) | FLAGGED | M2 |
+| `person_cap` | too many persons for top-down pose (latency bound, D-011) | refine (keep top-k) + FLAGGED | M2 |
+| `numeric_sanity` | NaN / Inf in outputs (typical FP16 overflow symptom) | REJECTED → fallback | M2 |
+| `min_person_size` | person bbox too small for reliable keypoints | FLAGGED (low reliability) | M2 |
+| `keypoint_confidence` | per-keypoint score < τ → keypoint marked *unknown*, never guessed | refine | M2 |
+| `crop_overlap` | two person boxes overlap strongly → keypoints may mix people | FLAGGED | M5 |
+| `bone_length_consistency` | limb-length ratios outside anthropometric bounds, or a person's limb length jumps between frames | FLAGGED / refine | M5 |
+| `joint_angle_limits` | elbow / knee hyper-extension, impossible joint configurations | FLAGGED | M5 |
+| `lr_swap_check` | left/right keypoints mirrored relative to the previous frame | refine (swap back) + FLAGGED | M5 |
+| `temporal_smoothness` | keypoint jumps exceeding plausible velocity / acceleration | refine (filter) + FLAGGED | M5 |
+| `flight_trajectory` | while airborne, the centre of mass does not follow a ballistic (constant-acceleration) path | FLAGGED | M5 |
 
 ### 5.7 Error taxonomy (`core/errors.py`)
 
@@ -357,6 +367,7 @@ Top-down pose chains two models: `detector → crop persons → pose`. Draft dir
 ---
 
 ## 7. Risks & Early Warnings
+Design and engineering risks. Runtime AI failures and their defenses are catalogued in [`FAILURE_MODES.md`](FAILURE_MODES.md).
 
 | # | Risk | Mitigation |
 |---|------|------------|
