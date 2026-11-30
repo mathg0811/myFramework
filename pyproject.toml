@@ -15,7 +15,7 @@ dependencies = [
 [project.optional-dependencies]
 # Inference runtimes. Exactly one of these may be installed (both provide the `onnxruntime` module).
 cpu = ["onnxruntime>=1.20"]
-gpu = ["onnxruntime-gpu>=1.20"]
+gpu = ["onnxruntime-gpu[cuda,cudnn]>=1.21"]
 video = [
     "opencv-python-headless>=4.10",
 ]

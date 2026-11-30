@@ -92,6 +92,9 @@ class OnnxRuntimeBackend:
             raise BackendUnavailable(f"onnxruntime backend does not support {config.precision}")
         path = resolve_model_uri(config.model_uri)
         provider = _PROVIDERS[config.device]
+        if config.device is Device.CUDA and hasattr(ort, "preload_dlls"):
+            # Load CUDA / cuDNN from the nvidia-* wheels of the `gpu` extra, explicitly (ER-4).
+            ort.preload_dlls()
         if provider not in ort.get_available_providers():
             raise BackendUnavailable(
                 f"{provider} is not available in this onnxruntime build "

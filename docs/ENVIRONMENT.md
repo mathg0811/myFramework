@@ -17,11 +17,25 @@ operating rules for the GPU machine. Decisions behind them: D-001, D-008, D-010,
 | Training | **Docker image on the WSL2 backend**, GPU enabled | The training stack is version-fragile, so it is pinned in an image; the same image runs in the cloud |
 | Development shell | WSL2 (e.g. VS Code Remote) | Builds and runs the training image |
 | CPU CI | GitHub-hosted `ubuntu-latest` and `windows-latest` | Every PR |
-| GPU CI | Self-hosted runner on the reference laptop | Manual trigger or `gpu-test` label only |
+| GPU CI | Self-hosted runner on the reference laptop (`.github/workflows/gpu.yml`) | Manual trigger or `gpu-test` label only; setup in §2.1 |
+
+### 2.1 GPU runner setup (Windows laptop)
+One-time, about 10 minutes. Prerequisites: NVIDIA driver (CUDA ≥ 12 support) and Git. CUDA and cuDNN come from pip
+through the `gpu` extra and are loaded explicitly by the backend (ER-4) — no separate CUDA installation is needed.
+
+1. GitHub → repository **Settings → Actions → Runners → New self-hosted runner** → Windows, x64. Run the shown
+   download and `config.cmd` commands in PowerShell in a folder such as `C:\actions-runner`.
+2. When `config.cmd` asks for additional labels, enter **`gpu`** (`self-hosted`, `Windows`, `X64` are automatic).
+3. Start it **interactively** with `run.cmd` when you want GPU jobs, and stop it (Ctrl+C) before training — one GPU
+   job at a time (§5). Running it as a Windows service is possible but keeps the GPU shared with everything else.
+4. **Settings → Actions → General → Fork pull request workflows**: require approval for all outside collaborators.
+   The workflow also refuses pull requests from forks; revisit when collaborators join (D-008).
+5. Run: **Actions → GPU → Run workflow** (optionally with a benchmark config), or add the **`gpu-test`** label to a PR.
 
 ## 3. Toolchain
 - Python 3.11 (`.python-version`), managed with `uv`; `uv.lock` is committed and CI installs with `--locked`.
-- Runtime extras: `cpu` (onnxruntime) or `gpu` (onnxruntime-gpu) — mutually exclusive, declared as a uv conflict;
+- Runtime extras: `cpu` (onnxruntime) or `gpu` (onnxruntime-gpu with CUDA / cuDNN from pip) — mutually exclusive,
+  declared as a uv conflict;
   `video` (opencv-python-headless) for video-file sources. The dev group includes OpenCV so CI can test video I/O.
 - Development tools (ruff, mypy, pytest, import-linter, onnx for generated test models) are the `dev` dependency group,
   installed by default. CI installs `--extra cpu` so the ONNX Runtime backend is tested on every PR.

@@ -53,6 +53,8 @@ or rewrite history on a branch someone else may have pulled.
 - **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs on every PR and push to `main` / `dev`:
   `lint` (format, lint, type check, import contracts) and `test` with coverage gates on Linux and Windows.
   Required checks: `lint`, `test (ubuntu-latest)`, `test (windows-latest)`.
+- **GPU workflow** (`.github/workflows/gpu.yml`): on the self-hosted laptop runner, only by manual dispatch or the
+  `gpu-test` label; never required for merging (setup: `ENVIRONMENT.md` §2.1).
 - **Merge**: squash merge into `dev` after green CI. The developer decides when a PR is merged; an agent merges only
   when the developer has asked it to, or under a standing delegation recorded in `DECISIONS.md` (currently D-033).
 

@@ -1,0 +1,43 @@
+name: GPU
+
+# GPU tests and benchmarks on the developer's self-hosted Windows laptop (D-008, docs/ENVIRONMENT.md §2.1).
+# Never automatic: manual dispatch, or a `gpu-test` label on a same-repository pull request.
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmark_config:
+        description: "Optional benchmark config to run after the tests (path in the repository)"
+        required: false
+        default: ""
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu  # one GPU job at a time on the 6 GB GPU (docs/ENVIRONMENT.md §5)
+  cancel-in-progress: false
+
+jobs:
+  gpu:
+    name: gpu (self-hosted)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'gpu-test') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, windows, gpu]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: GPU state (driver, clocks, other GPU processes)
+        run: nvidia-smi
+      - name: Install (locked, CUDA runtime from pip)
+        run: uv sync --locked --extra gpu
+      - name: GPU tests
+        run: uv run pytest -m gpu -p no:cacheprovider
+      - name: Benchmark
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_config != '' }}
+        run: uv run visionarch run ${{ inputs.benchmark_config }} --json
