@@ -119,13 +119,14 @@ root_package = "visionarch"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Layers: cli > pipeline > modules > core"
+name = "Layers: cli > pipeline > config > modules > ops > core"
 type = "layers"
 layers = [
     "visionarch.cli",
     "visionarch.pipeline",
     "visionarch.config",
     "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry",
+    "visionarch.ops",
     "visionarch.core",
 ]
 
@@ -141,6 +142,7 @@ source_modules = [
     "visionarch.io",
     "visionarch.guardrails",
     "visionarch.telemetry",
+    "visionarch.ops",
     "visionarch.core",
 ]
 forbidden_modules = ["visionarch.testing"]

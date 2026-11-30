@@ -43,6 +43,7 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 | D-031 | Video decoding: **`opencv-python-headless`** (Apache-2.0), imported only inside the video source adapter (DP-6) | No GUI dependencies on servers and CI; resolves the open question | 2026-11-30 | Accepted |
 | D-032 | **Pipeline stage granularity**: source → predict → guard → sink; pre-processing, inference, and post-processing stay inside the task model | Only the model knows its geometry and generation loop; pipelined pre / infer / post is an M6 optimization via an optional staged contract | 2026-11-30 | Accepted |
 | D-033 | **Delegated execution through M2** (extends D-030): one PR per issue, merged by the agent on green CI; includes the model fetch tool and the GPU runner workflow | Same mode worked for M1; GPU validation and benchmarks still need the developer's laptop | 2026-11-30 | Accepted |
+| D-034 | **`visionarch.ops` layer** between the modules and `core`: pure numpy operations (box geometry, NMS, affine transforms) shared by sibling modules | `tasks` and `guardrails` both need NMS / IoU but may not import each other; `core` stays limited to contracts. Same allowlist as `core` (stdlib + numpy) | 2026-11-30 | Accepted |
 
 ## Open Questions
 | Topic | Notes | Resolve by |
