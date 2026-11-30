@@ -12,11 +12,17 @@ import hashlib
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
 from visionarch.core.backend import BACKENDS, BackendCapabilities, BackendConfig
-from visionarch.core.errors import BackendUnavailable, ContractViolation, InferenceError
+from visionarch.core.errors import (
+    BackendUnavailable,
+    ConfigError,
+    ContractViolation,
+    InferenceError,
+)
 from visionarch.core.metrics import NULL_METRICS, Metrics
 from visionarch.core.types import Device, Precision, TensorLike, TensorSpec
 
@@ -35,15 +41,50 @@ class FaultPlan:
     raise_on_calls: frozenset[int] = frozenset()
     delay_s: float = 0.0
 
+    @classmethod
+    def from_options(cls, options: Mapping[str, Any]) -> FaultPlan:
+        """Build from ``BackendConfig.options["faults"]``-style data (lists become frozensets)."""
+        unknown = set(options) - {"nan_on_calls", "raise_on_calls", "delay_s"}
+        if unknown:
+            raise ConfigError(f"unknown fault options: {sorted(unknown)}")
+        try:
+            return cls(
+                nan_on_calls=frozenset(int(i) for i in options.get("nan_on_calls", ())),
+                raise_on_calls=frozenset(int(i) for i in options.get("raise_on_calls", ())),
+                delay_s=float(options.get("delay_s", 0.0)),
+            )
+        except (TypeError, ValueError) as exc:
+            raise ConfigError(f"invalid fault options: {exc}") from None
+
+
+FAKE_MODELS: dict[str, tuple[tuple[TensorSpec, ...], tuple[TensorSpec, ...]]] = {
+    "detector": (
+        (TensorSpec("images", (-1, 3, -1, -1), np.float32),),
+        (
+            TensorSpec("boxes", (-1, 16, 4), np.float32),
+            TensorSpec("scores", (-1, 16), np.float32),
+            TensorSpec("class_ids", (-1, 16), np.int64),
+        ),
+    ),
+}
+"""Built-in fake models addressed as ``fake://<name>``: their input and output specs, as a real
+backend would read them from a model file."""
+
+FAKE_SCHEME = "fake://"
+
 
 class FakeBackend:
-    """A CPU-only backend with fixed specs and input-derived deterministic outputs.
+    """A CPU-only backend with input-derived deterministic outputs.
+
+    Specs come either from the constructor (tests) or, like a real backend, from the model:
+    ``BackendConfig.model_uri = "fake://<name>"`` selects an entry of :data:`FAKE_MODELS`.
+    ``BackendConfig.options["faults"]`` configures a :class:`FaultPlan` from config.
 
     Args:
-        input_specs: Inputs the fake model accepts.
+        input_specs: Inputs the fake model accepts (optional when loading ``fake://<name>``).
         output_specs: Outputs it produces. ``-1`` axes take the size of axis 0 of the first input
             (the batch), or 1 if the first input has no such axis.
-        faults: Optional failure injection plan.
+        faults: Failure injection plan (overridden by ``options["faults"]`` at load).
         metrics: Metrics sink; records ``backend.infer.latency_s``.
     """
 
@@ -55,14 +96,14 @@ class FakeBackend:
 
     def __init__(
         self,
-        input_specs: Sequence[TensorSpec],
-        output_specs: Sequence[TensorSpec],
+        input_specs: Sequence[TensorSpec] = (),
+        output_specs: Sequence[TensorSpec] = (),
         *,
         faults: FaultPlan | None = None,
         metrics: Metrics = NULL_METRICS,
     ) -> None:
-        if not input_specs or not output_specs:
-            raise ContractViolation("FakeBackend needs at least one input and one output spec")
+        if bool(input_specs) != bool(output_specs):
+            raise ContractViolation("FakeBackend needs both input and output specs, or neither")
         self._input_specs = tuple(input_specs)
         self._output_specs = tuple(output_specs)
         self._faults = faults or FaultPlan()
@@ -77,6 +118,23 @@ class FakeBackend:
             raise BackendUnavailable(f"FakeBackend runs on CPU only; {config.device} was requested")
         if config.precision not in self.capabilities.precisions:
             raise BackendUnavailable(f"FakeBackend does not support {config.precision}")
+        if config.model_uri.startswith(FAKE_SCHEME):
+            name = config.model_uri.removeprefix(FAKE_SCHEME)
+            if name not in FAKE_MODELS:
+                raise ConfigError(f"unknown fake model {name!r}; known: {sorted(FAKE_MODELS)}")
+            self._input_specs, self._output_specs = FAKE_MODELS[name]
+        elif not self._input_specs:
+            raise ConfigError(
+                f"FakeBackend needs specs or a 'fake://<name>' model_uri, got {config.model_uri!r}"
+            )
+        unknown = set(config.options) - {"faults"}
+        if unknown:
+            raise ConfigError(f"unknown FakeBackend options: {sorted(unknown)}")
+        if "faults" in config.options:
+            faults = config.options["faults"]
+            if not isinstance(faults, Mapping):
+                raise ConfigError("FakeBackend option 'faults' must be a mapping")
+            self._faults = FaultPlan.from_options(faults)
         self._config = config
         self._closed = False
 

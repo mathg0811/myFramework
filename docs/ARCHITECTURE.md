@@ -78,6 +78,30 @@ contract in `pyproject.toml` (ER-2). The data engine and training packages (#16)
 - **Metrics**: the runner times every stage (`stage.<name>.latency_s`) and queue depth itself, and passes the same
   `Metrics` to components that accept it (§5.8).
 
+### 3.1 Configuration and assembly
+A pipeline is described by one versioned YAML file (`config/schema.py`, D-017) and assembled in three steps:
+1. **Load** (`config/loader.py`): YAML → `PipelineConfig`; every problem becomes one `ConfigError` naming the key.
+2. **Build** (`config/assemble.py`): import the built-in plugins (missing optional dependencies are remembered and
+   explained if a component from that module is requested) and the config's `plugins`; for every section, look up
+   `type` in the matching registry and validate the other keys against the constructor's type hints (unknown,
+   missing, or ill-typed keys fail with their names). The assembler **injects** what it owns — `metrics`, and for task
+   models the **loaded `backend`** — so these are never configured. A backend is built with nothing but `metrics` and
+   receives everything else through `BackendConfig` at `load` (§5.4).
+3. **Run** (`pipeline/build.py`): `Runner` assembly checks (§3), then `run(max_observations)`.
+
+```yaml
+version: 1
+source: {type: video_file, path: data/match_01.mp4, stride: 2}
+model:
+  type: fake_detector                      # task model (registry name)
+  input_size: [320, 320]
+  backend: {type: fake, model_uri: "fake://detector", device: cpu, precision: fp32}
+guardrails: [{type: confidence_floor, threshold: 0.3}]
+fallback: {type: default, max_retries: 1}
+sinks: [{type: jsonl, path: outputs/match_01.jsonl}]
+runner: {queue_size: 8, policy: block}
+```
+
 > ⚠️ **Design warning 1 — lost preprocessing metadata**: if letterbox scale/pad does not reach post-processing, coordinates are wrong (the most common bug of this kind). Inside a task model, `PreprocessMeta` (an `ImageTransform` per stream) always travels with the batch, and a test verifies the round trip.
 >
 > ⚠️ **Design warning 2 — the GIL**: Phase 1 is thread-based. onnxruntime `run()` and OpenCV decode/resize release the GIL, so threads suffice. Python-level loops over detections hold the GIL and must be vectorized (ER-6). Windows has no `fork`, making multiprocessing expensive; process separation is a Phase 2 topic.
@@ -114,7 +138,8 @@ myFramework/
 │   │   ├── onnxruntime_backend.py#   (M2) CPU / CUDA / TensorRT EP
 │   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
-│   │   ├── common/               #   letterbox, normalize, nms (numpy)
+│   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
+│   │   ├── common/               #   letterbox.py (geometry + NCHW tensor); nms later
 │   │   ├── detection/            #   YOLOX / RT-DETR adapters
 │   │   ├── pose/                 #   RTMPose adapter (top-down)
 │   │   ├── segmentation/         #   (planned)
@@ -127,12 +152,13 @@ myFramework/
 │   │   ├── chain.py              #   GuardChain: rules + action shields
 │   │   └── fallback.py           #   DefaultFallbackPolicy
 │   ├── pipeline/
+│   │   ├── build.py              #   config → Runner; run_config(path)
 │   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
 │   │   ├── queue.py              #   BoundedQueue + backpressure policies
 │   │   └── runner.py             #   assembly checks, stage threads, fallback, shutdown, RunSummary
 │   ├── telemetry/                # Metrics implementations
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
-│   ├── config/                   # pydantic schemas + YAML loader
+│   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
 │   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
 ├── configs/                      # framework-level example presets (det_cpu.yaml, det_cuda_fp16.yaml)
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
@@ -313,7 +339,9 @@ class BackendConfig:
     options: Mapping[str, Any] = {}  # backend-specific options, isolated
 
 class InferenceBackend(Protocol):
-    """Tensors in → tensors out. Knows nothing about tasks or model semantics."""
+    """Tensors in → tensors out. Knows nothing about tasks or model semantics.
+    Constructed with no arguments besides `metrics`; model, device, precision, and options arrive via `load`,
+    so the assembler can build any backend from config (§3.1). Specs are read from the model at `load`."""
     capabilities: BackendCapabilities
     def load(self, config: BackendConfig) -> None: ...      # verifies the device actually in use (no silent fallback)
     @property

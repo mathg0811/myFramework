@@ -31,11 +31,16 @@ OUTPUTS = (
 
 
 def _fake() -> tuple[InferenceBackend, BackendConfig]:
-    return FakeBackend(INPUTS, OUTPUTS), BackendConfig(model_uri="fake://model")
+    return FakeBackend(INPUTS, OUTPUTS), BackendConfig(model_uri="inline://explicit-specs")
+
+
+def _fake_detector_preset() -> tuple[InferenceBackend, BackendConfig]:
+    return FakeBackend(), BackendConfig(model_uri="fake://detector")
 
 
 BACKEND_FACTORIES: dict[str, Callable[[], tuple[InferenceBackend, BackendConfig]]] = {
     "fake": _fake,
+    "fake-detector-preset": _fake_detector_preset,
 }
 
 

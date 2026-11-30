@@ -9,7 +9,7 @@ from visionarch.telemetry.memory import InMemoryMetrics
 
 INPUTS = (TensorSpec("x", (-1, 4), np.float32),)
 OUTPUTS = (TensorSpec("y", (-1, 2), np.float32), TensorSpec("ids", (3,), np.int32))
-CONFIG = BackendConfig(model_uri="fake://m")
+CONFIG = BackendConfig(model_uri="inline://explicit-specs")
 
 
 def _x(batch: int = 2) -> dict[str, np.ndarray]:
