@@ -28,7 +28,7 @@ reason in [`DECISIONS.md`](DECISIONS.md).
 | ID | Rule |
 |----|------|
 | **ER-1** | **Docs first.** A new or changed contract is written in `ARCHITECTURE.md` (or an ADR) before or in the same PR as the code, together with its contract tests. |
-| **ER-2** | **Dependency direction.** Imports follow the layers in `ARCHITECTURE.md` §2; siblings never import each other. `visionarch.core` imports only the standard library and numpy. Inference code never imports data-engine or training code (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py`. |
+| **ER-2** | **Dependency direction.** Imports follow the layers in `ARCHITECTURE.md` §2; siblings never import each other. `visionarch.core` imports only the standard library and numpy. Inference code never imports data-engine or training code (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py` (`core` and `ops`: stdlib + numpy only). |
 | **ER-3** | **Errors come from the taxonomy.** Raise subclasses of `VisionArchError` (`ARCHITECTURE.md` §5.10); never a bare `Exception`. |
 | **ER-4** | **Windows compatibility.** Assume `multiprocessing` spawn; use `pathlib`; never hand-parse paths or URIs (`urllib.parse` + `url2pathname` for `file:` URIs); make CUDA DLL search paths explicit; prefer Python tooling over shell scripts. |
 | **ER-5** | **Incremental delivery.** Skeleton → contracts → fake implementation → real implementation. One PR = one concern. |

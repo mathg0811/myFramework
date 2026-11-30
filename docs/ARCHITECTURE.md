@@ -35,6 +35,8 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
                     │
   modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ telemetry/      (siblings: independent)
                     │
+  shared ops     ops/                        pure numpy operations shared by modules (boxes, NMS, affine)
+                    │
   contracts      core/                       types, observations, results, Protocols, Metrics,
                                              errors, registries — stdlib + numpy only
 ```
@@ -150,8 +152,10 @@ myFramework/
 │   ├── io/
 │   │   ├── sources/              #   video_file.py (OpenCV), synthetic.py; camera / RTSP later
 │   │   └── sinks/                #   jsonl.py; video overlay later
+│   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
+│   │   └── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
 │   ├── guardrails/
-│   │   ├── rules/                #   basic.py (confidence_floor); geometry, pose physics, ... later
+│   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints); physics in M5
 │   │   ├── chain.py              #   GuardChain: rules + action shields
 │   │   └── fallback.py           #   DefaultFallbackPolicy
 │   ├── pipeline/
@@ -466,12 +470,12 @@ domain-specific rules (e.g. a volleyball court region) live in projects and are 
 | rule_id | Check | Effect | Milestone |
 |---------|-------|--------|-----------|
 | `confidence_floor` | drop detections with score < τ | refine | M1 (reference rule) |
-| `geometry_sanity` | bbox outside frame / inverted (x2 < x1) / zero area / abnormal aspect ratio / near-duplicate boxes (IoU > τ) | refine + FLAGGED | M2 |
-| `class_allowlist` | drop out-of-domain classes | refine | M2 |
+| `geometry_sanity` | inverted / outside the frame / smaller than a minimum / abnormal aspect ratio / near-duplicate (same class, IoU > τ) → removed; partially outside → clipped | refine; FLAGGED when boxes are removed | M2 |
+| `class_allowlist` | drop out-of-domain classes | refine (PASS) | M2 |
 | `count_cap` | abnormally many detections (hallucination burst) | FLAGGED | M2 |
 | `person_cap` | too many persons for top-down pose (latency bound, D-011) | refine (keep top-k) + FLAGGED | M2 |
 | `numeric_sanity` | NaN / Inf in backend outputs (typical FP16 overflow); enforced at the model boundary by `ensure_finite` → `NumericalInstability` | fallback (verdict `fallback`) | M1 |
-| `min_person_size` | person bbox too small for reliable keypoints | FLAGGED (low reliability) | M2 |
+| `min_person_size` | person bbox too small for reliable keypoints; the person is kept | FLAGGED (low reliability) | M2 |
 | `keypoint_confidence` | per-keypoint score < τ → keypoint marked *unknown*, never guessed | refine | M2 |
 | `crop_overlap` | two person boxes overlap strongly → keypoints may mix people | FLAGGED | M5 |
 | `bone_length_consistency` | limb-length ratios outside anthropometric bounds, or a person's limb length jumps between frames | FLAGGED / refine | M5 |
