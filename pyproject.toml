@@ -99,8 +99,8 @@ exclude_also = [
 ]
 
 # ---------------------------------------------------------------- import-linter
-# Dependency direction, docs/ENGINEERING.md rule 2. The core allowlist (stdlib + numpy only)
-# is enforced by tests/architecture/test_core_dependencies.py.
+# Dependency direction: ER-2 (docs/ENGINEERING.md); layers: docs/ARCHITECTURE.md §2.
+# The core allowlist (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
 [tool.importlinter]
 root_package = "visionarch"
 

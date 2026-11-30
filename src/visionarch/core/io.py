@@ -2,7 +2,7 @@
 
 Sinks receive a :class:`ResultRecord` defined here, never the pipeline's internal packet, so ``io``
 depends only
-on ``core`` (Engineering rule 2).
+on ``core`` (ER-2, `docs/ENGINEERING.md`).
 """
 
 from __future__ import annotations

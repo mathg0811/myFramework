@@ -1,10 +1,12 @@
 # Architecture & Interface Design
 
-> Owner of: extensibility principles, layers, data flow, folder structure, interfaces, risks.
-> Status: **ACCEPTED (baseline)**. Changes go through PRs with a doc diff. Decisions referenced as D-xxx are in [`DECISIONS.md`](DECISIONS.md);
-> what is built in which milestone is in [`ROADMAP.md`](ROADMAP.md).
+> Owner of: extensibility principles (P1–P6), layers and dependency direction, data flow, folder structure,
+> core contracts and conventions, guardrail rules, design risks.
+> Not here: design principles for code (`DP-n`) and testing → [`ENGINEERING.md`](ENGINEERING.md);
+> what is built when → [`ROADMAP.md`](ROADMAP.md); why a decision was made → [`DECISIONS.md`](DECISIONS.md);
+> runtime AI failures → [`FAILURE_MODES.md`](FAILURE_MODES.md).
 >
-> Pending revision: §5.11 (model graph) is designed in #8.
+> Status: **ACCEPTED**. Changes go through PRs with a doc diff (ER-1). Pending: §5.11 (model graph) is designed in #8.
 
 ---
 
@@ -25,33 +27,23 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
 ## 2. Layers & Dependency Direction
 
 ```
-                 ┌───────────────────────────────────────────────┐
-  apps / CLI     │  apps/  (run_video.py, bench.py)              │
-                 └───────────────────────┬───────────────────────┘
-                                         │ uses
-                 ┌───────────────────────▼───────────────────────┐
-  orchestration  │  pipeline/  Stage, BoundedQueue, Runner       │
-                 └──┬──────────┬──────────────┬───────────┬──────┘
-                    │          │              │           │
-         ┌──────────▼──┐ ┌─────▼──────┐ ┌─────▼─────┐ ┌───▼────────┐
-  modules│  io/        │ │  tasks/    │ │guardrails/│ │ telemetry/ │
-         │ Source/Sink │ │ TaskModel  │ │ Guard,    │ │ Metrics    │
-         │             │ │ Pre / Post │ │ Fallback  │ │ impls      │
-         └──────┬──────┘ └─────┬──────┘ └─────┬─────┘ └───┬────────┘
-                │        ┌─────▼──────┐       │           │
-                │        │  runtime/  │       │           │
-                │        │ Backend    │       │           │
-                │        │ (ORT/TRT/  │       │           │
-                │        │  Fake)     │       │           │
-                │        └─────┬──────┘       │           │
-                └──────────────┴──────┬───────┴───────────┘
-                               ┌──────▼──────┐
-  contracts                    │   core/     │  types, Protocols, Metrics contract, errors, registry
-                               │ (numpy only)│  ← no third-party dependencies
-                               └─────────────┘
+  entry          cli.py                      visionarch run <config>, --version
+                    │
+  orchestration  pipeline/                   packets, bounded queues, stages, runner
+                    │
+  assembly       config/                     typed configs → components via registries
+                    │
+  modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ telemetry/      (siblings: independent)
+                    │
+  contracts      core/                       types, observations, results, Protocols, Metrics,
+                                             errors, registries — stdlib + numpy only
 ```
 
-**Rule**: no imports against the arrows; siblings do not import each other. `tasks/` knows only the backend *Protocol*, never a concrete backend (onnxruntime, ...). Cross-cutting services (metrics) are contracts in `core` with implementations injected by the pipeline. Concrete implementations are selected through the `registry` and config.
+Each layer may import only the layers below it; siblings in the module layer never import each other. `tasks/`
+depends on the backend *contract* in `core`, never on a concrete backend; cross-cutting services (metrics) are
+contracts in `core` whose implementations the pipeline injects. The enforced form of this diagram is the import-linter
+contract in `pyproject.toml` (ER-2). The data engine and training packages (#16) sit outside this stack: they may use
+`visionarch`, and `visionarch` never imports them (P6).
 
 ---
 
@@ -85,7 +77,7 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
 myFramework/
 ├── AGENTS.md                     # agent entry point (CLAUDE.md imports it)
 ├── README.md / README.ko.md
-├── pyproject.toml                # src layout, extras: [cpu], [gpu], [dev]
+├── pyproject.toml                # src layout; runtime extras cpu | gpu; dev tools as a dependency group
 ├── docs/
 │   ├── *.md                      # VISION, ROADMAP, DECISIONS, ARCHITECTURE, ... (see AGENTS.md)
 │   ├── adr/                      # Architecture Decision Records
@@ -103,10 +95,11 @@ myFramework/
 │   │   ├── metrics.py            #   Metrics contract + no-op default
 │   │   ├── errors.py             #   error taxonomy
 │   │   └── registry.py           #   name → implementation registration / lookup
+│   ├── cli.py                    # entry point
 │   ├── runtime/                  # inference backends (tensors in → tensors out)
-│   │   ├── fake.py               #   deterministic FakeBackend (CI)
-│   │   ├── onnxruntime_backend.py#   CPU / CUDA / TensorRT EP
-│   │   └── tensorrt_backend.py   #   (Step 3) native TRT + engine cache
+│   │   ├── fake.py               #   deterministic FakeBackend + FaultPlan (CI, failure injection)
+│   │   ├── onnxruntime_backend.py#   (M2) CPU / CUDA / TensorRT EP
+│   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
 │   │   ├── common/               #   letterbox, normalize, nms (numpy)
 │   │   ├── detection/            #   YOLOX / RT-DETR adapters
@@ -125,7 +118,8 @@ myFramework/
 │   │   ├── queue.py              #   BoundedQueue + backpressure policies
 │   │   ├── stage.py              #   Stage base (thread worker)
 │   │   └── runner.py             #   assembly / start / shutdown
-│   ├── telemetry/                #   Metrics implementations: in-memory, file, exporters
+│   ├── telemetry/                # Metrics implementations
+│   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
 │   └── config/                   #   pydantic schemas + YAML loader
 ├── configs/                      # framework-level example presets (det_cpu.yaml, det_cuda_fp16.yaml)
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
@@ -134,26 +128,35 @@ myFramework/
 │       ├── data/manifests/       #   data manifests only (DATA_POLICY.md)
 │       ├── docs/                 #   project-specific docs (data collection, results)
 │       └── reports/              #   evaluation and benchmark reports
-├── training/                     # training toolkit (separate package; inference never imports it — P6)
-├── tests/
-│   ├── contract/                 # ★ shared Protocol contract suites
+├── (data engine, training)       # separate packages, layout designed in #16 (P6, D-027)
+├── tests/                        # layout and suites: ENGINEERING.md §3
+│   ├── contract/                 # ★ shared contract suites
 │   ├── unit/
-│   ├── integration/              # pipeline E2E with FakeBackend
-│   └── fixtures/                 # short test videos, golden results
+│   ├── architecture/             # structural rules (core allowlist)
+│   ├── integration/              # (M1) pipeline E2E with FakeBackend
+│   └── fixtures/                 # (M1) short test videos, golden results
 ├── benchmarks/                   # latency / throughput scripts + recorded results
 ├── tools/                        # model export, ONNX validation, engine build
 ├── docker/                       # training image (D-018), later inference images
-└── .github/workflows/            # CI: Linux + Windows × CPU; GPU on self-hosted
+└── .github/                      # CI workflow, PR template (Definition of Done), issue template
 ```
 
 ---
 
 ## 5. Core Interfaces
 
-> Contract definitions (signatures), implemented in `src/visionarch/core/` (#4). Design accepted in D-028.
-> The code is authoritative for exact signatures; this section owns the intent and the invariants.
-> All core types are immutable; numpy arrays inside them are made **read-only** at construction, so stages running
-> in different threads can share them without copying and without one stage mutating another's data.
+> Implemented in `src/visionarch/core/` (D-028). The code is authoritative for exact signatures; this section owns
+> the intent and the invariants. All core types are immutable; numpy arrays inside them are made **read-only** at
+> construction, so stages running in different threads share them without copying (DP-1).
+
+**Conventions** (apply to every contract and implementation):
+- **Coordinates**: every public box and keypoint is in *absolute pixels of the original frame* of its stream; boxes are
+  `x1, y1, x2, y2` float32. Undoing resize, letterbox, and crop is the post-processor's job (`ImageTransform`).
+- **Images**: `uint8`, `H x W x 3`, **BGR** unless the `Image.color` field says otherwise.
+- **Time**: integer nanoseconds on a named clock (`Timestamp`); durations in seconds as floats.
+- **Scores**: probabilities in `[0, 1]`. Unknown keypoints are marked by `valid = False`, never by NaN — NaN always
+  means a numeric failure (FM-RT-01).
+- **Names**: stream, output, rule, and registry names are stable identifiers; metric names are dotted (§5.8).
 
 ### 5.1 Time and basic types (`core/types.py`)
 
@@ -372,7 +375,7 @@ class ResultSink(Protocol):
     def close(self) -> None: ...
 ```
 
-Sinks depend only on `core`; they never see `pipeline` types (dependency direction, Engineering rule 2).
+Sinks depend only on `core`; they never see `pipeline` types (dependency direction, ER-2).
 
 ### 5.7 Guardrails, action shield, and fallback (`core/guard.py`)
 
@@ -487,16 +490,9 @@ Top-down pose chains two models: `detector → crop persons → pose`. Draft dir
 
 ---
 
-## 6. Test Strategy — Contract First
-
-- `tests/contract/test_backend_contract.py`: a shared suite parametrized over every `InferenceBackend`
-  (spec consistency, dtype preservation, repeat-call determinism, error after `close`, harmless warmup)
-- `tests/contract/test_result_contract.py`: parametrized over every registered result kind
-  (valid instances pass, each broken invariant raises `ContractViolation`, `to_dict` → `from_dict` round trip)
-- `tests/contract/test_observation_contract.py`: read-only arrays, spec validation, typed accessors
-- `tests/contract/test_preprocess_roundtrip.py`: letterbox → inverse round-trip error < 0.5 px
-- `tests/integration/`: pipeline E2E with `FakeBackend` and a short fixture video; verifies `obs_id` order and count
-- CI matrix: `{ubuntu, windows} × {py3.11}`, CPU only. GPU contract tests via `-m gpu` on the self-hosted runner (D-008)
+## 6. Testing
+Owned by [`ENGINEERING.md` §3](ENGINEERING.md#3-testing): test kinds, the contract suites, coverage gates, and
+failure injection with `FakeBackend`.
 
 ---
 

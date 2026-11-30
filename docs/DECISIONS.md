@@ -1,17 +1,18 @@
 # Decision Log
 
-The single record of what has been decided and why. A decision with a long rationale or rejected alternatives
-gets an ADR in `docs/adr/NNNN-<slug>.md`, linked from its row. To change a decision, add a new row that
-supersedes the old one and mark the old row `Superseded by D-xxx` — never edit history away.
+Owner of: what has been decided, why, and when; and the open questions still waiting for a decision.
+A row records the decision; the **current rule** lives in the owning document the row points to (`AGENTS.md` §4).
+A decision with a long rationale or rejected alternatives gets an ADR in `docs/adr/NNNN-<slug>.md`, linked from its row.
+To change a decision, add a new row and mark the old one `Superseded by D-xxx` — never edit history away.
 
-Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D-xxx`.
+Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D-xxx` (in whole or in part).
 
 ## Decisions
 | ID | Decision | Rationale / Notes | Date | Status |
 |----|----------|-------------------|------|--------|
 | D-001 | Primary validation targets: **Windows + NVIDIA GPU** and **CPU**, validated side by side. Jetson etc. remain possible through structure only | Absorbed by the backend and device abstractions | 2026-11-16 | Accepted |
 | D-002 | Language: **Python first, C++/CUDA later** | Lock contracts and tests in Python; replace only hot paths in Phase 2 | 2026-11-16 | Accepted |
-| D-003 | First task: **object detection**, with task-agnostic result types and model interfaces so segmentation and VLM can follow | Results are a tagged union; generative loops are abstracted at the `TaskModel` level | 2026-11-16 | Accepted |
+| D-003 | First task: **object detection**, with task-agnostic result types and model interfaces so segmentation and VLM can follow | Results are a tagged union; generative loops are abstracted at the `TaskModel` level | 2026-11-16 | Superseded by D-028 in part (results are open, registered kinds) |
 | D-004 | Primary input: **video files (reproducible tests)** | Default backpressure policy = BLOCK (lossless, deterministic). DROP policies for live sources are interface-only for now | 2026-11-16 | Accepted |
 | D-005 | Reference models: **YOLOX + RT-DETR (detection)** plus **one human pose model** | Different architectures (CNN / Transformer) and tasks prove the model-agnostic boundary. Ultralytics (AGPL-3.0) excluded | 2026-11-16 | Accepted |
 | D-006 | GPU runtime priority: **ONNX Runtime (CPU / CUDA / TensorRT EP) first**, native TensorRT backend later | Validate CPU and GPU paths with a single backend first | 2026-11-16 | Accepted |
@@ -37,10 +38,12 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 | D-026 | **Coverage gates** in CI: whole package ≥ 80 %, `visionarch.core` ≥ 90 % (branch coverage) | Makes "every feature ships with tests" enforceable; `core` is what every layer depends on | 2026-11-30 | Accepted |
 | D-027 | **Data and training are split by single responsibility**, each module behind one interface; separate packages from the inference framework, which imports neither | Same discipline as the framework: swapping a training stack or labelling tool touches one adapter. Boundaries designed in #16 | 2026-11-30 | Accepted |
 | D-028 | **Core contract design** (`docs/ARCHITECTURE.md` §5): `Observation` = named, typed streams with an `ObservationSpec` checked at assembly; **open result kinds** registered in a registry with a standard set; models return **named outputs** (`Prediction`); **mandatory `ActionShield`** for every action output (assembly fails without one); **`Metrics` contract in `core`**, implementations injected by the pipeline | Generalizes inputs and outputs for robotics / VLA (P1–P3) without cost to single-camera video; keeps the core closed to modification but open to extension; makes the safety guarantee structural; lets every layer report metrics without depending on a telemetry implementation | 2026-11-30 | Accepted |
+| D-029 | **Design principles DP-1 – DP-9** and engineering rules with stable IDs (`docs/ENGINEERING.md`); documents reference rules by ID, never by position | Gives every module and every agent the same design direction (safety, generality, extensibility, single responsibility); IDs keep references valid when documents are reorganized | 2026-11-30 | Accepted |
 
 ## Open Questions
 | Topic | Notes | Resolve by |
 |-------|-------|------------|
 | Training stack (MMPose/RTMPose vs alternatives) | MMPose/mmcv is version-fragile; pinned in the training image either way | Data/training design, M3 |
 | Annotation tool and dataset versioning | Candidates: CVAT or Label Studio; DVC or manifest-only versioning | Data/training design, M3 |
+| Video decoding library | Proposed: `opencv-python-headless` (Apache-2.0, no GUI dependencies); imported only inside the source adapter (DP-6) | Before #22 |
 | Access to academic-only datasets (e.g. SportsPose) | Requires a request from an academic address; eligibility to be confirmed against the license terms | Before M3 data collection |

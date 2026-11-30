@@ -1,5 +1,8 @@
 # Vision
 
+Owner of: why the project exists, its philosophy, what the portfolio must demonstrate, and the
+framework-vs-project concept. Agents start at [`AGENTS.md`](../AGENTS.md).
+
 ## In one sentence
 A model-agnostic, low-latency edge vision inference framework. Models are replaceable commodities;
 the real deliverables are **system architecture, interface contracts, defenses against AI uncertainty, and hardware optimization**.
@@ -17,6 +20,9 @@ extensibility. The principles that make this possible are in [`ARCHITECTURE.md` 
   guardrails before anything acts on them. *The model proposes, the system disposes.*
 - **Engineered under constraints.** Memory and latency budgets of edge hardware are design inputs, not afterthoughts.
 - **Operated like production.** Issues, branches, reviews, CI, incidents, and fixes are recorded as they happen.
+
+This philosophy is made concrete by the structural principles P1–P6 ([`ARCHITECTURE.md` §1](ARCHITECTURE.md#1-extensibility-principles))
+and the design principles DP-1 – DP-9 ([`ENGINEERING.md` §1](ENGINEERING.md#1-design-principles)).
 
 ## What the portfolio must demonstrate
 1. **Separation** — how the pipeline is decomposed and how modules run independently

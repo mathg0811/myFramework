@@ -1,6 +1,6 @@
 """Contract layer: types, observations, results, Protocols, metrics, errors, and registries.
 
-Depends on nothing but the standard library and numpy (`docs/ENGINEERING.md` rule 2).
+Depends on nothing but the standard library and numpy (ER-2, `docs/ENGINEERING.md`).
 The most used names are re-exported here; each lives in the module that owns its contract.
 """
 

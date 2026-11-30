@@ -1,31 +1,67 @@
-# Engineering Rules
+# Engineering
 
-Mandatory rules for all code in this repository. Process rules (branches, PRs) are in [`WORKFLOW.md`](WORKFLOW.md);
-architecture is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+Owner of: **design principles** for code, **engineering rules**, **testing**, and **code style**.
+Why the project exists is in [`VISION.md`](VISION.md); the structural principles P1–P6, layers, and contracts are in
+[`ARCHITECTURE.md`](ARCHITECTURE.md); how work flows (issues, branches, PRs, CI) is in [`WORKFLOW.md`](WORKFLOW.md).
 
-## 1. Rules
-1. **Docs first**: interface definition → document (`ARCHITECTURE.md` or an ADR) → contract tests → implementation.
-2. **Fixed dependency direction**: `core` ← `runtime` / `tasks` / `io` / `guardrails` ← `pipeline` ← `apps`.
-   `visionarch.core` imports no third-party package other than numpy (no onnxruntime, tensorrt, cv2, torch, ...).
-   Enforced in CI: import-linter checks the layer order (`pyproject.toml`), and
-   `tests/architecture/test_core_dependencies.py` checks the `core` allowlist (stdlib + numpy).
-3. **Contract tests are mandatory**: every Protocol has a shared suite in `tests/contract/` that all implementations must pass.
-4. **CI runs without a GPU**: the whole pipeline is validated with a deterministic `FakeBackend`. GPU tests are marked `@pytest.mark.gpu`.
-5. **Coordinate convention**: every public bbox / keypoint is in *absolute pixels of the original frame*; bboxes are xyxy float32.
-   Undoing letterbox or crop transforms is the post-processor's responsibility.
-6. **Never trust model output**: every result passes the guardrail chain before reaching sinks or business logic.
-7. **Windows compatibility**: assume `multiprocessing` spawn, use `pathlib`, make CUDA DLL search paths explicit,
-   prefer Python tooling over shell scripts.
-8. **Incremental delivery**: skeleton → contracts → fake implementation → real implementation.
-9. **No silent fallback**: if a requested device, precision, or backend is not what actually runs, raise — never degrade quietly.
-10. **Training is isolated** (principle P6): inference code never imports training code or training-only dependencies.
-11. **Language**: English only in code, comments, and docs (D-012).
+Principles and rules have **stable IDs** (`DP-n`, `ER-n`). Code, docs, and reviews cite the ID, never a position.
 
-## 2. Code Style
-Configured in `pyproject.toml`; CI fails on any violation.
-- Formatting and linting: ruff (line length 100; rule sets incl. bugbear, pyupgrade, naming, docstrings, pathlib)
-- Type checking: mypy **strict for the whole package and tests** (D-025); relax per module only with a recorded reason
-- Tests: pytest; markers `gpu` (excluded by default) and `slow`; `--strict-markers`
-- Coverage gates (branch coverage, D-026): whole package ≥ 80 %, `visionarch.core` ≥ 90 %; every feature PR ships its tests
-- Docstrings: Google style on all public APIs
-- Errors: raise from the `VisionArchError` hierarchy (`ARCHITECTURE.md` §5.10); never raise bare `Exception`
+---
+
+## 1. Design Principles
+Every module is designed against these principles (D-029). Reviews reject code that violates one without a recorded
+reason in [`DECISIONS.md`](DECISIONS.md).
+
+| ID | Principle | What it means in practice | Example in the code |
+|----|-----------|---------------------------|---------------------|
+| **DP-1** | **Invalid states are unrepresentable** | Validate in the constructor; types are immutable; arrays are read-only. Nothing downstream re-validates structure | Result kinds, `Observation`, `freeze_array` |
+| **DP-2** | **Fail fast at assembly** | Everything checkable before data flows is checked at assembly (specs, capabilities, required shields), not at frame 10,000 | `ObservationSpec.check_provided`, `require_action_shields`, `BackendConfig` |
+| **DP-3** | **Contract vs. plausibility** | A broken contract is an implementation bug → raise (`ContractViolation`). An implausible but valid model output is uncertainty → a guardrail `Verdict`. Models may be wrong; implementations may not | Inverted boxes are legal results; `geometry_sanity` flags them |
+| **DP-4** | **Nothing silent** | Every degradation, fallback, refinement, or skipped item leaves a `Verdict`, an error, or a metric with a reason. A requested device/precision that is not what runs raises | `BackendUnavailable`; a non-`PASS` verdict must state reasons |
+| **DP-5** | **Depend on contracts, inject implementations** | Modules import `core` contracts only; concrete implementations are chosen by registry name from config and injected; cross-cutting services default to no-ops | Registries, `metrics: Metrics = NULL_METRICS` |
+| **DP-6** | **Third-party libraries stay inside adapters** | onnxruntime, OpenCV, MMPose, ... are imported only in the adapter module that wraps them; only `core` types cross module boundaries | (from M2: one backend module per runtime) |
+| **DP-7** | **Pure computation, effects at the edges** | Transforms, post-processing, and guardrail rules are pure, deterministic functions of their inputs; threads, files, devices, and clocks live at the edges | `ImageTransform`, deterministic `FakeBackend` |
+| **DP-8** | **Extension = registration + contract suite** | A new backend, result kind, source, or rule is added by registering it and passing the shared contract suite — never by editing existing modules | `RESULT_KINDS` suite fails for kinds without cases |
+| **DP-9** | **Persisted data is versioned** | Anything serialized (results, manifests, reports) carries a schema version and is rejected when unsupported | `Result.schema_version` |
+
+## 2. Engineering Rules
+| ID | Rule |
+|----|------|
+| **ER-1** | **Docs first.** A new or changed contract is written in `ARCHITECTURE.md` (or an ADR) before or in the same PR as the code, together with its contract tests. |
+| **ER-2** | **Dependency direction.** Imports follow the layers in `ARCHITECTURE.md` §2; siblings never import each other. `visionarch.core` imports only the standard library and numpy. Inference code never imports data-engine or training code (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py`. |
+| **ER-3** | **Errors come from the taxonomy.** Raise subclasses of `VisionArchError` (`ARCHITECTURE.md` §5.10); never a bare `Exception`. |
+| **ER-4** | **Windows compatibility.** Assume `multiprocessing` spawn; use `pathlib`; make CUDA DLL search paths explicit; prefer Python tooling over shell scripts. |
+| **ER-5** | **Incremental delivery.** Skeleton → contracts → fake implementation → real implementation. One PR = one concern. |
+| **ER-6** | **Vectorize hot paths.** Per-frame and per-detection work uses numpy on whole arrays; Python loops over detections or keypoints hold the GIL (`ARCHITECTURE.md` §3, design warning 2). |
+
+## 3. Testing
+| Kind | Location | Purpose |
+|------|----------|---------|
+| Contract | `tests/contract/` | One shared suite per contract; every implementation must pass it (DP-8) |
+| Unit | `tests/unit/<package>/` | Module behaviour, edge cases, error paths |
+| Architecture | `tests/architecture/` | Structural rules that import-linter cannot express (`core` allowlist) |
+| Integration | `tests/integration/` | Pipeline end to end with `FakeBackend` and fixture media |
+
+Current contract suites — a new implementation joins by adding a case or factory, nothing else:
+
+| Suite | Covers | How to add an implementation |
+|-------|--------|------------------------------|
+| `test_result_contract.py` | Every registered result kind: valid instances round-trip through JSON, each broken invariant raises | Add a `KindCase` to `CASES` (the suite fails for kinds without one) |
+| `test_backend_contract.py` | Every `InferenceBackend`: output specs, determinism, input validation, warmup, close, no silent device fallback | Add a factory to `BACKEND_FACTORIES`; mark GPU-only factories `gpu` |
+| `test_observation_contract.py` | Observations and modalities: read-only zero-copy pixels, spec checks | — |
+
+Rules:
+- **Every feature PR ships its tests.** Coverage gates (branch coverage, D-026): whole package ≥ 80 %, `visionarch.core` ≥ 90 %.
+- **CI never needs a GPU.** Pipelines are tested with `FakeBackend`; its `FaultPlan` injects NaN, exceptions, and latency to
+  reproduce entries of [`FAILURE_MODES.md`](FAILURE_MODES.md). GPU tests are marked `gpu` and excluded by default.
+- **Tests are deterministic.** Fixed seeds, no wall-clock assertions except lower bounds, no network.
+- Markers: `gpu`, `slow`; `--strict-markers` rejects unknown ones.
+
+## 4. Code Style
+Configured in `pyproject.toml`; CI fails on any violation. Commands: [`ENVIRONMENT.md` §3](ENVIRONMENT.md#3-toolchain).
+- Formatting and linting: ruff, line length 100 (rule sets include bugbear, pyupgrade, naming, docstrings, pathlib).
+  Ignored with reasons in `pyproject.toml`: `D105`, `D107`, `N818`.
+- Type checking: mypy **strict for the whole package and tests** (D-025); relax per module only with a recorded reason.
+- Docstrings: Google style on every public module, class, and function; constructor arguments are documented in the class docstring.
+- Registries: register classes with `REGISTRY.add(name, Cls)` after the class body (`ARCHITECTURE.md` §5.9).
+- Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only argument (`ARCHITECTURE.md` §5.8).

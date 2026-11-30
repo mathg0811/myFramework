@@ -1,6 +1,6 @@
 """Enforce that ``visionarch.core`` imports only the standard library and numpy.
 
-docs/ENGINEERING.md rule 2. An allowlist is stricter than a list of forbidden packages:
+ER-2 in docs/ENGINEERING.md. An allowlist is stricter than a list of forbidden packages:
 any new third-party import in ``core`` fails here, not only the ones we thought of.
 """
 
