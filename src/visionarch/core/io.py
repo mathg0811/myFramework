@@ -1,0 +1,123 @@
+"""I/O contracts: observation sources and result sinks (`docs/ARCHITECTURE.md` §5.6).
+
+Sinks receive a :class:`ResultRecord` defined here, never the pipeline's internal packet, so ``io``
+depends only
+on ``core`` (Engineering rule 2).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Any, Protocol
+
+from visionarch.core.errors import ContractViolation
+from visionarch.core.guard import Verdict
+from visionarch.core.observation import Modality, Observation
+from visionarch.core.registry import Registry
+from visionarch.core.results import Prediction
+from visionarch.core.types import Timestamp
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceInfo:
+    """What a source provides.
+
+    Attributes:
+        source_id: Identifier of the source.
+        streams: Stream name → modality type; checked against each model's ``ObservationSpec``.
+        is_live: Live sources may drop data under backpressure; files never do.
+        nominal_rate_hz: Expected observation rate, if known.
+        length: Number of observations, if known.
+    """
+
+    source_id: str
+    streams: Mapping[str, type[Modality]]
+    is_live: bool = False
+    nominal_rate_hz: float | None = None
+    length: int | None = None
+
+    def __post_init__(self) -> None:
+        if not self.source_id:
+            raise ContractViolation("SourceInfo.source_id must not be empty")
+        if not self.streams:
+            raise ContractViolation("a source must provide at least one stream")
+        object.__setattr__(self, "streams", MappingProxyType(dict(self.streams)))
+
+
+class ObservationSource(Protocol):
+    """Produces observations with strictly increasing ``obs_id`` until it returns ``None``."""
+
+    info: SourceInfo
+
+    def open(self) -> None:
+        """Acquire the underlying resource."""
+        ...
+
+    def read(self) -> Observation | None:
+        """Next observation, or ``None`` at the end of the stream."""
+        ...
+
+    def close(self) -> None:
+        """Release the underlying resource."""
+        ...
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class ResultRecord:
+    """The outcome for one observation, as delivered to sinks.
+
+    Attributes:
+        obs_id: Observation id.
+        source_id: Source id.
+        t: Observation reference time.
+        model_id: Model that produced the predictions.
+        predictions: Named outputs after guardrails.
+        verdicts: Every guardrail decision, in order.
+        timings_s: Stage name → seconds.
+    """
+
+    obs_id: int
+    source_id: str
+    t: Timestamp
+    model_id: str
+    predictions: Prediction
+    verdicts: tuple[Verdict, ...] = ()
+    timings_s: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "predictions", MappingProxyType(dict(self.predictions)))
+        object.__setattr__(self, "timings_s", MappingProxyType(dict(self.timings_s)))
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to JSON-compatible data."""
+        return {
+            "obs_id": self.obs_id,
+            "source_id": self.source_id,
+            "t": {"t_ns": self.t.t_ns, "clock": self.t.clock},
+            "model_id": self.model_id,
+            "predictions": {name: r.to_dict() for name, r in self.predictions.items()},
+            "verdicts": [v.to_dict() for v in self.verdicts],
+            "timings_s": dict(self.timings_s),
+        }
+
+
+class ResultSink(Protocol):
+    """Consumes result records (JSON files, video overlays, metrics, ...)."""
+
+    def write(self, record: ResultRecord) -> None:
+        """Accept one record."""
+        ...
+
+    def flush(self) -> None:
+        """Persist buffered records."""
+        ...
+
+    def close(self) -> None:
+        """Flush and release resources."""
+        ...
+
+
+SOURCES: Registry[type[ObservationSource]] = Registry("source")
+SINKS: Registry[type[ResultSink]] = Registry("sink")
