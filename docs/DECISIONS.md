@@ -34,6 +34,8 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 | D-023 | **Failure-mode catalogue** split into framework (`docs/FAILURE_MODES.md`) and project catalogues; generic pose-physics guardrails live in the framework, domain rules (e.g. court region) in projects | Every guardrail and failure-injection test traces back to a named failure mode; projects extend without modifying the framework | 2026-11-30 | Accepted |
 | D-024 | **No release for M0**; releases start with `v0.1.0` at the end of M1 | M0 is documentation only; a release should ship code | 2026-11-30 | Accepted |
 | D-025 | Tooling baseline: `uv_build` backend, ruff, **mypy strict for the whole package and tests**, pytest, import-linter + `core` allowlist test; dev tools as a `dependency-group`, runtimes as mutually exclusive extras | Strictness is cheapest on an empty codebase; an allowlist catches any new third-party import in `core`, not only listed ones | 2026-11-30 | Accepted |
+| D-026 | **Coverage gates** in CI: whole package ≥ 80 %, `visionarch.core` ≥ 90 % (branch coverage) | Makes "every feature ships with tests" enforceable; `core` is what every layer depends on | 2026-11-30 | Accepted |
+| D-027 | **Data and training are split by single responsibility**, each module behind one interface; separate packages from the inference framework, which imports neither | Same discipline as the framework: swapping a training stack or labelling tool touches one adapter. Boundaries designed in #16 | 2026-11-30 | Accepted |
 
 ## Open Questions
 | Topic | Notes | Resolve by |
