@@ -32,3 +32,11 @@ def test_thread_safe() -> None:
     for t in threads:
         t.join()
     assert len(metrics.values("n")) == 4000
+
+
+def test_testing_doubles_round_trip() -> None:
+    from visionarch.testing import MemorySink
+
+    sink = MemorySink()
+    sink.close()
+    assert sink.flushed and sink.closed

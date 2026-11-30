@@ -14,7 +14,7 @@ from typing import Any, Protocol, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from visionarch.core.errors import ContractViolation
+from visionarch.core.errors import ContractViolation, NumericalInstability
 from visionarch.core.observation import Observation, ObservationSpec
 from visionarch.core.registry import Registry
 from visionarch.core.results import Prediction
@@ -66,6 +66,18 @@ class ImageTransform:
         """Map ``(N, 4)`` ``x1, y1, x2, y2`` boxes back to original-frame pixels."""
         b = np.asarray(boxes, np.float64).reshape(-1, 2, 2)
         return self.to_original(b).reshape(-1, 4)
+
+
+def ensure_finite(outputs: Mapping[str, TensorLike]) -> None:
+    """Raise :class:`NumericalInstability` if any floating-point output contains NaN or Inf.
+
+    Post-processors call this on raw backend outputs before building results, so a numeric failure
+    (e.g. FP16 overflow, FM-RT-01) becomes an :class:`~visionarch.core.errors.InferenceError`
+    handled by the fallback policy, instead of a ``ContractViolation`` from a result constructor.
+    """
+    for name, value in outputs.items():
+        if np.issubdtype(value.dtype, np.floating) and not np.all(np.isfinite(value)):
+            raise NumericalInstability(f"backend output {name!r} contains NaN or Inf")
 
 
 PreprocessMeta: TypeAlias = Mapping[str, ImageTransform]

@@ -50,24 +50,37 @@ contract in `pyproject.toml` (ER-2). The data engine and training packages (#16)
 ## 3. Data Flow (Runtime View)
 
 ```
- ObservationSource ──Q1──▶ Preprocess ──Q2──▶ Infer ──Q3──▶ Postprocess ──Q4──▶ Guardrails ──Q5──▶ Sink
-  (decode thread)          (letterbox,        (Backend      (decode, NMS,        (verdicts,         (json / video /
-                            normalize)         .infer)       inverse xform)       action shield,     metrics)
-                                                                                  fallback)
-
-  Inside the pipeline a Packet travels through every queue and is filled in progressively:
-  { observation, preprocess_meta, raw_outputs, predictions, verdicts, timings }
-  Sinks receive a ResultRecord (core type), never the internal Packet.
+ ObservationSource ──Q──▶ predict ──Q──▶ guard ──Q──▶ sink(s)
+  (source thread)        (TaskModel.predict   (GuardChain: rules,    (ResultRecord →
+                          + fallback policy)   action shields)        JSON lines, ...)
 ```
 
-- Q1–Q5: `BoundedQueue(maxsize, policy)` — policies: `BLOCK` (default; deterministic for file input) / `DROP_OLDEST` (live) / `DROP_NEWEST`
-- Shutdown: source EOF → `EndOfStream` sentinel propagates → stages stop in order (graceful shutdown)
-- Errors: a stage exception is wrapped per packet as `PacketError` and forwarded downstream (no whole-pipeline crash); only fatal errors stop the Runner
-- Metrics: the runner injects one `Metrics` implementation into every component and times each stage itself (§5.8)
+- **Stages** (`pipeline/runner.py`, D-032): each runs in its own thread behind a `BoundedQueue`. Pre-processing,
+  backend inference, and post-processing happen *inside* the task model, because only the model knows its own
+  geometry and generation loop (§5.5). Splitting a model into pipelined pre / infer / post threads is a later
+  optimization (M6), added as an optional staged task-model contract — not a change to this flow.
+- **Packet** (`pipeline/packet.py`): `{observation, model_id, predictions, verdicts, timings_s}`, filled in stage by
+  stage; it never leaves the pipeline. Sinks receive a `ResultRecord` (core type).
+- **Queues**: bounded, policy `BLOCK` (default; lossless and deterministic for files), `DROP_OLDEST`, or `DROP_NEWEST`;
+  every drop is counted (`queue.<name>.dropped`) and reported in the run summary. The end-of-stream marker is never dropped.
+- **Assembly checks** (DP-2): the model's `ObservationSpec` against the source, `require_action_shields`, a fallback
+  model's outputs against the primary's, at least one sink.
+- **Source errors**: a single `SourceError` skips that item and is counted; too many in a row abort the run (FM-IN-01).
+  Non-increasing `obs_id` is a `ContractViolation`.
+- **Inference errors**: the `FallbackPolicy` chooses `RETRY`, `SWITCH_BACKEND` (to the configured fallback model),
+  `USE_LAST_GOOD`, `EMIT_EMPTY`, or `ABORT`; every failure leaves a `Verdict` with `rule_id = "fallback"` (`FLAGGED` if
+  recovered, `REJECTED` if the output was lost). A hard cap of attempts per observation bounds any policy.
+  Non-finite backend outputs become `NumericalInstability` at the model boundary (`ensure_finite`, FM-RT-01).
+- **Contract breaches** (an undeclared output, a wrong result kind, an observation that breaks the spec) are fatal
+  (DP-3): the first fatal error stops every stage promptly, resources are closed, and the error is re-raised.
+- **Guard stage**: keeps the last `history_size` accepted predictions per source for temporal rules; `REJECTED`
+  outputs are removed before sinks see them.
+- **Metrics**: the runner times every stage (`stage.<name>.latency_s`) and queue depth itself, and passes the same
+  `Metrics` to components that accept it (§5.8).
 
-> ⚠️ **Design warning 1 — lost preprocessing metadata**: if letterbox scale/pad does not reach the Postprocessor, bbox coordinates are wrong (the most common bug of this kind). `PreprocessMeta` (an `ImageTransform` per stream) is therefore a mandatory packet field, and a contract test verifies the round trip.
+> ⚠️ **Design warning 1 — lost preprocessing metadata**: if letterbox scale/pad does not reach post-processing, coordinates are wrong (the most common bug of this kind). Inside a task model, `PreprocessMeta` (an `ImageTransform` per stream) always travels with the batch, and a test verifies the round trip.
 >
-> ⚠️ **Design warning 2 — the GIL**: Phase 1 is thread-based. onnxruntime `run()` and OpenCV decode/resize release the GIL, so threads suffice. Python-level NMS/post-processing loops hold the GIL and must be vectorized with numpy. Windows has no `fork`, making multiprocessing expensive; process separation is a Phase 2 topic.
+> ⚠️ **Design warning 2 — the GIL**: Phase 1 is thread-based. onnxruntime `run()` and OpenCV decode/resize release the GIL, so threads suffice. Python-level loops over detections hold the GIL and must be vectorized (ER-6). Windows has no `fork`, making multiprocessing expensive; process separation is a Phase 2 topic.
 
 ---
 
@@ -110,17 +123,17 @@ myFramework/
 │   │   ├── sources/              #   video_file.py, image_dir.py
 │   │   └── sinks/                #   json_sink.py, video_overlay_sink.py
 │   ├── guardrails/
-│   │   ├── rules/                #   confidence, geometry, class_allowlist, ...
-│   │   ├── chain.py              #   run guard chain & merge verdicts
-│   │   └── fallback.py           #   policy on backend failure
+│   │   ├── rules/                #   basic.py (confidence_floor); geometry, pose physics, ... later
+│   │   ├── chain.py              #   GuardChain: rules + action shields
+│   │   └── fallback.py           #   DefaultFallbackPolicy
 │   ├── pipeline/
 │   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
 │   │   ├── queue.py              #   BoundedQueue + backpressure policies
-│   │   ├── stage.py              #   Stage base (thread worker)
-│   │   └── runner.py             #   assembly / start / shutdown
+│   │   └── runner.py             #   assembly checks, stage threads, fallback, shutdown, RunSummary
 │   ├── telemetry/                # Metrics implementations
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
-│   └── config/                   #   pydantic schemas + YAML loader
+│   ├── config/                   # pydantic schemas + YAML loader
+│   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
 ├── configs/                      # framework-level example presets (det_cpu.yaml, det_cuda_fp16.yaml)
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
 │   └── volleyball_pose/
@@ -421,12 +434,12 @@ domain-specific rules (e.g. a volleyball court region) live in projects and are 
 
 | rule_id | Check | Effect | Milestone |
 |---------|-------|--------|-----------|
-| `confidence_floor` | drop detections with score < τ | refine | M2 |
+| `confidence_floor` | drop detections with score < τ | refine | M1 (reference rule) |
 | `geometry_sanity` | bbox outside frame / inverted (x2 < x1) / zero area / abnormal aspect ratio / near-duplicate boxes (IoU > τ) | refine + FLAGGED | M2 |
 | `class_allowlist` | drop out-of-domain classes | refine | M2 |
 | `count_cap` | abnormally many detections (hallucination burst) | FLAGGED | M2 |
 | `person_cap` | too many persons for top-down pose (latency bound, D-011) | refine (keep top-k) + FLAGGED | M2 |
-| `numeric_sanity` | NaN / Inf in outputs (typical FP16 overflow symptom) | REJECTED → fallback | M2 |
+| `numeric_sanity` | NaN / Inf in backend outputs (typical FP16 overflow); enforced at the model boundary by `ensure_finite` → `NumericalInstability` | fallback (verdict `fallback`) | M1 |
 | `min_person_size` | person bbox too small for reliable keypoints | FLAGGED (low reliability) | M2 |
 | `keypoint_confidence` | per-keypoint score < τ → keypoint marked *unknown*, never guessed | refine | M2 |
 | `crop_overlap` | two person boxes overlap strongly → keypoints may mix people | FLAGGED | M5 |

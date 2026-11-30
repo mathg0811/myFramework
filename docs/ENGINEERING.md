@@ -54,6 +54,8 @@ Rules:
 - **Every feature PR ships its tests.** Coverage gates (branch coverage, D-026): whole package ≥ 80 %, `visionarch.core` ≥ 90 %.
 - **CI never needs a GPU.** Pipelines are tested with `FakeBackend`; its `FaultPlan` injects NaN, exceptions, and latency to
   reproduce entries of [`FAILURE_MODES.md`](FAILURE_MODES.md). GPU tests are marked `gpu` and excluded by default.
+- **Reuse the public test doubles** in `visionarch.testing` (`ListSource`, `MemorySink`, `ScriptedModel`) instead of
+  writing new fakes; production code never imports them (import-linter contract).
 - **Tests are deterministic.** Fixed seeds, no wall-clock assertions except lower bounds, no network.
 - Markers: `gpu`, `slow`; `--strict-markers` rejects unknown ones.
 

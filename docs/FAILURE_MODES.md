@@ -58,7 +58,7 @@ Verdicts follow `VerdictLevel`: **PASS**, **FLAGGED** (usable but marked unrelia
 ### Runtime (`RT`)
 | ID | Failure | Symptom | Signal | Defense | Injection | Milestone |
 |----|---------|---------|--------|---------|-----------|-----------|
-| FM-RT-01 | NaN / Inf output | Non-finite numbers, typically FP16 overflow | `isfinite` check | `numeric_sanity` → REJECTED → fallback (`SWITCH_BACKEND` to FP32 / CPU, or `EMIT_EMPTY`) | `FakeBackend` emits NaN | M2 |
+| FM-RT-01 | NaN / Inf output | Non-finite numbers, typically FP16 overflow | `isfinite` check | `ensure_finite` at the model boundary → `NumericalInstability` → fallback (`SWITCH_BACKEND` to FP32 / CPU, or `EMIT_EMPTY`) | `FakeBackend` emits NaN | M1 |
 | FM-RT-02 | Silent backend downgrade | Requested CUDA, actually running on CPU | Active execution providers after load | `BackendUnavailable` at load — never silent (DP-4) | Mock provider list | M2 |
 | FM-RT-03 | Precision drift | FP16 / INT8 accuracy lower than FP32 | Accuracy regression against FP32 on the eval set | Regression gate in benchmarks; precision recorded in `model_id` | Evaluation, not unit test | M6 |
 | FM-RT-04 | Artefact / contract mismatch | Wrong input size, layout, or skeleton definition | Manifest vs. actual `TensorSpec`; skeleton id mismatch | `ConfigError` / `ContractViolation` at load (fail fast) | Manifest with a wrong spec | M1 |

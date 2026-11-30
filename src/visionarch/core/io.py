@@ -47,7 +47,12 @@ class SourceInfo:
 
 
 class ObservationSource(Protocol):
-    """Produces observations with strictly increasing ``obs_id`` until it returns ``None``."""
+    """Produces observations with strictly increasing ``obs_id`` until it returns ``None``.
+
+    ``read`` may raise :class:`~visionarch.core.errors.SourceError` for a single bad item; the next
+    ``read`` continues with the following item. The pipeline aborts after too many consecutive
+    failures (FM-IN-01).
+    """
 
     info: SourceInfo
 

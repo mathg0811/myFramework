@@ -152,3 +152,11 @@ class TestMetrics:
         assert sample.name == "stage.x"
         assert sample.value >= 0.0
         assert sample.tags == {"k": "v"}
+
+
+def test_ensure_finite() -> None:
+    from visionarch.core import NumericalInstability, ensure_finite
+
+    ensure_finite({"a": np.zeros(3, np.float32), "ids": np.array([1, 2])})
+    with pytest.raises(NumericalInstability, match="'a'"):
+        ensure_finite({"a": np.array([0.0, np.nan], np.float32)})
