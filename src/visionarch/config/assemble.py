@@ -40,6 +40,8 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.io.sources.video_file",
     "visionarch.io.sinks.jsonl",
     "visionarch.guardrails.rules.basic",
+    "visionarch.guardrails.rules.pose",
+    "visionarch.runtime.onnxruntime_backend",
     "visionarch.guardrails.fallback",
 )
 """Modules whose import registers the built-in components. Optional dependencies may be missing."""
