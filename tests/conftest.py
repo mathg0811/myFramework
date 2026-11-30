@@ -51,3 +51,36 @@ def make_video(tmp_path: Path) -> Callable[..., str]:
 @pytest.fixture
 def video_path(make_video: Callable[..., str]) -> str:
     return make_video()
+
+
+def _write_onnx(path: Path, dtype: str) -> None:
+    """A tiny model: ``y = relu(x)`` (dynamic batch) and ``shape = Shape(x)``."""
+    import onnx
+    from onnx import TensorProto, helper
+
+    elem = TensorProto.FLOAT16 if dtype == "float16" else TensorProto.FLOAT
+    graph = helper.make_graph(
+        [helper.make_node("Relu", ["x"], ["y"]), helper.make_node("Shape", ["x"], ["shape"])],
+        "tiny",
+        [helper.make_tensor_value_info("x", elem, ["batch", 4])],
+        [
+            helper.make_tensor_value_info("y", elem, ["batch", 4]),
+            helper.make_tensor_value_info("shape", TensorProto.INT64, [2]),
+        ],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 9
+    onnx.checker.check_model(model)
+    onnx.save(model, str(path))
+
+
+@pytest.fixture
+def make_onnx(tmp_path: Path) -> Callable[..., str]:
+    """Factory ``make_onnx(dtype="float32")`` returning the path of a tiny generated ONNX model."""
+
+    def make(dtype: str = "float32") -> str:
+        path = tmp_path / f"tiny-{dtype}.onnx"
+        _write_onnx(path, dtype)
+        return str(path)
+
+    return make

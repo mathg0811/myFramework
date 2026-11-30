@@ -47,7 +47,7 @@ Current contract suites — a new implementation joins by adding a case or facto
 | Suite | Covers | How to add an implementation |
 |-------|--------|------------------------------|
 | `test_result_contract.py` | Every registered result kind: valid instances round-trip through JSON, each broken invariant raises | Add a `KindCase` to `CASES` (the suite fails for kinds without one) |
-| `test_backend_contract.py` | Every `InferenceBackend`: output specs, determinism, input validation, warmup, close, no silent device fallback | Add a factory to `BACKEND_FACTORIES`; mark GPU-only factories `gpu` |
+| `test_backend_contract.py` | Every `InferenceBackend` (fake, fake preset, ONNX Runtime CPU; ONNX Runtime CUDA on the GPU runner): output specs, determinism, input validation, warmup, close, no silent device fallback | Add a factory to `BACKEND_FACTORIES`, or to `GPU_BACKEND_FACTORIES` for GPU-only cases |
 | `test_observation_contract.py` | Observations and modalities: read-only zero-copy pixels, spec checks | — |
 | `test_io_contract.py` | Every source: read before open fails, ids strictly increase, one clock, streams match `SourceInfo`, `None` at the end, reopen restarts. Every sink: write / flush / idempotent close | Add a factory to `SOURCE_FACTORIES` or `SINK_FACTORIES` |
 
@@ -58,7 +58,8 @@ Rules:
 - **Reuse the public test doubles** in `visionarch.testing` (`ListSource`, `MemorySink`, `ScriptedModel`) instead of
   writing new fakes; production code never imports them (import-linter contract).
 - **Tests are deterministic.** Fixed seeds, no wall-clock assertions except lower bounds, no network.
-- **No third-party media in the repository.** Test videos are generated at test time (`make_video` fixture).
+- **No third-party media or model files in the repository.** Test videos and ONNX models are generated at test time
+  (`make_video`, `make_onnx` fixtures).
 - Markers: `gpu`, `slow`; `--strict-markers` rejects unknown ones.
 
 ## 4. Code Style

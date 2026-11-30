@@ -23,7 +23,8 @@ operating rules for the GPU machine. Decisions behind them: D-001, D-008, D-010,
 - Python 3.11 (`.python-version`), managed with `uv`; `uv.lock` is committed and CI installs with `--locked`.
 - Runtime extras: `cpu` (onnxruntime) or `gpu` (onnxruntime-gpu) — mutually exclusive, declared as a uv conflict;
   `video` (opencv-python-headless) for video-file sources. The dev group includes OpenCV so CI can test video I/O.
-- Development tools (ruff, mypy, pytest, import-linter) are the `dev` dependency group, installed by default.
+- Development tools (ruff, mypy, pytest, import-linter, onnx for generated test models) are the `dev` dependency group,
+  installed by default. CI installs `--extra cpu` so the ONNX Runtime backend is tested on every PR.
 
 ```bash
 uv sync                 # framework + dev tools

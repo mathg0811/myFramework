@@ -30,23 +30,50 @@ OUTPUTS = (
 )
 
 
-def _fake() -> tuple[InferenceBackend, BackendConfig]:
+BackendFactory = Callable[[Callable[..., str]], tuple[InferenceBackend, BackendConfig]]
+
+
+def _fake(_: Callable[..., str]) -> tuple[InferenceBackend, BackendConfig]:
     return FakeBackend(INPUTS, OUTPUTS), BackendConfig(model_uri="inline://explicit-specs")
 
 
-def _fake_detector_preset() -> tuple[InferenceBackend, BackendConfig]:
+def _fake_detector_preset(_: Callable[..., str]) -> tuple[InferenceBackend, BackendConfig]:
     return FakeBackend(), BackendConfig(model_uri="fake://detector")
 
 
-BACKEND_FACTORIES: dict[str, Callable[[], tuple[InferenceBackend, BackendConfig]]] = {
+def _onnxruntime(make_onnx: Callable[..., str]) -> tuple[InferenceBackend, BackendConfig]:
+    pytest.importorskip("onnxruntime")
+    from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend
+
+    return OnnxRuntimeBackend(), BackendConfig(model_uri=make_onnx())
+
+
+def _onnxruntime_cuda(make_onnx: Callable[..., str]) -> tuple[InferenceBackend, BackendConfig]:
+    pytest.importorskip("onnxruntime")
+    from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend
+
+    return OnnxRuntimeBackend(), BackendConfig(model_uri=make_onnx(), device=Device.CUDA)
+
+
+BACKEND_FACTORIES: dict[str, BackendFactory] = {
     "fake": _fake,
     "fake-detector-preset": _fake_detector_preset,
+    "onnxruntime-cpu": _onnxruntime,
 }
+GPU_BACKEND_FACTORIES: dict[str, BackendFactory] = {"onnxruntime-cuda": _onnxruntime_cuda}
+ALL = [
+    *(pytest.param(n, id=n) for n in sorted(BACKEND_FACTORIES)),
+    *(pytest.param(n, id=n, marks=pytest.mark.gpu) for n in sorted(GPU_BACKEND_FACTORIES)),
+]
 
 
-@pytest.fixture(params=sorted(BACKEND_FACTORIES))
-def loaded(request: pytest.FixtureRequest) -> InferenceBackend:
-    backend, config = BACKEND_FACTORIES[request.param]()
+def _factory(name: str) -> BackendFactory:
+    return {**BACKEND_FACTORIES, **GPU_BACKEND_FACTORIES}[name]
+
+
+@pytest.fixture(params=ALL)
+def loaded(request: pytest.FixtureRequest, make_onnx: Callable[..., str]) -> InferenceBackend:
+    backend, config = _factory(request.param)(make_onnx)
     backend.load(config)
     return backend
 
@@ -77,7 +104,9 @@ def test_dynamic_batch_axis(loaded: InferenceBackend) -> None:
     if not loaded.capabilities.dynamic_shapes:
         pytest.skip("backend has static shapes")
     outputs = loaded.infer(_inputs(loaded, batch=3))
-    assert all(v.shape[0] == 3 for v in outputs.values())
+    batched = [spec.name for spec in loaded.output_specs if spec.shape and spec.shape[0] == -1]
+    assert batched, "a dynamic-shape backend should have at least one batched output"
+    assert all(outputs[name].shape[0] == 3 for name in batched)
 
 
 def test_input_contract_is_enforced(loaded: InferenceBackend) -> None:
@@ -107,8 +136,8 @@ def test_infer_after_close_fails(loaded: InferenceBackend) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(BACKEND_FACTORIES))
-def test_unsupported_device_is_never_silent(name: str) -> None:
-    backend, config = BACKEND_FACTORIES[name]()
+def test_unsupported_device_is_never_silent(name: str, make_onnx: Callable[..., str]) -> None:
+    backend, config = BACKEND_FACTORIES[name](make_onnx)
     for device in Device:
         if device not in backend.capabilities.devices:
             with pytest.raises(BackendUnavailable):

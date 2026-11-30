@@ -27,6 +27,7 @@ visionarch = "visionarch.cli:main"
 dev = [
     "import-linter>=2.1",
     "mypy>=1.13",
+    "onnx>=1.17",
     "opencv-python-headless>=4.10",
     "pytest>=8.3",
     "pytest-cov>=6.0",
@@ -79,6 +80,11 @@ python_version = "3.11"
 files = ["src", "tests"]
 strict = true
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# no type information shipped with these packages
+module = ["onnxruntime", "onnxruntime.*", "onnx", "onnx.*"]
+ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
@@ -143,10 +149,11 @@ forbidden_modules = ["visionarch.testing"]
 name = "Third-party libraries stay inside their adapters (DP-6)"
 type = "forbidden"
 source_modules = ["visionarch"]
-forbidden_modules = ["cv2", "pydantic", "yaml"]
+forbidden_modules = ["cv2", "pydantic", "yaml", "onnxruntime", "onnx"]
 allow_indirect_imports = true
 ignore_imports = [
     "visionarch.io.sources.video_file -> cv2",
+    "visionarch.runtime.onnxruntime_backend -> onnxruntime",
     "visionarch.config.schema -> pydantic",
     "visionarch.config.loader -> pydantic",
     "visionarch.config.loader -> yaml",
