@@ -24,7 +24,7 @@ jobs:
         with:
           enable-cache: true
       - name: Install (locked)
-        run: uv sync --locked
+        run: uv sync --locked --extra cpu
       - name: Format
         run: uv run ruff format --check .
       - name: Lint
@@ -47,7 +47,7 @@ jobs:
         with:
           enable-cache: true
       - name: Install (locked)
-        run: uv sync --locked
+        run: uv sync --locked --extra cpu
       - name: Tests with coverage (CPU only; GPU tests are excluded by default)
         run: uv run pytest --cov --cov-report=term-missing
       - name: Coverage gate for visionarch.core (>= 90 %)

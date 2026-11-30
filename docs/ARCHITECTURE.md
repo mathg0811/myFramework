@@ -135,7 +135,7 @@ myFramework/
 │   ├── cli.py                    # entry point
 │   ├── runtime/                  # inference backends (tensors in → tensors out)
 │   │   ├── fake.py               #   deterministic FakeBackend + FaultPlan (CI, failure injection)
-│   │   ├── onnxruntime_backend.py#   (M2) CPU / CUDA / TensorRT EP
+│   │   ├── onnxruntime_backend.py#   CPU / CUDA (TensorRT EP in M6); verifies active providers (R1)
 │   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
 │   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
