@@ -120,8 +120,8 @@ myFramework/
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
 │   ├── io/
-│   │   ├── sources/              #   video_file.py, image_dir.py
-│   │   └── sinks/                #   json_sink.py, video_overlay_sink.py
+│   │   ├── sources/              #   video_file.py (OpenCV), synthetic.py; camera / RTSP later
+│   │   └── sinks/                #   jsonl.py; video overlay later
 │   ├── guardrails/
 │   │   ├── rules/                #   basic.py (confidence_floor); geometry, pose physics, ... later
 │   │   ├── chain.py              #   GuardChain: rules + action shields
