@@ -3,7 +3,7 @@
 > Shared working guidelines for the AI agent (acting as tech lead) and the developer.
 > Whenever a decision changes or a new rule is introduced, update this document **and** the Changelog at the bottom.
 
-- Document version: v0.7 (2026-11-17)
+- Document version: v0.8 (2026-11-30)
 - Current phase: **Step 1 — Prototype scope & interface design**
 - Detailed design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
@@ -42,6 +42,13 @@ Adopted as guiding principles; each is detailed in `docs/ARCHITECTURE.md` when t
 - A project owns its configs, data manifests, training recipes, evaluation reports, and benchmarks (`projects/<name>/`).
 - First project (D-015): **volleyball pose** — collect and curate volleyball video data, fine-tune the pose model to improve accuracy over the pretrained baseline, deploy it through the pipeline; later extend toward robot actions in simulation.
 
+### 1.5 Reference Hardware
+| Item | Value | Implication |
+|------|-------|-------------|
+| GPU | NVIDIA GeForce RTX 4050 Laptop, **6 GB VRAM**, **44 W power cap** | Low-TGP variant: sustained clocks are power/thermal limited → benchmarks must log power state and run on AC power |
+| Driver | 595.79, WDDM, supports CUDA ≤ 13.2 | CUDA 12.x/13.x user-space runtimes both work (driver is backward compatible). WDDM adds launch overhead vs Linux — part of the real Windows deployment cost, measured as such |
+| Class | Comparable memory budget to Jetson Orin Nano (8 GB shared) | Fits the edge story: every target must fit in ≤ 6 GB VRAM |
+
 ## 2. Decision Log
 | ID | Decision | Rationale / Notes | Date |
 |----|----------|-------------------|------|
@@ -62,11 +69,14 @@ Adopted as guiding principles; each is detailed in `docs/ARCHITECTURE.md` when t
 | D-015 | First reference scenario: **volleyball video pose estimation**, including data collection/curation and fine-tuning; robotics comes second | Builds on detection + pose + video files (D-003–D-005), fits 4–8 GB VRAM, runs in CI without hardware | 2026-11-17 |
 | D-016 | Robotics: **simulation only** (e.g. MuJoCo / Isaac Sim) with small VLA models | No physical robot; 7B-class VLAs do not fit the target VRAM | 2026-11-17 |
 | D-017 | **Framework / project separation**, config-driven assembly (registry + typed YAML configs) | Projects reuse the framework without modifying it; experiments are reproducible from config | 2026-11-17 |
+| D-018 | Environments: **training in Docker (WSL2 backend)**, development shell in WSL2; **inference and benchmarks native on Windows** | The training stack (PyTorch + compiled ops) is version-fragile → pinned image; the same image runs in the cloud (P5). Windows-native inference matches the deployment target (D-001). Datasets live on the Linux filesystem, never under `/mnt/c` | 2026-11-30 |
 
 ## 3. Open Questions / Pending Actions
-- Developer laptop GPU model and VRAM (`nvidia-smi`) — input for latency/memory targets
-- Volleyball data source and its license (self-recorded vs public datasets vs broadcast footage)
-- Training environment (Windows native vs WSL2/Docker vs cloud) and training stack
+- Volleyball data policy (proposed): tiered sources by license — (A) publishable: self-recorded or permissively licensed;
+  (B) private research use only: broadcast clips, research datasets without redistribution rights; raw data is never committed,
+  only manifests. Public artifacts from tier B are limited to metrics and skeleton-only renderings
+- Whether academic-only datasets (e.g. SportsPose) are accessible to the developer
+- Training stack (MMPose/RTMPose vs alternatives) — decided in the data/training design
 - Data/annotation tooling and dataset versioning (to be decided in the data-management design)
 - Developer action: configure branch protection for `main` and `dev`
   (require PR + status checks; approvals = 0 while working solo).
@@ -108,7 +118,7 @@ Adopted as guiding principles; each is detailed in `docs/ARCHITECTURE.md` when t
 - Ask the developer first whenever a decision is theirs to make, before proposing.
 - Proactively flag defects, missing error handling, and memory/latency bottlenecks, with alternatives.
 - Keep this document updated whenever a decision is made.
-- Converse with the developer in Korean; write everything committed to the repository in English.
+- Converse with the developer in their language (Korean or English); write everything committed to the repository in English.
 
 ---
 
@@ -120,3 +130,4 @@ Adopted as guiding principles; each is detailed in `docs/ARCHITECTURE.md` when t
 - v0.5 (2026-11-17): Added issue hygiene rules (§5): living issues, split on scope drift, manual-close notes.
 - v0.6 (2026-11-17): Added vision (§1.1) and portfolio goals (§1.2); D-013 (Apache-2.0); new open questions.
 - v0.7 (2026-11-17): Added extensibility principles P1–P6 (§1.3), framework/project separation (§1.4); D-014–D-017 (volleyball pose as first project, simulation-only robotics, config-driven projects).
+- v0.8 (2026-11-30): Added reference hardware (§1.5) and D-018 (Docker/WSL2 for training, native Windows for inference). Proposed tiered data policy. Conversation language follows the developer.
