@@ -19,6 +19,7 @@ Models are treated as replaceable commodities. This project focuses on the syste
 | What was decided | [Decisions](docs/DECISIONS.md) |
 | How we work | [Workflow](docs/WORKFLOW.md) · [Engineering rules](docs/ENGINEERING.md) |
 | First project | [Volleyball pose](projects/volleyball_pose/README.md) |
+| Development setup | [Environment §3](docs/ENVIRONMENT.md#3-toolchain) |
 | AI agents | [AGENTS.md](AGENTS.md) |
 
 ## License

@@ -19,8 +19,18 @@ Hardware and environments used to develop, train, test, and benchmark. Decisions
 | GPU CI | Self-hosted runner on the reference laptop | Manual trigger or `gpu-test` label only |
 
 ## 3. Toolchain
-- Python 3.11, managed with `uv`; `uv.lock` is committed.
-- Dependency extras: `cpu`, `gpu`, `dev` (defined in `pyproject.toml`, issue #3).
+- Python 3.11 (`.python-version`), managed with `uv`; `uv.lock` is committed and CI installs with `--locked`.
+- Runtime extras: `cpu` (onnxruntime) or `gpu` (onnxruntime-gpu) — mutually exclusive, declared as a uv conflict.
+- Development tools (ruff, mypy, pytest, import-linter) are the `dev` dependency group, installed by default.
+
+```bash
+uv sync                 # framework + dev tools
+uv sync --extra cpu     # + CPU inference runtime
+uv sync --extra gpu     # + CUDA inference runtime (Windows / Linux with an NVIDIA GPU)
+
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports
+uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
+```
 
 ## 4. Operating Rules
 1. **Datasets live on the Linux filesystem** (WSL2 ext4 or a Docker volume), never under `/mnt/c` — cross-filesystem I/O is many times slower.

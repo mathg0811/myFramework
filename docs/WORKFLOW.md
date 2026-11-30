@@ -11,7 +11,7 @@ How work moves from an idea to a release. Engineering rules for the code itself 
 
 ## 2. Issues
 - Title uses a Conventional Commit type prefix: `feat(core): ...`, `docs: ...`, `chore: ...`.
-- Body: Background, Tasks (checklist), Acceptance criteria, Dependencies.
+- Body: use the **Task** issue template ([`.github/ISSUE_TEMPLATE/task.md`](../.github/ISSUE_TEMPLATE/task.md)), which owns the issue structure.
 - **Issues are living records**: keep the description and checklist current. When scope drifts, close the issue with a note
   and open a new one rather than letting it grow.
 - **Handoff**: unfinished work gets a comment with what is done, what is next, blockers, and the branch.
@@ -34,16 +34,16 @@ working solo (GitHub does not allow approving your own PR). Re-enable approvals 
 
 ## 4. Commits and Pull Requests
 - Commit messages follow Conventional Commits: `feat`, `fix`, `docs`, `test`, `refactor`, `ci`, `perf`, `chore`.
-- PR description: linked issue (`Closes #N`), changes, self-review checklist, testing.
-- **Definition of Done** for every PR:
-  - [ ] Tests added or updated, including contract tests for any Protocol change
-  - [ ] CI green
-  - [ ] Owning documents updated in the same PR (see the source-of-truth map in `AGENTS.md`)
-  - [ ] New decisions recorded in `docs/DECISIONS.md`
-  - [ ] English only
+- PR description and the **Definition of Done** checklist are owned by the PR template
+  ([`.github/pull_request_template.md`](../.github/pull_request_template.md)); every PR fills it in.
+- **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs on every PR and push to `main` / `dev`:
+  `lint` (format, lint, type check, import contracts) and `test` on Linux and Windows.
+  The ruleset protecting `main` and `dev` requires the checks `lint`, `test (ubuntu-latest)`, and `test (windows-latest)`.
 
 ## 5. Releases
-- Each milestone ends with `release/v0.<n>.0` → merge to `main` → tag `v0.<n>.0` → merge back to `dev`.
+- Each milestone M*n* (n ≥ 1) ends with `release/v0.<n>.0` → merge to `main` → tag `v0.<n>.0` → merge back to `dev`.
+  M0 (documentation only) has no release; the first release is `v0.1.0` at the end of M1 (D-024).
+- Between releases the package version on `dev` is `0.<n>.0.dev0` for the milestone in progress.
 - SemVer. Breaking interface changes are allowed during `0.x` but must be listed in `CHANGELOG.md` (created at the first release).
 
 ## 6. Incidents
