@@ -54,7 +54,7 @@ or rewrite history on a branch someone else may have pulled.
   `lint` (format, lint, type check, import contracts) and `test` with coverage gates on Linux and Windows.
   Required checks: `lint`, `test (ubuntu-latest)`, `test (windows-latest)`.
 - **Merge**: squash merge into `dev` after green CI. The developer decides when a PR is merged; an agent merges only
-  when the developer has asked it to for that PR (or for that kind of PR in the current conversation).
+  when the developer has asked it to, or under a standing delegation recorded in `DECISIONS.md` (currently D-030).
 
 ## 6. Releases
 - Each milestone M*n* (n ≥ 1) ends with `release/v0.<n>.0` → merge to `main` → tag `v0.<n>.0` → merge back to `dev`.
