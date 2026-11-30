@@ -1,22 +1,25 @@
-# Architecture & Interface Design — v0.2
+# Architecture & Interface Design
 
-> Status: **ACCEPTED (baseline)** — merged via PR #5. Further changes go through PRs with a doc diff.
-> Related decisions: `CLAUDE.md` D-001 – D-012
-> Open follow-up: model-graph (chaining) interface for top-down pose (D-011) — see §5.8 and #8.
+> Owner of: extensibility principles, layers, data flow, folder structure, interfaces, risks.
+> Status: **ACCEPTED (baseline)**. Changes go through PRs with a doc diff. Decisions referenced as D-xxx are in [`DECISIONS.md`](DECISIONS.md);
+> what is built in which milestone is in [`ROADMAP.md`](ROADMAP.md).
+>
+> Pending revisions: §5 predates principles P1/P2 (`Frame` → `Observation`, `ActionResult`) and is revised in #4;
+> §5.8 (model graph) is designed in #8.
 
 ---
 
-## 1. Prototype Scope
+## 1. Extensibility Principles
+Adopted by D-014. Each principle is detailed in the relevant section when that module is designed.
 
-| Area | Prototype (v0) | Later |
-|------|----------------|-------|
-| Input | Video file, image directory | USB/CSI camera, RTSP |
-| Tasks | Object detection (YOLOX, RT-DETR), human pose (RTMPose, top-down) | Instance segmentation, VLM |
-| Runtime | ONNX Runtime (CPU EP, CUDA EP), FakeBackend | Native TensorRT, Jetson (aarch64) |
-| Precision | FP32, FP16 | INT8 (calibration) |
-| Pipeline | Thread-based producer–consumer, batch = 1 | Micro-batching, CUDA streams, IOBinding zero-copy |
-| Guardrails | Confidence / NMS / geometry / class allowlist, backend fallback | Temporal consistency (tracking), VLM output schema validation |
-| Platforms | Windows 10/11 x64, Linux x64 (CI) | Jetson Orin |
+| # | Principle | Meaning |
+|---|-----------|---------|
+| P1 | **Observation, not Frame** | Inputs are timestamped multimodal bundles (N cameras, depth, point clouds, proprioception, text). A single image is just one modality |
+| P2 | **Outputs may be actions** | `ActionResult` joins the result union; every action passes a mandatory safety shield (limits, rate limits, workspace bounds). *The model proposes, the system disposes* |
+| P3 | **Time is first-class** | Clock domains, multi-sensor synchronization, per-stage deadlines (real-time) vs throughput (offline) |
+| P4 | **Open and closed loop** | The runner supports feedback (action → environment → next observation) for robotics; video analysis is open loop |
+| P5 | **Location-agnostic compute** | Models are referenced by manifest + URI (local / S3 / GCS); backends may be local or remote; no cloud SDK in `core` |
+| P6 | **Training ⟂ inference** | Training and inference meet only at the model-artifact contract (ONNX + manifest + evaluation report). Inference never imports training code |
 
 ---
 
@@ -78,11 +81,11 @@
 
 ```
 myFramework/
-├── CLAUDE.md                     # living working guidelines
+├── AGENTS.md                     # agent entry point (CLAUDE.md imports it)
 ├── README.md / README.ko.md
 ├── pyproject.toml                # src layout, extras: [cpu], [gpu], [dev]
 ├── docs/
-│   ├── ARCHITECTURE.md           # this document
+│   ├── *.md                      # VISION, ROADMAP, DECISIONS, ARCHITECTURE, ... (see AGENTS.md)
 │   ├── adr/                      # Architecture Decision Records
 │   └── troubleshooting/          # incident / fix history
 ├── src/visionarch/
@@ -116,7 +119,14 @@ myFramework/
 │   │   └── runner.py             #   assembly / start / shutdown
 │   ├── telemetry/                #   per-stage latency, queue depth, FPS
 │   └── config/                   #   pydantic schemas + YAML loader
-├── configs/                      # run presets (det_cpu.yaml, det_cuda_fp16.yaml)
+├── configs/                      # framework-level example presets (det_cpu.yaml, det_cuda_fp16.yaml)
+├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
+│   └── volleyball_pose/
+│       ├── configs/              #   pipeline / training / benchmark configs
+│       ├── data/manifests/       #   data manifests only (DATA_POLICY.md)
+│       ├── docs/                 #   project-specific docs (data collection, results)
+│       └── reports/              #   evaluation and benchmark reports
+├── training/                     # training toolkit (separate package; inference never imports it — P6)
 ├── tests/
 │   ├── contract/                 # ★ shared Protocol contract suites
 │   ├── unit/
@@ -124,7 +134,7 @@ myFramework/
 │   └── fixtures/                 # short test videos, golden results
 ├── benchmarks/                   # latency / throughput scripts + recorded results
 ├── tools/                        # model export, ONNX validation, engine build
-├── docker/                       # (Step 5)
+├── docker/                       # training image (D-018), later inference images
 └── .github/workflows/            # CI: Linux + Windows × CPU; GPU on self-hosted
 ```
 
@@ -358,12 +368,3 @@ Top-down pose chains two models: `detector → crop persons → pose`. Draft dir
 | R6 | Model licensing (Ultralytics is AGPL-3.0) | Apache-2.0 reference models only (D-005) |
 | R7 | VLM latency (hundreds of ms to seconds) does not fit a frame-synchronous pipeline | Separate asynchronous VLM branch (keyframe sampling) that never blocks the main loop |
 | R8 | Top-down pose latency grows with person count | `person_cap` guardrail + batched crops (§5.8) |
-
----
-
-## 8. Next Steps
-1. #3 — project skeleton + CI (uv, Linux / Windows)
-2. #4 — `core` contracts in code + contract tests + `FakeBackend`
-3. #8 — model-graph interface for top-down pose (§5.8)
-4. `pipeline/` (queue, stage, runner) + `VideoFileSource` + JSON sink + E2E tests
-5. `onnxruntime_backend` (CPU / CUDA) + first detection adapter
