@@ -7,6 +7,14 @@
 Models are treated as replaceable commodities; the project is about the system around them —
 see the [Vision](docs/VISION.md).
 
+## Quick start
+```bash
+uv sync                                               # Python 3.11 + all dependencies (uv.lock)
+uv run visionarch run configs/demo_synthetic.yaml     # synthetic frames → fake detector → guardrails → JSON lines
+```
+The demo needs no media or model files; results land in `outputs/`. Development commands:
+[Environment §3](docs/ENVIRONMENT.md#3-toolchain).
+
 ## Start here
 | | |
 |---|---|

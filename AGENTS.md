@@ -40,6 +40,8 @@ Every topic has **exactly one owner**. Other documents link to the owner; they n
 | Topic | Owner |
 |-------|-------|
 | Vision, philosophy, portfolio goals, framework-vs-project concept | `docs/VISION.md` |
+| Quick start for users | `README.md` |
+| Released changes per version | `CHANGELOG.md` |
 | Milestones, their scope and exit criteria, current milestone | `docs/ROADMAP.md` |
 | Tasks, task status, in-flight progress, handoff notes | GitHub Issues (each assigned to a milestone) |
 | Decisions (what, why, when) and open questions | `docs/DECISIONS.md` (long rationale in `docs/adr/`) |
@@ -51,7 +53,7 @@ Every topic has **exactly one owner**. Other documents link to the owner; they n
 | Data licensing tiers, storage, manifests, publishing rules | `docs/DATA_POLICY.md` |
 | Project-specific scope, data sources, configs, results | `projects/<name>/README.md` and its `docs/` |
 | Incidents and fixes | `docs/troubleshooting/` |
-| Change history | git log (plus `CHANGELOG.md` from the first release) |
+| Change history | git log |
 | Agent conduct, session protocol, documentation rules | this file |
 
 How the principles relate — each level makes the one above concrete:
