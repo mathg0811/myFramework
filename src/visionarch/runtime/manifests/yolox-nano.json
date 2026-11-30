@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "yolox-nano",
+  "version": "0.1.1rc0",
+  "task": "detection",
+  "entry": "yolox_nano.onnx",
+  "files": [
+    {
+      "path": "yolox_nano.onnx",
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+      "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d"
+    }
+  ],
+  "license": "Apache-2.0",
+  "license_notes": "Official Megvii release; trained on COCO 2017 (annotations CC BY 4.0, images under Flickr terms).",
+  "source": "https://github.com/Megvii-BaseDetection/YOLOX",
+  "preprocessing": {"input_size": [416, 416], "color": "bgr", "pad_value": 114, "pad": "top_left", "normalize": false, "strides": [8, 16, 32], "labels": "coco80"}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "yolox-s",
+  "version": "0.1.1rc0",
+  "task": "detection",
+  "entry": "yolox_s.onnx",
+  "files": [
+    {
+      "path": "yolox_s.onnx",
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
+      "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+    }
+  ],
+  "license": "Apache-2.0",
+  "license_notes": "Official Megvii release; trained on COCO 2017 (annotations CC BY 4.0, images under Flickr terms).",
+  "source": "https://github.com/Megvii-BaseDetection/YOLOX",
+  "preprocessing": {"input_size": [640, 640], "color": "bgr", "pad_value": 114, "pad": "top_left", "normalize": false, "strides": [8, 16, 32], "labels": "coco80"}
+}

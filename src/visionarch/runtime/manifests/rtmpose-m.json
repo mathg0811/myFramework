@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "rtmpose-m",
+  "version": "body7-256x192-20230504",
+  "task": "keypoints",
+  "entry": "end2end.onnx",
+  "files": [
+    {
+      "path": "end2end.onnx",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip",
+      "archive_member": "*end2end.onnx"
+    }
+  ],
+  "license": "Apache-2.0",
+  "license_notes": "OpenMMLab release (code and weights Apache-2.0). Trained on Body7 (COCO, AI Challenger, CrowdPose, MPII, sub-JHMDB, Halpe, PoseTrack18); several of these datasets are research / non-commercial only — treat the weights as research use. SHA-256 is recorded on first fetch until pinned here.",
+  "source": "https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose",
+  "preprocessing": {"input_size": [192, 256], "color": "rgb", "mean": [123.675, 116.28, 103.53], "std": [58.395, 57.12, 57.375], "simcc_split_ratio": 2.0, "bbox_padding": 1.25, "skeleton": "coco17"}
+}

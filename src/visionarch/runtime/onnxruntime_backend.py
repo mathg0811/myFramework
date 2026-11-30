@@ -8,7 +8,6 @@ This backend checks the providers that are actually active after creating the se
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -23,6 +22,7 @@ from visionarch.core.errors import (
 )
 from visionarch.core.metrics import NULL_METRICS, Metrics
 from visionarch.core.types import Device, Precision, TensorLike, TensorSpec
+from visionarch.runtime.model_store import resolve_model_uri
 
 _ONNX_TYPES: dict[str, np.dtype[Any]] = {
     "tensor(float)": np.dtype(np.float32),
@@ -50,14 +50,6 @@ _OPTIMIZATION = {
 _OPTIONS = frozenset({"intra_op_num_threads", "inter_op_num_threads", "graph_optimization_level"})
 
 
-def local_model_path(model_uri: str) -> Path:
-    """Resolve a local model reference (a path or ``file://`` URI) and check that it exists."""
-    path = Path(model_uri.removeprefix("file://"))
-    if not path.is_file():
-        raise ConfigError(f"model file not found: {path}")
-    return path
-
-
 def _spec(node: Any) -> TensorSpec:
     dtype = _ONNX_TYPES.get(node.type)
     if dtype is None:
@@ -68,6 +60,9 @@ def _spec(node: Any) -> TensorSpec:
 
 class OnnxRuntimeBackend:
     """Runs ONNX models on CPU or CUDA through ONNX Runtime.
+
+    ``model_uri`` is a local path, ``file://`` URI, or ``models://<name>`` resolved and
+    hash-verified through the model store.
 
     ``BackendConfig.options`` accepts ``intra_op_num_threads``, ``inter_op_num_threads``, and
     ``graph_optimization_level`` (``disabled`` / ``basic`` / ``extended`` / ``all``). Precision is a
@@ -95,7 +90,7 @@ class OnnxRuntimeBackend:
         """Create the session; verify device, precision, and options."""
         if config.precision not in self.capabilities.precisions:
             raise BackendUnavailable(f"onnxruntime backend does not support {config.precision}")
-        path = local_model_path(config.model_uri)
+        path = resolve_model_uri(config.model_uri)
         provider = _PROVIDERS[config.device]
         if provider not in ort.get_available_providers():
             raise BackendUnavailable(
