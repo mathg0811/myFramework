@@ -23,6 +23,7 @@ dev = [
     "import-linter>=2.1",
     "mypy>=1.13",
     "pytest>=8.3",
+    "pytest-cov>=6.0",
     "ruff>=0.8",
 ]
 
@@ -75,6 +76,22 @@ addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
 markers = [
     "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
     "slow: long-running test",
+]
+
+# ---------------------------------------------------------------- coverage
+# Gates (docs/ENGINEERING.md §2): whole package >= 80 %, visionarch.core >= 90 % (checked in CI).
+[tool.coverage.run]
+source = ["visionarch"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "^\\s*\\.\\.\\.$",  # Protocol / abstract method bodies
+    "if __name__ == .__main__.:",
 ]
 
 # ---------------------------------------------------------------- import-linter

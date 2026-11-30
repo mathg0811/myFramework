@@ -48,5 +48,8 @@ jobs:
           enable-cache: true
       - name: Install (locked)
         run: uv sync --locked
-      - name: Tests (CPU only; GPU tests are excluded by default)
-        run: uv run pytest
+      - name: Tests with coverage (CPU only; GPU tests are excluded by default)
+        run: uv run pytest --cov --cov-report=term-missing
+      - name: Coverage gate for visionarch.core (>= 90 %)
+        if: runner.os == 'Linux'
+        run: uv run coverage report --include="*/visionarch/core/*" --fail-under=90

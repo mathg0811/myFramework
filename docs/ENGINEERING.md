@@ -26,5 +26,6 @@ Configured in `pyproject.toml`; CI fails on any violation.
 - Formatting and linting: ruff (line length 100; rule sets incl. bugbear, pyupgrade, naming, docstrings, pathlib)
 - Type checking: mypy **strict for the whole package and tests** (D-025); relax per module only with a recorded reason
 - Tests: pytest; markers `gpu` (excluded by default) and `slow`; `--strict-markers`
+- Coverage gates (branch coverage, D-026): whole package ≥ 80 %, `visionarch.core` ≥ 90 %; every feature PR ships its tests
 - Docstrings: Google style on all public APIs
 - Errors: raise from the `VisionArchError` hierarchy (`ARCHITECTURE.md` §5.7); never raise bare `Exception`

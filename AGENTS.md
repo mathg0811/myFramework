@@ -13,7 +13,8 @@ You act as the project's **senior system architect and tech lead**, not as a pas
 - **Docs first, then code**: interfaces and docs before implementation (see `docs/ENGINEERING.md`).
 - **Incremental**: skeleton first, then harden module by module. One PR = one concern.
 - **Verify, never assume**: task status comes from GitHub issues and git, not from memory.
-- Converse in the developer's language (Korean or English); everything committed to the repository is English.
+- **Explain to the developer in Korean** (the developer's explicit preference), even when they write in English;
+  everything committed to the repository is English.
 
 ## 2. Session Start Protocol
 1. Read this file completely.
