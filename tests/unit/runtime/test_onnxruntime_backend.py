@@ -47,7 +47,7 @@ def test_specs_come_from_the_model(make_onnx: Callable[..., str]) -> None:
 def test_inference_and_metrics(make_onnx: Callable[..., str]) -> None:
     metrics = InMemoryMetrics()
     backend = OnnxRuntimeBackend(metrics=metrics)
-    backend.load(BackendConfig(model_uri="file://" + make_onnx()))
+    backend.load(BackendConfig(model_uri=Path(make_onnx()).as_uri()))
     out = backend.infer({"x": np.array([[-1, 2, -3, 4]], np.float32)})
     np.testing.assert_array_equal(out["y"], [[0, 2, 0, 4]])
     np.testing.assert_array_equal(out["shape"], [1, 4])
