@@ -1,6 +1,7 @@
 """Command-line entry point (the top of the dependency graph).
 
     visionarch run <config.yaml> [--max-observations N] [--json]
+    visionarch models list | fetch NAME... [--force] | path NAME
     visionarch --version
 
 Exit codes: 0 success, 2 configuration error (nothing ran), 1 any other framework error.
@@ -20,6 +21,12 @@ from visionarch.config.loader import load_config
 from visionarch.core.errors import ConfigError, VisionArchError
 from visionarch.pipeline.build import build_runner
 from visionarch.pipeline.runner import RunSummary
+from visionarch.runtime.model_store import (
+    ModelStore,
+    Progress,
+    available_manifests,
+    load_manifest,
+)
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -44,6 +51,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="stop after N observations (overrides runner.max_observations)",
     )
     run.add_argument("--json", action="store_true", help="print the run summary as JSON")
+    models = commands.add_parser("models", help="list, fetch, or locate models in the local store")
+    actions = models.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="known models and whether they are fetched")
+    fetch = actions.add_parser("fetch", help="download and verify models")
+    fetch.add_argument("names", nargs="+", metavar="NAME")
+    fetch.add_argument("--force", action="store_true", help="download again even if present")
+    locate = actions.add_parser("path", help="print the verified path of a fetched model")
+    locate.add_argument("name", metavar="NAME")
     return parser
 
 
@@ -86,6 +101,42 @@ def _run(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     return EXIT_OK
 
 
+def _models(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    store = ModelStore()
+    try:
+        if args.action == "list":
+            print(f"store: {store.root}", file=out)
+            for name, manifest in sorted(available_manifests().items()):
+                fetched = all(store.path(manifest, f).is_file() for f in manifest.files)
+                state = "fetched" if fetched else "missing"
+                print(f"  {name:<16} {manifest.task:<10} {state:<8} {manifest.license}", file=out)
+        elif args.action == "fetch":
+            for name in args.names:
+                manifest = load_manifest(name)
+                for notice in store.fetch(manifest, force=args.force, progress=_progress(err)):
+                    print(f"note: {notice}", file=err)
+                print(f"{name}: {store.resolve(manifest)}", file=out)
+        else:
+            print(store.resolve(load_manifest(args.name)), file=out)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=err)
+        return EXIT_CONFIG
+    return EXIT_OK
+
+
+def _progress(err: TextIO) -> Progress:
+    last: dict[str, int] = {}
+
+    def report(label: str, done: int, total: int | None) -> None:
+        step = done >> 23  # report every 8 MiB
+        if last.get(label) != step or (total is not None and done == total):
+            last[label] = step
+            size = f"/{total / 1e6:.1f}" if total else ""
+            print(f"  {label}: {done / 1e6:.1f}{size} MB", file=err)
+
+    return report
+
+
 def main(
     argv: Sequence[str] | None = None, *, out: TextIO | None = None, err: TextIO | None = None
 ) -> int:
@@ -96,6 +147,8 @@ def main(
     args = parser.parse_args(argv)
     if args.command == "run":
         return _run(args, out, err)
+    if args.command == "models":
+        return _models(args, out, err)
     parser.print_help(out)
     return EXIT_OK
 
