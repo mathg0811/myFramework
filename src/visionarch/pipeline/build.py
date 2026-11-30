@@ -1,0 +1,45 @@
+"""Build a runnable pipeline from a config (``pipeline`` may use ``config``; not the reverse)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from visionarch.config.assemble import build_components
+from visionarch.config.loader import load_config
+from visionarch.config.schema import PipelineConfig
+from visionarch.core.metrics import NULL_METRICS, Metrics
+from visionarch.guardrails.chain import GuardChain
+from visionarch.pipeline.queue import QueuePolicy
+from visionarch.pipeline.runner import Runner, RunnerOptions, RunSummary
+
+
+def build_runner(config: PipelineConfig, *, metrics: Metrics = NULL_METRICS) -> Runner:
+    """Assemble a :class:`Runner`; sinks created before an assembly failure are closed again."""
+    components = build_components(config, metrics=metrics)
+    settings = components.runner
+    try:
+        return Runner(
+            source=components.source,
+            model=components.model,
+            guard=GuardChain(components.guardrails, components.shields, metrics=metrics),
+            sinks=components.sinks,
+            fallback=components.fallback,
+            fallback_model=components.fallback_model,
+            options=RunnerOptions(
+                queue_size=settings.queue_size,
+                policy=QueuePolicy(settings.policy),
+                history_size=settings.history_size,
+                max_consecutive_source_errors=settings.max_consecutive_source_errors,
+            ),
+            metrics=metrics,
+        )
+    except BaseException:
+        for sink in components.sinks:
+            sink.close()
+        raise
+
+
+def run_config(path: str | Path, *, metrics: Metrics = NULL_METRICS) -> RunSummary:
+    """Load, assemble, and run the pipeline described by the YAML file at ``path``."""
+    config = load_config(path)
+    return build_runner(config, metrics=metrics).run(config.runner.max_observations)
