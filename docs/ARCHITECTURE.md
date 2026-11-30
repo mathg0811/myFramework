@@ -144,8 +144,9 @@ myFramework/
 │   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
 │   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
+│   │   ├── detection/            #   yolox.py (official ONNX export: top-left letterbox, grid decode, NMS), coco.py
 │   │   ├── common/               #   letterbox.py (geometry + NCHW tensor); nms later
-│   │   ├── detection/            #   YOLOX / RT-DETR adapters
+│   │   │                         #   RT-DETR adapter follows the same structure
 │   │   ├── pose/                 #   RTMPose adapter (top-down)
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
@@ -153,7 +154,8 @@ myFramework/
 │   │   ├── sources/              #   video_file.py (OpenCV), synthetic.py; camera / RTSP later
 │   │   └── sinks/                #   jsonl.py; video overlay later
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
-│   │   └── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
+│   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
+│   │   └── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
 │   ├── guardrails/
 │   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints); physics in M5
 │   │   ├── chain.py              #   GuardChain: rules + action shields
@@ -167,7 +169,7 @@ myFramework/
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
 │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
 │   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
-├── configs/                      # example pipelines: demo_synthetic.yaml (no files needed), video_fake_detector.yaml
+├── configs/                      # example pipelines: demo_synthetic.yaml (no files needed), video_fake_detector.yaml, video_yolox.yaml
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
 │   └── volleyball_pose/
 │       ├── configs/              #   pipeline / training / benchmark configs

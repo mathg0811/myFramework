@@ -60,7 +60,8 @@ Rules:
 - **Tests are deterministic.** Fixed seeds, no wall-clock assertions except lower bounds, no network.
 - **No third-party media or model files in the repository.** Test videos and ONNX models are generated at test time
   (`make_video`, `make_onnx` fixtures).
-- Markers: `gpu`, `slow`; `--strict-markers` rejects unknown ones.
+- Markers: `gpu` (excluded by default; GPU runner), `model` (needs fetched model files; skips when missing), `slow`;
+  `--strict-markers` rejects unknown ones. The GPU workflow fetches `yolox-nano` and runs `gpu or model`.
 
 ## 4. Code Style
 Configured in `pyproject.toml`; CI fails on any violation. Commands: [`ENVIRONMENT.md` §3](ENVIRONMENT.md#3-toolchain).
