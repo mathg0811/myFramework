@@ -21,7 +21,8 @@ from visionarch.core import (  # noqa: E402
     Precision,
 )
 from visionarch.runtime import onnxruntime_backend as module  # noqa: E402
-from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend, local_model_path  # noqa: E402
+from visionarch.runtime.model_store import resolve_model_uri  # noqa: E402
+from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend  # noqa: E402
 from visionarch.telemetry.memory import InMemoryMetrics  # noqa: E402
 
 
@@ -46,7 +47,7 @@ def test_specs_come_from_the_model(make_onnx: Callable[..., str]) -> None:
 def test_inference_and_metrics(make_onnx: Callable[..., str]) -> None:
     metrics = InMemoryMetrics()
     backend = OnnxRuntimeBackend(metrics=metrics)
-    backend.load(BackendConfig(model_uri="file://" + make_onnx()))
+    backend.load(BackendConfig(model_uri=Path(make_onnx()).as_uri()))
     out = backend.infer({"x": np.array([[-1, 2, -3, 4]], np.float32)})
     np.testing.assert_array_equal(out["y"], [[0, 2, 0, 4]])
     np.testing.assert_array_equal(out["shape"], [1, 4])
@@ -65,7 +66,7 @@ def test_fp16_models(make_onnx: Callable[..., str]) -> None:
 
 def test_missing_or_invalid_model(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="not found"):
-        local_model_path(str(tmp_path / "missing.onnx"))
+        resolve_model_uri(str(tmp_path / "missing.onnx"))
     broken = tmp_path / "broken.onnx"
     broken.write_bytes(b"not a model")
     with pytest.raises(ConfigError, match="cannot load"):
