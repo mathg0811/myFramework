@@ -56,6 +56,10 @@ select = [
     "PTH",      # pathlib over os.path (Windows rule, docs/ENGINEERING.md)
 ]
 
+# D105/D107: Google style documents constructor arguments in the class docstring.
+# N818: error names follow the taxonomy in docs/ARCHITECTURE.md §5.10 (e.g. ContractViolation).
+ignore = ["D105", "D107", "N818"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 

@@ -95,7 +95,11 @@ myFramework/
 │   │   ├── types.py              #   Timestamp, TensorSpec, Device, Precision
 │   │   ├── observation.py        #   Observation, modalities, ObservationSpec
 │   │   ├── results.py            #   Result base, standard kinds, ActionSpace, Prediction
-│   │   ├── interfaces.py         #   backend, task model, I/O, guardrail, shield, fallback Protocols
+│   │   ├── skeletons.py          #   keypoint skeletons (coco17)
+│   │   ├── backend.py            #   InferenceBackend contract, BACKENDS
+│   │   ├── model.py              #   TaskModel, pre/post-processor, ImageTransform, TASK_MODELS
+│   │   ├── io.py                 #   ObservationSource, ResultSink, ResultRecord, SOURCES / SINKS
+│   │   ├── guard.py              #   Guardrail, ActionShield, FallbackPolicy, Verdict, registries
 │   │   ├── metrics.py            #   Metrics contract + no-op default
 │   │   ├── errors.py             #   error taxonomy
 │   │   └── registry.py           #   name → implementation registration / lookup
@@ -146,7 +150,8 @@ myFramework/
 
 ## 5. Core Interfaces
 
-> Contract definitions (signatures), implemented in `src/visionarch/core/` by #4. Design accepted in D-028.
+> Contract definitions (signatures), implemented in `src/visionarch/core/` (#4). Design accepted in D-028.
+> The code is authoritative for exact signatures; this section owns the intent and the invariants.
 > All core types are immutable; numpy arrays inside them are made **read-only** at construction, so stages running
 > in different threads can share them without copying and without one stage mutating another's data.
 
@@ -187,7 +192,12 @@ class Image(Modality):
     t: Timestamp
     intrinsics: CameraIntrinsics | None = None   # needed for 3D later
 
-# planned: Depth, PointCloud, JointState (proprioception), Text (instructions / prompts)
+@dataclass(frozen=True)
+class Text(Modality):                # instructions / prompts
+    text: str
+    t: Timestamp
+
+# planned: Depth, PointCloud, JointState (proprioception)
 
 @dataclass(frozen=True)
 class Observation:
@@ -220,29 +230,39 @@ no separate "request" argument is needed anywhere in the model API.
 ```python
 class Result(ABC):
     kind: ClassVar[str]              # registry key, e.g. "detections"
+    schema_version: ClassVar[int]    # bumped when the serialized form changes
+    # invariants are enforced in the constructor: an invalid result cannot exist (ContractViolation)
     @abstractmethod
-    def validate(self, ctx: ResultContext) -> None: ...      # ContractViolation on any broken invariant
-    @abstractmethod
-    def to_dict(self) -> dict[str, Any]: ...                 # JSON-serializable
+    def to_dict(self) -> dict[str, Any]: ...                 # JSON-serializable, includes kind + version
     @classmethod
     @abstractmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Self: ...
 
 RESULT_KINDS: Registry[type[Result]]     # standard kinds are registered by core; projects register their own
+def register_result_kind(cls): ...       # class decorator for project-defined kinds
+def result_from_dict(data) -> Result: ...  # dispatches on data["kind"]
 
 Prediction = Mapping[str, Result]        # named outputs of one model for one observation
 ```
 
+**Contract vs plausibility.** Constructors enforce *structural* invariants only (shapes, dtypes, finiteness,
+value ranges). Whether a structurally valid result is *plausible* — an inverted or out-of-frame box, an impossible
+pose, an action outside its space — is a guardrail / shield decision with a `Verdict`, never an exception:
+models are allowed to be wrong, implementations are not.
+
 Standard kinds (struct-of-arrays: one numpy array per field, so post-processing and guardrails stay vectorized):
 
-| kind | Fields | Invariants (checked by `validate`) |
+| kind (class) | Fields | Structural invariants (constructor) |
 |------|--------|------------------------------------|
-| `detections` | `boxes (N,4)` xyxy, `scores (N,)`, `class_ids (N,)`, `labels: Mapping[int, str]`, `stream` | float32 boxes in original-frame pixels, x2 ≥ x1, y2 ≥ y1, scores in [0, 1], consistent N |
-| `keypoints` | `boxes (N,4)`, `box_scores (N,)`, `points (N,K,2)`, `point_scores (N,K)`, `valid (N,K)` bool, `skeleton: str`, `stream` | invalid points are marked by `valid`, never by NaN; K matches the skeleton |
-| `regression` | `values: Mapping[str, ndarray]`, `units: Mapping[str, str]` | finite values, every value has a unit |
-| `text` | `text`, `structured: Mapping | None`, `finish_reason` | `finish_reason` in {stop, length, timeout, error} |
-| `action` | `space: str`, `values (H,D)`, `t: Timestamp`, `dt: float` | D matches the `ActionSpace`; finite values; H ≥ 1 (action chunks) |
+| `detections` (`DetectionsResult`) | `stream`, `boxes (N,4)` xyxy, `scores (N,)`, `class_ids (N,)`, `labels: Mapping[int, str]` | float32 finite boxes in original-frame pixels, scores in [0, 1], consistent N |
+| `keypoints` (`KeypointsResult`) | `stream`, `skeleton`, `boxes (N,4)`, `box_scores (N,)`, `points (N,K,2)`, `point_scores (N,K)`, `valid (N,K)` bool | K matches the registered skeleton; finite points (unknown points are marked by `valid`, never by NaN); scores in [0, 1] |
+| `regression` (`RegressionResult`) | `values: Mapping[str, ndarray]`, `units: Mapping[str, str]` | at least one value; finite; every value has a unit |
+| `text` (`TextResult`) | `text`, `finish_reason`, `structured: Mapping \| None` | `finish_reason` in {stop, length, timeout, error} |
+| `action` (`ActionResult`) | `space: str`, `values (H,D)`, `t: Timestamp`, `dt: float` | H ≥ 1, D ≥ 1, finite values, dt > 0 (D vs. the `ActionSpace` is checked by the shield) |
 | `segmentation` | planned | — |
+
+Skeletons (keypoint names, bones, left/right pairs) are registered in `SKELETONS` (`core/skeletons.py`);
+`coco17` ships with the framework. Pose guardrails read bones and left/right pairs from the skeleton.
 
 ```python
 @dataclass(frozen=True)
@@ -255,9 +275,10 @@ class ActionSpace:                   # P2: declared by the robot / simulator con
 ```
 
 Every registered kind — standard or project-defined — must pass the shared result contract suite
-(validation of good and bad instances, `to_dict` → `from_dict` round trip).
+(valid instances construct and round-trip through `to_dict` → `from_dict`; each broken invariant raises
+`ContractViolation`). The suite fails if a registered kind has no contract cases.
 
-### 5.4 Inference backend — the runtime boundary (`core/interfaces.py`)
+### 5.4 Inference backend — the runtime boundary (`core/backend.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -288,7 +309,7 @@ class InferenceBackend(Protocol):
     def close(self) -> None: ...
 ```
 
-### 5.5 Task model — the model boundary (`core/interfaces.py`)
+### 5.5 Task model — the model boundary (`core/model.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -320,7 +341,7 @@ class TaskModel(Protocol):
 > The backend is the runtime boundary and the task model is the model boundary, so YOLOX → RT-DETR (swap task model),
 > ORT → TensorRT (swap backend), and detection → VLA (new task model, new result kinds) are independent changes.
 
-### 5.6 I/O (`core/interfaces.py`)
+### 5.6 I/O (`core/io.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -353,7 +374,7 @@ class ResultSink(Protocol):
 
 Sinks depend only on `core`; they never see `pipeline` types (dependency direction, Engineering rule 2).
 
-### 5.7 Guardrails, action shield, and fallback (`core/interfaces.py`)
+### 5.7 Guardrails, action shield, and fallback (`core/guard.py`)
 
 ```python
 class VerdictLevel(str, Enum):
@@ -388,8 +409,9 @@ class FallbackPolicy(Protocol):
 ```
 
 - A guard chain applies rules in order; refinements feed the next rule; the overall level is the worst level.
-- **Structural safety guarantee**: assembling a pipeline whose model declares an `action` output without an `ActionShield`
-  for that action space raises `ConfigError`. No configuration can disable it.
+- **Structural safety guarantee**: `require_action_shields(output_spec, shields)` is called at assembly; a model
+  that declares an `action` output without an `ActionShield` raises `ConfigError`. No configuration can disable it.
+- A non-`PASS` verdict must state at least one reason (`ContractViolation` otherwise) — no silent decisions.
 
 Framework guardrail rules (§5.7). Every rule exists because of at least one failure mode in [`FAILURE_MODES.md`](FAILURE_MODES.md);
 domain-specific rules (e.g. a volleyball court region) live in projects and are registered through config.
@@ -437,8 +459,11 @@ class Registry(Generic[T]):
     def names(self) -> tuple[str, ...]: ...
 ```
 
-One registry per component category (backends, task models, sources, sinks, guardrails, action shields, result kinds).
-Configs select components by these names (D-017).
+One registry per component category, owned by the module that defines the contract: `BACKENDS` (`backend.py`),
+`TASK_MODELS` (`model.py`), `SOURCES` / `SINKS` (`io.py`), `GUARDRAILS` / `ACTION_SHIELDS` / `FALLBACK_POLICIES`
+(`guard.py`), `RESULT_KINDS` (`results.py`), `SKELETONS` (`skeletons.py`). Configs select components by these
+names (D-017). Classes are registered with `REGISTRY.add(name, Cls)` after the class body, which keeps the class's own
+type visible to type checkers.
 
 ### 5.10 Error taxonomy (`core/errors.py`)
 
