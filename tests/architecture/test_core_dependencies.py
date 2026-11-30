@@ -1,7 +1,7 @@
-"""Enforce that ``visionarch.core`` imports only the standard library and numpy.
+"""Enforce that ``visionarch.core`` and ``visionarch.ops`` import only stdlib and numpy.
 
 ER-2 in docs/ENGINEERING.md. An allowlist is stricter than a list of forbidden packages:
-any new third-party import in ``core`` fails here, not only the ones we thought of.
+any new third-party import fails here, not only the ones we thought of.
 """
 
 from __future__ import annotations
@@ -12,9 +12,13 @@ from pathlib import Path
 
 import pytest
 
-CORE_DIR = Path(__file__).resolve().parents[2] / "src" / "visionarch" / "core"
+SRC = Path(__file__).resolve().parents[2] / "src" / "visionarch"
 ALLOWED_THIRD_PARTY = frozenset({"numpy"})
-ALLOWED_INTERNAL_PREFIX = "visionarch.core"
+# package → internal packages it may import (besides the standard library and numpy)
+PACKAGES: dict[str, tuple[str, ...]] = {
+    "core": ("visionarch.core",),
+    "ops": ("visionarch.core", "visionarch.ops"),
+}
 
 
 def _imported_modules(path: Path) -> list[tuple[int, str]]:
@@ -28,44 +32,51 @@ def _imported_modules(path: Path) -> list[tuple[int, str]]:
     return found
 
 
-def _is_allowed(module: str) -> bool:
+def _is_allowed(module: str, internal: tuple[str, ...]) -> bool:
     top = module.split(".")[0]
     if top in sys.stdlib_module_names or top in ALLOWED_THIRD_PARTY:
         return True
-    return module == ALLOWED_INTERNAL_PREFIX or module.startswith(ALLOWED_INTERNAL_PREFIX + ".")
+    return any(module == prefix or module.startswith(prefix + ".") for prefix in internal)
 
 
-def _core_files() -> list[Path]:
-    return sorted(CORE_DIR.rglob("*.py"))
+FILES = [
+    pytest.param(package, path, id=f"{package}/{path.relative_to(SRC / package).as_posix()}")
+    for package in PACKAGES
+    for path in sorted((SRC / package).rglob("*.py"))
+]
 
 
-def test_core_directory_exists() -> None:
-    assert _core_files(), f"no Python files found under {CORE_DIR}"
+@pytest.mark.parametrize("package", sorted(PACKAGES))
+def test_package_has_files(package: str) -> None:
+    assert list((SRC / package).rglob("*.py")), f"no Python files under {SRC / package}"
 
 
-@pytest.mark.parametrize("path", _core_files(), ids=lambda p: p.relative_to(CORE_DIR).as_posix())
-def test_core_imports_only_stdlib_and_numpy(path: Path) -> None:
+@pytest.mark.parametrize(("package", "path"), FILES)
+def test_imports_only_stdlib_numpy_and_allowed_internals(package: str, path: Path) -> None:
+    internal = PACKAGES[package]
     violations = [
         f"{path.name}:{lineno} imports {module!r}"
         for lineno, module in _imported_modules(path)
-        if not _is_allowed(module)
+        if not _is_allowed(module, internal)
     ]
-    assert not violations, "visionarch.core must depend only on stdlib + numpy:\n" + "\n".join(
-        violations
+    assert not violations, (
+        f"visionarch.{package} may import stdlib, numpy, {internal}:\n" + "\n".join(violations)
     )
 
 
 @pytest.mark.parametrize(
-    ("module", "allowed"),
+    ("module", "internal", "allowed"),
     [
-        ("typing", True),
-        ("numpy.typing", True),
-        ("visionarch.core.types", True),
-        ("onnxruntime", False),
-        ("cv2", False),
-        ("visionarch.runtime", False),
-        ("visionarch.core_extra", False),
+        ("typing", PACKAGES["core"], True),
+        ("numpy.typing", PACKAGES["core"], True),
+        ("visionarch.core.types", PACKAGES["core"], True),
+        ("onnxruntime", PACKAGES["core"], False),
+        ("cv2", PACKAGES["ops"], False),
+        ("visionarch.runtime", PACKAGES["core"], False),
+        ("visionarch.ops.boxes", PACKAGES["core"], False),
+        ("visionarch.ops.boxes", PACKAGES["ops"], True),
+        ("visionarch.core_extra", PACKAGES["core"], False),
     ],
 )
-def test_allowlist_rule(module: str, allowed: bool) -> None:
-    assert _is_allowed(module) is allowed
+def test_allowlist_rule(module: str, internal: tuple[str, ...], allowed: bool) -> None:
+    assert _is_allowed(module, internal) is allowed
