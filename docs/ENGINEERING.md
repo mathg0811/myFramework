@@ -69,3 +69,6 @@ Configured in `pyproject.toml`; CI fails on any violation. Commands: [`ENVIRONME
 - Docstrings: Google style on every public module, class, and function; constructor arguments are documented in the class docstring.
 - Registries: register classes with `REGISTRY.add(name, Cls)` after the class body (`ARCHITECTURE.md` §5.9).
 - Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only argument (`ARCHITECTURE.md` §5.8).
+- **Registered components are configurable**: every constructor parameter has a type hint that YAML values can be
+  validated against (str, numbers, bools, enums, tuples, lists, dicts). Services are injected, never configured:
+  `metrics` for every component, a loaded `backend` for task models (`ARCHITECTURE.md` §3.1).
