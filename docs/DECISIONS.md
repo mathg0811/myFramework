@@ -30,6 +30,8 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 | D-019 | **Tiered data policy**: tier A publishable, tier B private research use; raw data never committed, only manifests; tier B is published only as metrics and skeleton-only renderings | Respects copyright of broadcast footage and dataset licenses while keeping results demonstrable. Details in `docs/DATA_POLICY.md` | 2026-11-30 | Accepted |
 | D-020 | **Single-source documentation**: `AGENTS.md` is the agent entry point (`CLAUDE.md` imports it); each topic has one owning document | Any agent can resume work from the documents alone; no drift between copies | 2026-11-30 | Accepted |
 | D-021 | Work management: **GitHub Issues + Milestones only** (no Jira). Milestone content lives in `docs/ROADMAP.md`; GitHub milestones only group issues and link back | Solo developer + agent; an extra tool would add overhead and a second source of truth. Revisit if collaborators join | 2026-11-30 | Accepted |
+| D-022 | **Milestone plan M0–M6** as defined in `docs/ROADMAP.md`; each milestone ends with a release | Accepted as a working plan; expected to change as we learn, through PRs to the roadmap | 2026-11-30 | Accepted |
+| D-023 | **Failure-mode catalogue** split into framework (`docs/FAILURE_MODES.md`) and project catalogues; generic pose-physics guardrails live in the framework, domain rules (e.g. court region) in projects | Every guardrail and failure-injection test traces back to a named failure mode; projects extend without modifying the framework | 2026-11-30 | Accepted |
 
 ## Open Questions
 | Topic | Notes | Resolve by |
@@ -37,4 +39,3 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 | Training stack (MMPose/RTMPose vs alternatives) | MMPose/mmcv is version-fragile; pinned in the training image either way | Data/training design, M3 |
 | Annotation tool and dataset versioning | Candidates: CVAT or Label Studio; DVC or manifest-only versioning | Data/training design, M3 |
 | Access to academic-only datasets (e.g. SportsPose) | Requires a request from an academic address; eligibility to be confirmed against the license terms | Before M3 data collection |
-| Milestone plan | M0–M6 drafted in `docs/ROADMAP.md` | Developer review |

@@ -5,7 +5,7 @@ GitHub issues assigned to each milestone (`docs/WORKFLOW.md` §1). Each mileston
 
 **Current milestone: M0 — Foundation**
 
-Status values: `Proposed`, `Active`, `Done`.
+Status values: `Proposed`, `Planned` (accepted, not started), `Active`, `Done`.
 
 ---
 
@@ -15,16 +15,16 @@ Status values: `Proposed`, `Active`, `Done`.
 Scope
 - Document set with single ownership (`AGENTS.md` §3)
 - Decisions D-001 onward; data policy; environments
-- Failure-mode catalogue for the volleyball project (what the safety nets must catch)
+- Failure-mode catalogue: framework-level and volleyball-specific (what the safety nets must catch)
 - Volleyball project charter and data-collection guide
 
 Exit criteria
-- [ ] Documentation restructure merged (#10)
-- [ ] Failure-mode catalogue merged
-- [ ] Branch protection configured for `main` and `dev`
-- [ ] M1–M6 reviewed and marked `Proposed` → accepted by the developer
+- Documentation restructure merged (#10)
+- Failure-mode catalogue merged (#12)
+- Milestones M1–M6 accepted by the developer
+- Branch protection configured for `main` and `dev` (developer action — not possible through the agent's API access)
 
-## M1 — Core Skeleton · `Proposed`
+## M1 — Core Skeleton · `Planned`
 **Goal**: the framework's contracts exist in code and a config-driven pipeline runs end to end with a fake model, on Linux and Windows CI.
 
 Scope
@@ -37,7 +37,7 @@ Exit criteria
 - `uv run visionarch run <config>` processes a fixture video with `FakeBackend` and writes results
 - CI green on Linux and Windows; import-linter enforces the dependency direction
 
-## M2 — Baseline Inference · `Proposed`
+## M2 — Baseline Inference · `Planned`
 **Goal**: real models run through the pipeline on CPU and CUDA, and the first numbers are measured.
 
 Scope
@@ -51,7 +51,7 @@ Exit criteria
 - Pretrained pose runs on volleyball clips on CPU and CUDA with identical result schemas
 - First benchmark report committed under the project's `reports/`
 
-## M3 — Volleyball Data Engine · `Proposed`
+## M3 — Volleyball Data Engine · `Planned`
 **Goal**: a versioned, license-tracked volleyball dataset with a frozen evaluation set.
 
 Scope
@@ -64,7 +64,7 @@ Exit criteria
 - Train / eval splits reproducible from manifests and hashes
 - Baseline accuracy report committed
 
-## M4 — Fine-Tuning · `Proposed`
+## M4 — Fine-Tuning · `Planned`
 **Goal**: a fine-tuned pose model beats the pretrained baseline on volleyball, within the latency budget.
 
 Scope
@@ -76,7 +76,7 @@ Exit criteria
 - Accuracy gain over baseline on the frozen eval set (target fixed at the end of M3)
 - No regression beyond the M2 latency budget
 
-## M5 — Safety Nets · `Proposed`
+## M5 — Safety Nets · `Planned`
 **Goal**: show that the architecture contains AI failures, with evidence.
 
 Scope
@@ -87,7 +87,7 @@ Scope
 Exit criteria
 - Report: detection rate per failure mode, false-alarm rate, latency cost of the guardrails
 
-## M6 — Optimization Phase 1 · `Proposed`
+## M6 — Optimization Phase 1 · `Planned`
 **Goal**: measurable latency and memory gains from runtime optimization.
 
 Scope

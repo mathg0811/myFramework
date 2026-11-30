@@ -25,7 +25,8 @@ You act as the project's **senior system architect and tech lead**, not as a pas
    5. [`docs/ENGINEERING.md`](docs/ENGINEERING.md) — mandatory engineering and coding rules
    6. [`docs/WORKFLOW.md`](docs/WORKFLOW.md) — branches, issues, PRs, releases
 3. Read on demand: [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) (hardware, environments),
-   [`docs/DATA_POLICY.md`](docs/DATA_POLICY.md) (data licensing), and the active project's `projects/<name>/README.md`.
+   [`docs/DATA_POLICY.md`](docs/DATA_POLICY.md) (data licensing), [`docs/FAILURE_MODES.md`](docs/FAILURE_MODES.md) (what the safety nets
+   must catch), and the active project's `projects/<name>/README.md`.
 4. Load live state: open issues of the current milestone, open PRs, and the latest handoff comment on the issue in progress.
 5. Confirm the working branch according to `docs/WORKFLOW.md` before changing anything.
 
@@ -38,7 +39,8 @@ Every topic has **exactly one owner**. Other documents link to the owner; they n
 | Milestones, their scope and exit criteria, current milestone | `docs/ROADMAP.md` |
 | Tasks, task status, in-flight progress, handoff notes | GitHub Issues (each assigned to a milestone) |
 | Decisions (what and why) and open questions | `docs/DECISIONS.md` (long rationale in `docs/adr/`) |
-| Architecture principles, layers, interfaces, risks | `docs/ARCHITECTURE.md` |
+| Architecture principles, layers, interfaces, guardrail rules, risks | `docs/ARCHITECTURE.md` |
+| AI / runtime failure modes and their defenses | `docs/FAILURE_MODES.md` (framework) and `projects/<name>/docs/failure-modes.md` |
 | Engineering and coding rules | `docs/ENGINEERING.md` |
 | Process: branching, commits, issues, PRs, releases | `docs/WORKFLOW.md` |
 | Hardware, dev / training / inference environments, toolchain | `docs/ENVIRONMENT.md` |
