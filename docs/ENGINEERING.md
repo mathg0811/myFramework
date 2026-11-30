@@ -7,7 +7,8 @@ architecture is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 1. **Docs first**: interface definition → document (`ARCHITECTURE.md` or an ADR) → contract tests → implementation.
 2. **Fixed dependency direction**: `core` ← `runtime` / `tasks` / `io` / `guardrails` ← `pipeline` ← `apps`.
    `visionarch.core` imports no third-party package other than numpy (no onnxruntime, tensorrt, cv2, torch, ...).
-   Enforced in CI with import-linter.
+   Enforced in CI: import-linter checks the layer order (`pyproject.toml`), and
+   `tests/architecture/test_core_dependencies.py` checks the `core` allowlist (stdlib + numpy).
 3. **Contract tests are mandatory**: every Protocol has a shared suite in `tests/contract/` that all implementations must pass.
 4. **CI runs without a GPU**: the whole pipeline is validated with a deterministic `FakeBackend`. GPU tests are marked `@pytest.mark.gpu`.
 5. **Coordinate convention**: every public bbox / keypoint is in *absolute pixels of the original frame*; bboxes are xyxy float32.
@@ -21,9 +22,9 @@ architecture is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 11. **Language**: English only in code, comments, and docs (D-012).
 
 ## 2. Code Style
-Finalized with the project skeleton (issue #3):
-- Formatting and linting: ruff
-- Type checking: mypy, strict for `visionarch.core`
-- Tests: pytest; markers `gpu`, `slow`
+Configured in `pyproject.toml`; CI fails on any violation.
+- Formatting and linting: ruff (line length 100; rule sets incl. bugbear, pyupgrade, naming, docstrings, pathlib)
+- Type checking: mypy **strict for the whole package and tests** (D-025); relax per module only with a recorded reason
+- Tests: pytest; markers `gpu` (excluded by default) and `slow`; `--strict-markers`
 - Docstrings: Google style on all public APIs
 - Errors: raise from the `VisionArchError` hierarchy (`ARCHITECTURE.md` §5.7); never raise bare `Exception`

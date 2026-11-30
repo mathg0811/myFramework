@@ -1,0 +1,95 @@
+[project]
+name = "visionarch"
+version = "0.1.0.dev0"
+description = "Model-agnostic, low-latency edge vision inference framework"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+# Inference runtimes. Exactly one of these may be installed (both provide the `onnxruntime` module).
+cpu = ["onnxruntime>=1.20"]
+gpu = ["onnxruntime-gpu>=1.20"]
+
+[project.scripts]
+visionarch = "visionarch.cli:main"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+# Python only: design snippets in docs/*.md are illustrative signatures, not formatted code.
+include = ["*.py", "*.pyi"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "N",        # pep8-naming
+    "SIM",      # simplify
+    "RUF",      # ruff-specific
+    "D",        # docstrings
+    "PTH",      # pathlib over os.path (Windows rule, docs/ENGINEERING.md)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.11"
+files = ["src", "tests"]
+strict = true
+warn_unreachable = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
+markers = [
+    "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
+    "slow: long-running test",
+]
+
+# ---------------------------------------------------------------- import-linter
+# Dependency direction, docs/ENGINEERING.md rule 2. The core allowlist (stdlib + numpy only)
+# is enforced by tests/architecture/test_core_dependencies.py.
+[tool.importlinter]
+root_package = "visionarch"
+
+[[tool.importlinter.contracts]]
+name = "Layers: cli > pipeline > modules > core"
+type = "layers"
+layers = [
+    "visionarch.cli",
+    "visionarch.pipeline",
+    "visionarch.config",
+    "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry",
+    "visionarch.core",
+]

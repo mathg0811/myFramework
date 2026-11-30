@@ -32,6 +32,8 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 | D-021 | Work management: **GitHub Issues + Milestones only** (no Jira). Milestone content lives in `docs/ROADMAP.md`; GitHub milestones only group issues and link back | Solo developer + agent; an extra tool would add overhead and a second source of truth. Revisit if collaborators join | 2026-11-30 | Accepted |
 | D-022 | **Milestone plan M0–M6** as defined in `docs/ROADMAP.md`; each milestone ends with a release | Accepted as a working plan; expected to change as we learn, through PRs to the roadmap | 2026-11-30 | Accepted |
 | D-023 | **Failure-mode catalogue** split into framework (`docs/FAILURE_MODES.md`) and project catalogues; generic pose-physics guardrails live in the framework, domain rules (e.g. court region) in projects | Every guardrail and failure-injection test traces back to a named failure mode; projects extend without modifying the framework | 2026-11-30 | Accepted |
+| D-024 | **No release for M0**; releases start with `v0.1.0` at the end of M1 | M0 is documentation only; a release should ship code | 2026-11-30 | Accepted |
+| D-025 | Tooling baseline: `uv_build` backend, ruff, **mypy strict for the whole package and tests**, pytest, import-linter + `core` allowlist test; dev tools as a `dependency-group`, runtimes as mutually exclusive extras | Strictness is cheapest on an empty codebase; an allowlist catches any new third-party import in `core`, not only listed ones | 2026-11-30 | Accepted |
 
 ## Open Questions
 | Topic | Notes | Resolve by |

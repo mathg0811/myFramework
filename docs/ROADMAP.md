@@ -3,13 +3,13 @@
 Owner of milestone definitions: goal, scope, and exit criteria. **Task status is not tracked here** — it lives in the
 GitHub issues assigned to each milestone (`docs/WORKFLOW.md` §1). Each milestone ends with a release (`v0.<n>.0`).
 
-**Current milestone: M0 — Foundation**
+**Current milestone: M1 — Core Skeleton**
 
 Status values: `Proposed`, `Planned` (accepted, not started), `Active`, `Done`.
 
 ---
 
-## M0 — Foundation · `Active`
+## M0 — Foundation · `Done`
 **Goal**: every rule, decision, and design boundary needed to start coding is written down, so any agent can work from the documents alone.
 
 Scope
@@ -24,7 +24,7 @@ Exit criteria
 - Milestones M1–M6 accepted by the developer
 - Branch protection configured for `main` and `dev` (developer action — not possible through the agent's API access)
 
-## M1 — Core Skeleton · `Planned`
+## M1 — Core Skeleton · `Active`
 **Goal**: the framework's contracts exist in code and a config-driven pipeline runs end to end with a fake model, on Linux and Windows CI.
 
 Scope
