@@ -1,0 +1,33 @@
+# Demo pipeline that needs no media and no model files:
+#   uv run visionarch run configs/demo_synthetic.yaml
+# Synthetic frames → fake detector (fake backend) → guardrails → JSON lines.
+version: 1
+source:
+  type: synthetic
+  num_frames: 120
+  width: 640
+  height: 360
+model:
+  type: fake_detector
+  input_size: [320, 320]
+  labels: {0: person, 1: ball}
+  backend:
+    type: fake
+    model_uri: fake://detector
+    device: cpu
+    precision: fp32
+    options:
+      faults:
+        nan_on_calls: [30]     # inject one numeric failure (FM-RT-01) to show the fallback path
+guardrails:
+  - type: confidence_floor
+    threshold: 0.5
+fallback:
+  type: default
+  max_retries: 1
+sinks:
+  - type: jsonl
+    path: outputs/demo_synthetic.jsonl
+runner:
+  queue_size: 8
+  policy: block
