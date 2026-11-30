@@ -125,6 +125,7 @@ myFramework/
 │   │   ├── observation.py        #   Observation, modalities, ObservationSpec
 │   │   ├── results.py            #   Result base, standard kinds, ActionSpace, Prediction
 │   │   ├── skeletons.py          #   keypoint skeletons (coco17)
+│   │   ├── artifact.py           #   ModelManifest / ModelFile (model-artifact contract, P6)
 │   │   ├── backend.py            #   InferenceBackend contract, BACKENDS
 │   │   ├── model.py              #   TaskModel, pre/post-processor, ImageTransform, TASK_MODELS
 │   │   ├── io.py                 #   ObservationSource, ResultSink, ResultRecord, SOURCES / SINKS
@@ -135,6 +136,8 @@ myFramework/
 │   ├── cli.py                    # entry point
 │   ├── runtime/                  # inference backends (tensors in → tensors out)
 │   │   ├── fake.py               #   deterministic FakeBackend + FaultPlan (CI, failure injection)
+│   │   ├── model_store.py        #   models://<name> resolution, hash verification, fetch
+│   │   ├── manifests/            #   built-in model manifests (JSON)
 │   │   ├── onnxruntime_backend.py#   CPU / CUDA (TensorRT EP in M6); verifies active providers (R1)
 │   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
@@ -528,6 +531,22 @@ Top-down pose chains two models: `detector → crop persons → pose`. Draft dir
 - Crop geometry is carried as `ImageTransform` (`crop_x0`, `crop_y0`), so keypoints map back to original-frame pixels.
 - Intermediate results (person boxes) pass through guardrails (`confidence_floor`, `person_cap`) *before* the second model runs.
 - Crops are batched into a single pose call to bound per-frame latency.
+
+### 5.12 Model artifacts (`core/artifact.py`, `runtime/model_store.py`, P5 / P6)
+```python
+@dataclass(frozen=True)
+class ModelFile:      path: str; url: str; sha256: str | None; archive_member: str | None
+@dataclass(frozen=True)
+class ModelManifest:  # schema_version 1
+    name: str; version: str; task: str; entry: str; files: tuple[ModelFile, ...]
+    license: str; license_notes: str; source: str; preprocessing: Mapping[str, Any]
+```
+- A manifest is the **only** thing training and inference share: training produces one (M4), inference consumes it.
+- Built-in manifests ship in `runtime/manifests/*.json`; `VISIONARCH_MANIFESTS` adds directories (projects, trained models).
+- `model_uri: models://<name>` resolves to the store (`VISIONARCH_MODELS`, default `~/.cache/visionarch/models`).
+  Every load verifies the SHA-256 of every file (DP-9); a missing or altered file fails at assembly with the command
+  to fix it. Unpinned hashes are recorded at first fetch (trust on first use) and must then be pinned in the manifest.
+- Weights' license and training-data terms live in `license` / `license_notes` (`DATA_POLICY.md`).
 
 ---
 

@@ -35,7 +35,19 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lin
 uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
 ```
 
-## 4. Operating Rules
+## 4. Model Store
+Model files never go into git (`ARCHITECTURE.md` §5.12). They live in `VISIONARCH_MODELS`
+(default `~/.cache/visionarch/models`; on Windows `%USERPROFILE%\.cache\visionarch\models`).
+
+```bash
+uv run visionarch models list                         # known models, fetched or missing, license
+uv run visionarch models fetch yolox-s rtmpose-m      # download + verify (idempotent; --force to re-download)
+uv run visionarch models path yolox-s                 # verified path of a fetched model
+```
+The cloud agent sandbox can reach GitHub releases (YOLOX) but not `download.openmmlab.com` (RTMPose): fetch
+RTMPose on the developer machine. Its first fetch records the SHA-256 to pin in `runtime/manifests/rtmpose-m.json`.
+
+## 5. Operating Rules
 1. **Datasets live on the Linux filesystem** (WSL2 ext4 or a Docker volume), never under `/mnt/c` — cross-filesystem I/O is many times slower.
 2. **Do not install an NVIDIA driver inside WSL2**; the Windows driver is shared automatically.
 3. **One GPU job at a time**: training, GPU CI, and benchmarks never run concurrently on the 6 GB GPU.
