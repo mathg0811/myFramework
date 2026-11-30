@@ -45,6 +45,7 @@ from visionarch.core.model import (
     PreprocessMeta,
     Preprocessor,
     TaskModel,
+    ensure_finite,
 )
 from visionarch.core.observation import (
     CameraIntrinsics,
@@ -136,6 +137,7 @@ __all__ = [
     "Verdict",
     "VerdictLevel",
     "VisionArchError",
+    "ensure_finite",
     "freeze_array",
     "register_result_kind",
     "require_action_shields",
