@@ -3,7 +3,7 @@
 Owner of the **framework-level catalogue of AI and runtime failures**: what can go wrong, how the system notices,
 how it defends, and how tests reproduce it. Project-specific failure modes extend this catalogue in each project
 (volleyball: [`projects/volleyball_pose/docs/failure-modes.md`](../projects/volleyball_pose/docs/failure-modes.md)).
-Guardrail rules referenced here are defined in [`ARCHITECTURE.md` §5.6](ARCHITECTURE.md#56-guardrails--fallback-coreinterfacespy).
+Guardrail rules referenced here are defined in [`ARCHITECTURE.md` §5.7](ARCHITECTURE.md#57-guardrails-action-shield-and-fallback-coreinterfacespy).
 
 Every guardrail, fallback, and failure-injection test must trace back to an entry here or in a project catalogue.
 A failure mode without a defense must be marked **accepted** with a reason.

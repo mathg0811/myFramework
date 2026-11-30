@@ -28,4 +28,4 @@ Configured in `pyproject.toml`; CI fails on any violation.
 - Tests: pytest; markers `gpu` (excluded by default) and `slow`; `--strict-markers`
 - Coverage gates (branch coverage, D-026): whole package ≥ 80 %, `visionarch.core` ≥ 90 %; every feature PR ships its tests
 - Docstrings: Google style on all public APIs
-- Errors: raise from the `VisionArchError` hierarchy (`ARCHITECTURE.md` §5.7); never raise bare `Exception`
+- Errors: raise from the `VisionArchError` hierarchy (`ARCHITECTURE.md` §5.10); never raise bare `Exception`

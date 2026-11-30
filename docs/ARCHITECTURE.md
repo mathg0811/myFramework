@@ -4,8 +4,7 @@
 > Status: **ACCEPTED (baseline)**. Changes go through PRs with a doc diff. Decisions referenced as D-xxx are in [`DECISIONS.md`](DECISIONS.md);
 > what is built in which milestone is in [`ROADMAP.md`](ROADMAP.md).
 >
-> Pending revisions: §5 predates principles P1/P2 (`Frame` → `Observation`, `ActionResult`) and is revised in #4;
-> §5.8 (model graph) is designed in #8.
+> Pending revision: §5.11 (model graph) is designed in #8.
 
 ---
 
@@ -36,8 +35,8 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
                     │          │              │           │
          ┌──────────▼──┐ ┌─────▼──────┐ ┌─────▼─────┐ ┌───▼────────┐
   modules│  io/        │ │  tasks/    │ │guardrails/│ │ telemetry/ │
-         │ Source/Sink │ │ TaskModel  │ │ Guard,    │ │ Timer,     │
-         │             │ │ Pre / Post │ │ Fallback  │ │ Metrics    │
+         │ Source/Sink │ │ TaskModel  │ │ Guard,    │ │ Metrics    │
+         │             │ │ Pre / Post │ │ Fallback  │ │ impls      │
          └──────┬──────┘ └─────┬──────┘ └─────┬─────┘ └───┬────────┘
                 │        ┌─────▼──────┐       │           │
                 │        │  runtime/  │       │           │
@@ -47,31 +46,34 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
                 │        └─────┬──────┘       │           │
                 └──────────────┴──────┬───────┴───────────┘
                                ┌──────▼──────┐
-  contracts                    │   core/     │  types, Protocols, errors, registry
+  contracts                    │   core/     │  types, Protocols, Metrics contract, errors, registry
                                │ (numpy only)│  ← no third-party dependencies
                                └─────────────┘
 ```
 
-**Rule**: no imports against the arrows. `tasks/` knows only the backend *Protocol*, never a concrete backend (onnxruntime, ...). Concrete implementations are injected through the `registry` and config.
+**Rule**: no imports against the arrows; siblings do not import each other. `tasks/` knows only the backend *Protocol*, never a concrete backend (onnxruntime, ...). Cross-cutting services (metrics) are contracts in `core` with implementations injected by the pipeline. Concrete implementations are selected through the `registry` and config.
 
 ---
 
 ## 3. Data Flow (Runtime View)
 
 ```
- VideoFileSource ──Q1──▶ Preprocess ──Q2──▶ Infer ──Q3──▶ Postprocess ──Q4──▶ Guardrails ──Q5──▶ Sink
-  (decode thread)        (letterbox,        (Backend      (decode, NMS,        (verdict,          (json/video/
-                          normalize)         .infer)       inverse xform)       fallback)          metrics)
+ ObservationSource ──Q1──▶ Preprocess ──Q2──▶ Infer ──Q3──▶ Postprocess ──Q4──▶ Guardrails ──Q5──▶ Sink
+  (decode thread)          (letterbox,        (Backend      (decode, NMS,        (verdicts,         (json / video /
+                            normalize)         .infer)       inverse xform)       action shield,     metrics)
+                                                                                  fallback)
 
-  A FramePacket travels through every queue and is filled in progressively:
-  { frame, frame_id, pts, preprocess_meta, raw_outputs, result, verdict, timings{stage: ns} }
+  Inside the pipeline a Packet travels through every queue and is filled in progressively:
+  { observation, preprocess_meta, raw_outputs, predictions, verdicts, timings }
+  Sinks receive a ResultRecord (core type), never the internal Packet.
 ```
 
 - Q1–Q5: `BoundedQueue(maxsize, policy)` — policies: `BLOCK` (default; deterministic for file input) / `DROP_OLDEST` (live) / `DROP_NEWEST`
 - Shutdown: source EOF → `EndOfStream` sentinel propagates → stages stop in order (graceful shutdown)
 - Errors: a stage exception is wrapped per packet as `PacketError` and forwarded downstream (no whole-pipeline crash); only fatal errors stop the Runner
+- Metrics: the runner injects one `Metrics` implementation into every component and times each stage itself (§5.8)
 
-> ⚠️ **Design warning 1 — lost preprocessing metadata**: if letterbox scale/pad does not reach the Postprocessor, bbox coordinates are wrong (the most common bug of this kind). `PreprocessMeta` is therefore a mandatory packet field, and a contract test verifies the round trip.
+> ⚠️ **Design warning 1 — lost preprocessing metadata**: if letterbox scale/pad does not reach the Postprocessor, bbox coordinates are wrong (the most common bug of this kind). `PreprocessMeta` (an `ImageTransform` per stream) is therefore a mandatory packet field, and a contract test verifies the round trip.
 >
 > ⚠️ **Design warning 2 — the GIL**: Phase 1 is thread-based. onnxruntime `run()` and OpenCV decode/resize release the GIL, so threads suffice. Python-level NMS/post-processing loops hold the GIL and must be vectorized with numpy. Windows has no `fork`, making multiprocessing expensive; process separation is a Phase 2 topic.
 
@@ -90,9 +92,11 @@ myFramework/
 │   └── troubleshooting/          # incident / fix history
 ├── src/visionarch/
 │   ├── core/                     # ★ contract layer — no dependency except numpy
-│   │   ├── types.py              #   Frame, TensorSpec, Device, Precision
-│   │   ├── results.py            #   task result types (tagged union)
-│   │   ├── interfaces.py         #   all Protocol definitions
+│   │   ├── types.py              #   Timestamp, TensorSpec, Device, Precision
+│   │   ├── observation.py        #   Observation, modalities, ObservationSpec
+│   │   ├── results.py            #   Result base, standard kinds, ActionSpace, Prediction
+│   │   ├── interfaces.py         #   backend, task model, I/O, guardrail, shield, fallback Protocols
+│   │   ├── metrics.py            #   Metrics contract + no-op default
 │   │   ├── errors.py             #   error taxonomy
 │   │   └── registry.py           #   name → implementation registration / lookup
 │   ├── runtime/                  # inference backends (tensors in → tensors out)
@@ -113,11 +117,11 @@ myFramework/
 │   │   ├── chain.py              #   run guard chain & merge verdicts
 │   │   └── fallback.py           #   policy on backend failure
 │   ├── pipeline/
-│   │   ├── packet.py             #   FramePacket
+│   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
 │   │   ├── queue.py              #   BoundedQueue + backpressure policies
 │   │   ├── stage.py              #   Stage base (thread worker)
 │   │   └── runner.py             #   assembly / start / shutdown
-│   ├── telemetry/                #   per-stage latency, queue depth, FPS
+│   ├── telemetry/                #   Metrics implementations: in-memory, file, exporters
 │   └── config/                   #   pydantic schemas + YAML loader
 ├── configs/                      # framework-level example presets (det_cpu.yaml, det_cuda_fp16.yaml)
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
@@ -142,14 +146,21 @@ myFramework/
 
 ## 5. Core Interfaces
 
-> These are **contract definitions (signatures)**, not implementations. They move into `src/visionarch/core/` in issue #4.
+> Contract definitions (signatures), implemented in `src/visionarch/core/` by #4. Design accepted in D-028.
+> All core types are immutable; numpy arrays inside them are made **read-only** at construction, so stages running
+> in different threads can share them without copying and without one stage mutating another's data.
 
-### 5.1 Basic types (`core/types.py`)
+### 5.1 Time and basic types (`core/types.py`)
 
 ```python
+@dataclass(frozen=True)
+class Timestamp:                     # P3: every time value names its clock
+    t_ns: int                        # nanoseconds in that clock
+    clock: str                       # e.g. "cam0", "sim", "system"
+
 class Device(str, Enum):
     CPU = "cpu"
-    CUDA = "cuda"          # Jetson is CUDA too (unified memory exposed as a capability)
+    CUDA = "cuda"                    # Jetson is CUDA too (unified memory exposed as a capability)
 
 class Precision(str, Enum):
     FP32 = "fp32"; FP16 = "fp16"; INT8 = "int8"
@@ -157,65 +168,96 @@ class Precision(str, Enum):
 @dataclass(frozen=True)
 class TensorSpec:
     name: str
-    shape: tuple[int, ...]   # -1 = dynamic axis
+    shape: tuple[int, ...]           # -1 = dynamic axis
     dtype: np.dtype
 
-@dataclass(frozen=True)
-class Frame:
-    image: np.ndarray        # HxWxC, uint8, BGR (fixed convention)
-    frame_id: int            # monotonically increasing within a source
-    pts_ns: int              # source timestamp
-    source_id: str
+TensorLike = np.ndarray              # Phase 2: DLPack-compatible device buffers (capability-gated)
 ```
 
-> ⚠️ Phase 2 readiness: assuming tensors are always `np.ndarray` breaks the interface once GPU-resident (zero-copy) buffers arrive.
-> Backend I/O is therefore typed as the alias `TensorLike` (Phase 1 = `np.ndarray`, Phase 2 = DLPack-compatible device buffer), and backends expose `supports_device_buffers` as a capability.
-
-### 5.2 Result types — task-agnostic (`core/results.py`)
+### 5.2 Observation — the input contract (`core/observation.py`, P1)
 
 ```python
-class TaskType(str, Enum):
-    DETECTION = "detection"
-    KEYPOINTS = "keypoints"          # human pose
-    INSTANCE_SEGMENTATION = "instance_segmentation"
-    VLM = "vlm"
+class Modality:                      # base of every stream payload
+    t: Timestamp
 
 @dataclass(frozen=True)
-class Detection:
-    bbox_xyxy: tuple[float, float, float, float]  # absolute pixels, original frame
-    score: float                                  # [0, 1]
-    class_id: int
-    label: str | None = None
+class Image(Modality):
+    pixels: np.ndarray               # H×W×3 uint8 (or H×W for gray), read-only
+    color: Literal["bgr", "rgb", "gray"]
+    t: Timestamp
+    intrinsics: CameraIntrinsics | None = None   # needed for 3D later
+
+# planned: Depth, PointCloud, JointState (proprioception), Text (instructions / prompts)
 
 @dataclass(frozen=True)
-class DetectionResult:
-    task: Literal[TaskType.DETECTION]
-    detections: tuple[Detection, ...]
+class Observation:
+    obs_id: int                      # strictly increasing within a source
+    source_id: str
+    t: Timestamp                     # reference time of the bundle
+    streams: Mapping[str, Modality]  # e.g. {"cam0": Image(...)}; robotics adds "cam1", "joints", "instruction"
+    meta: Mapping[str, Any] = {}
+
+    def image(self, name: str) -> Image: ...     # typed accessor; raises ContractViolation if missing / wrong type
 
 @dataclass(frozen=True)
-class KeypointsResult:               # human pose (skeleton definition, e.g. COCO-17, comes from model metadata)
-    task: Literal[TaskType.KEYPOINTS]
-    detections: tuple[Detection, ...]            # person bboxes
-    keypoints: tuple[np.ndarray, ...]            # per instance (K, 3) = x, y (original pixels), score
-    skeleton_id: str                             # e.g. "coco17"
+class StreamSpec:
+    name: str
+    modality: type[Modality]
+    required: bool = True
 
 @dataclass(frozen=True)
-class SegmentationResult:            # planned — extends detection
-    task: Literal[TaskType.INSTANCE_SEGMENTATION]
-    detections: tuple[Detection, ...]
-    masks: "MaskEncoding"            # RLE by default (memory), dense on demand
-
-@dataclass(frozen=True)
-class VLMResult:                     # planned
-    task: Literal[TaskType.VLM]
-    text: str
-    structured: Mapping[str, Any] | None   # JSON-mode output (subject to schema validation)
-    finish_reason: Literal["stop", "length", "timeout", "error"]
-
-TaskResult = DetectionResult | KeypointsResult | SegmentationResult | VLMResult   # tagged union
+class ObservationSpec:               # what a model needs; checked against the source at assembly time (fail fast)
+    streams: tuple[StreamSpec, ...]
+    def validate(self, obs: Observation) -> None: ...                    # ContractViolation
+    def check_provided(self, provided: Mapping[str, type[Modality]]) -> None: ...   # ConfigError
 ```
 
-### 5.3 Inference backend — the runtime boundary (`core/interfaces.py`)
+A single video is the simplest observation: one `Image` stream. Prompts and instructions are `Text` streams, so
+no separate "request" argument is needed anywhere in the model API.
+
+### 5.3 Results — open, registered kinds (`core/results.py`)
+
+```python
+class Result(ABC):
+    kind: ClassVar[str]              # registry key, e.g. "detections"
+    @abstractmethod
+    def validate(self, ctx: ResultContext) -> None: ...      # ContractViolation on any broken invariant
+    @abstractmethod
+    def to_dict(self) -> dict[str, Any]: ...                 # JSON-serializable
+    @classmethod
+    @abstractmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self: ...
+
+RESULT_KINDS: Registry[type[Result]]     # standard kinds are registered by core; projects register their own
+
+Prediction = Mapping[str, Result]        # named outputs of one model for one observation
+```
+
+Standard kinds (struct-of-arrays: one numpy array per field, so post-processing and guardrails stay vectorized):
+
+| kind | Fields | Invariants (checked by `validate`) |
+|------|--------|------------------------------------|
+| `detections` | `boxes (N,4)` xyxy, `scores (N,)`, `class_ids (N,)`, `labels: Mapping[int, str]`, `stream` | float32 boxes in original-frame pixels, x2 ≥ x1, y2 ≥ y1, scores in [0, 1], consistent N |
+| `keypoints` | `boxes (N,4)`, `box_scores (N,)`, `points (N,K,2)`, `point_scores (N,K)`, `valid (N,K)` bool, `skeleton: str`, `stream` | invalid points are marked by `valid`, never by NaN; K matches the skeleton |
+| `regression` | `values: Mapping[str, ndarray]`, `units: Mapping[str, str]` | finite values, every value has a unit |
+| `text` | `text`, `structured: Mapping | None`, `finish_reason` | `finish_reason` in {stop, length, timeout, error} |
+| `action` | `space: str`, `values (H,D)`, `t: Timestamp`, `dt: float` | D matches the `ActionSpace`; finite values; H ≥ 1 (action chunks) |
+| `segmentation` | planned | — |
+
+```python
+@dataclass(frozen=True)
+class ActionSpace:                   # P2: declared by the robot / simulator config
+    name: str                        # e.g. "joint_position", "ee_delta"
+    dim: int
+    low: np.ndarray; high: np.ndarray        # per-dimension limits
+    max_rate: np.ndarray | None              # per-second limits
+    units: tuple[str, ...]
+```
+
+Every registered kind — standard or project-defined — must pass the shared result contract suite
+(validation of good and bad instances, `to_dict` → `from_dict` round trip).
+
+### 5.4 Inference backend — the runtime boundary (`core/interfaces.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -227,95 +269,129 @@ class BackendCapabilities:
 
 @dataclass(frozen=True)
 class BackendConfig:
-    model_path: Path
+    model_uri: str                   # P5: local path or remote URI, resolved through the model manifest
     device: Device
     precision: Precision
     device_index: int = 0
-    options: Mapping[str, Any] = field(default_factory=dict)  # backend-specific options, isolated
+    options: Mapping[str, Any] = {}  # backend-specific options, isolated
 
 class InferenceBackend(Protocol):
     """Tensors in → tensors out. Knows nothing about tasks or model semantics."""
     capabilities: BackendCapabilities
-    def load(self, config: BackendConfig) -> None: ...
+    def load(self, config: BackendConfig) -> None: ...      # verifies the device actually in use (no silent fallback)
     @property
     def input_specs(self) -> Sequence[TensorSpec]: ...
     @property
     def output_specs(self) -> Sequence[TensorSpec]: ...
     def infer(self, inputs: Mapping[str, TensorLike]) -> dict[str, TensorLike]: ...
     def warmup(self, iterations: int = 3) -> None: ...
-    def close(self) -> None: ...      # also usable as a context manager
+    def close(self) -> None: ...
 ```
 
-### 5.4 Task model — the model boundary (`core/interfaces.py`)
+### 5.5 Task model — the model boundary (`core/interfaces.py`)
 
 ```python
+@dataclass(frozen=True)
+class ImageTransform:                # pre-processing geometry, carried to post-processing
+    scale_x: float; scale_y: float   # resize factors
+    pad_x: float; pad_y: float       # letterbox padding
+    crop_x0: float; crop_y0: float   # crop origin in the original frame (top-down pose)
+    def to_original(self, points: np.ndarray) -> np.ndarray: ...   # model pixels → original-frame pixels
+
+PreprocessMeta = Mapping[str, ImageTransform]                         # per input stream
+
 class Preprocessor(Protocol):
-    def __call__(self, frame: Frame) -> tuple[dict[str, TensorLike], PreprocessMeta]: ...
+    def __call__(self, batch: Sequence[Observation]) -> tuple[dict[str, TensorLike], Sequence[PreprocessMeta]]: ...
 
-class Postprocessor(Protocol[R_co]):
-    def __call__(self, outputs: Mapping[str, TensorLike],
-                 meta: PreprocessMeta) -> R_co: ...
+class Postprocessor(Protocol):
+    def __call__(self, outputs: Mapping[str, TensorLike], metas: Sequence[PreprocessMeta]) -> Sequence[Prediction]: ...
 
-class TaskModel(Protocol[R_co]):
-    """The only 'model' abstraction the pipeline knows.
-    Hides whether it is a single forward pass (detection) or a generation loop (VLM)."""
-    task: TaskType
-    model_id: str                         # for result traceability (name + version + precision)
-    def predict(self, frames: Sequence[Frame],
-                request: TaskRequest | None = None) -> Sequence[R_co]: ...
+class TaskModel(Protocol):
+    """The only 'model' abstraction the pipeline knows: a single forward pass, a composite (§5.11),
+    or a generation loop (VLM / VLA) all look the same from outside."""
+    model_id: str                            # traceability: name + version + precision
+    input_spec: ObservationSpec              # streams it needs
+    output_spec: Mapping[str, str]           # output name → result kind
+    def predict(self, batch: Sequence[Observation]) -> Sequence[Prediction]: ...
 ```
 
-> 💡 **Why two levels of abstraction (Backend vs TaskModel)?**
-> Detection and segmentation are a single `Pre → Backend.infer → Post` pass, but a VLM needs a *token generation loop + KV cache + prompt input*,
-> which a single `infer(tensor) -> tensor` cannot express. With the backend as the runtime boundary and `TaskModel` as the model boundary,
-> YOLOX → RT-DETR (swap TaskModel), ORT → TensorRT (swap backend), and detection → VLM (add a TaskType) are each independent.
-> `TaskRequest` is the extension point for *non-frame inputs* such as VLM prompts or open-vocabulary class lists.
+> 💡 **Why two levels of abstraction (backend vs task model)?** Detection is a single `pre → backend.infer → post` pass,
+> but a VLM / VLA needs a generation loop, a KV cache, and text inputs, which a single `infer(tensor) -> tensor` cannot express.
+> The backend is the runtime boundary and the task model is the model boundary, so YOLOX → RT-DETR (swap task model),
+> ORT → TensorRT (swap backend), and detection → VLA (new task model, new result kinds) are independent changes.
 
-### 5.5 I/O (`core/interfaces.py`)
+### 5.6 I/O (`core/interfaces.py`)
 
 ```python
 @dataclass(frozen=True)
 class SourceInfo:
-    source_id: str; width: int; height: int
-    fps: float | None; total_frames: int | None; is_live: bool
+    source_id: str
+    streams: Mapping[str, type[Modality]]    # what this source provides — checked against ObservationSpec
+    is_live: bool
+    nominal_rate_hz: float | None
+    length: int | None                       # number of observations, if known
 
-class FrameSource(Protocol):
+class ObservationSource(Protocol):
     info: SourceInfo
     def open(self) -> None: ...
-    def read(self) -> Frame | None: ...    # None = EOF
+    def read(self) -> Observation | None: ...    # None = end of stream
     def close(self) -> None: ...
 
+@dataclass(frozen=True)
+class ResultRecord:                  # what sinks receive; the pipeline's internal packet never leaves the pipeline
+    obs_id: int; source_id: str; t: Timestamp
+    model_id: str
+    predictions: Prediction          # after guardrails
+    verdicts: tuple[Verdict, ...]
+    timings_s: Mapping[str, float]
+
 class ResultSink(Protocol):
-    def write(self, packet: "FramePacket") -> None: ...
+    def write(self, record: ResultRecord) -> None: ...
     def flush(self) -> None: ...
     def close(self) -> None: ...
 ```
 
-### 5.6 Guardrails & fallback (`core/interfaces.py`)
+Sinks depend only on `core`; they never see `pipeline` types (dependency direction, Engineering rule 2).
+
+### 5.7 Guardrails, action shield, and fallback (`core/interfaces.py`)
 
 ```python
 class VerdictLevel(str, Enum):
     PASS = "pass"; FLAGGED = "flagged"; REJECTED = "rejected"
 
 @dataclass(frozen=True)
-class GuardrailVerdict:
+class Verdict:
     level: VerdictLevel
     rule_id: str
+    output: str                      # which named output it judged
     reasons: tuple[str, ...]
-    filtered: TaskResult | None     # set when the rule refined the result (e.g. removed low-confidence boxes)
+    refined: Result | None           # set when the rule refined the result (e.g. removed low-confidence boxes)
+
+@dataclass(frozen=True)
+class GuardContext:
+    observation: Observation         # sizes, timestamps, streams
+    history: Sequence[Prediction]    # previous predictions of the same source (temporal rules)
+    model_id: str
 
 class Guardrail(Protocol):
     rule_id: str
-    applies_to: frozenset[TaskType]
-    def check(self, result: TaskResult, ctx: GuardContext) -> GuardrailVerdict: ...
-    # ctx: original frame size, previous N results (temporal rules), model metadata
+    applies_to: frozenset[str]       # result kinds
+    def check(self, output: str, result: Result, ctx: GuardContext) -> Verdict: ...
+
+class ActionShield(Protocol):        # P2 — mandatory for every "action" output
+    space: ActionSpace
+    def enforce(self, action: Result, ctx: GuardContext) -> tuple[Result, Verdict]: ...   # clamp / rate-limit / reject
 
 class FallbackPolicy(Protocol):
-    def on_error(self, error: InferenceError, packet: "FramePacket") -> FallbackAction: ...
+    def on_error(self, error: InferenceError, obs: Observation) -> FallbackAction: ...
     # FallbackAction: RETRY | SWITCH_BACKEND (cuda → cpu) | USE_LAST_GOOD | EMIT_EMPTY | ABORT
 ```
 
-Framework guardrail rules. Every rule exists because of at least one failure mode in [`FAILURE_MODES.md`](FAILURE_MODES.md);
+- A guard chain applies rules in order; refinements feed the next rule; the overall level is the worst level.
+- **Structural safety guarantee**: assembling a pipeline whose model declares an `action` output without an `ActionShield`
+  for that action space raises `ConfigError`. No configuration can disable it.
+
+Framework guardrail rules (§5.7). Every rule exists because of at least one failure mode in [`FAILURE_MODES.md`](FAILURE_MODES.md);
 domain-specific rules (e.g. a volleyball court region) live in projects and are registered through config.
 
 | rule_id | Check | Effect | Milestone |
@@ -335,12 +411,41 @@ domain-specific rules (e.g. a volleyball court region) live in projects and are 
 | `temporal_smoothness` | keypoint jumps exceeding plausible velocity / acceleration | refine (filter) + FLAGGED | M5 |
 | `flight_trajectory` | while airborne, the centre of mass does not follow a ballistic (constant-acceleration) path | FLAGGED | M5 |
 
-### 5.7 Error taxonomy (`core/errors.py`)
+### 5.8 Metrics — the telemetry contract (`core/metrics.py`)
+
+```python
+class Metrics(Protocol):
+    def timing(self, name: str, seconds: float, **tags: str) -> None: ...
+    def gauge(self, name: str, value: float, **tags: str) -> None: ...      # e.g. VRAM in use
+    def count(self, name: str, n: int = 1, **tags: str) -> None: ...
+    def span(self, name: str, **tags: str) -> ContextManager[None]: ...      # with metrics.span("detector"): ...
+
+NULL_METRICS: Metrics                # no-op default — modules stay testable in isolation
+```
+
+- `core` owns only the contract; implementations (in-memory, file, Prometheus, ...) live in `telemetry/`.
+- Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only constructor argument;
+  the pipeline injects the real implementation at assembly time **and** times every stage from outside.
+- Names are dotted and stable (`stage.infer.latency_s`, `backend.vram_bytes`) because benchmark reports depend on them.
+
+### 5.9 Registry (`core/registry.py`)
+
+```python
+class Registry(Generic[T]):
+    def register(self, name: str) -> Callable[[T], T]: ...   # decorator; duplicate name → ConfigError
+    def get(self, name: str) -> T: ...                        # unknown name → ConfigError listing known names
+    def names(self) -> tuple[str, ...]: ...
+```
+
+One registry per component category (backends, task models, sources, sinks, guardrails, action shields, result kinds).
+Configs select components by these names (D-017).
+
+### 5.10 Error taxonomy (`core/errors.py`)
 
 ```
 VisionArchError
 ├── ConfigError                # startup validation failure (fail fast)
-├── ContractViolation          # an implementation broke a contract (shape / dtype / range)
+├── ContractViolation          # an implementation broke a contract (shape / dtype / range / missing stream)
 ├── SourceError                # decode failure, abnormal EOF
 └── InferenceError
     ├── BackendUnavailable     # CUDA / driver / DLL load failure → CPU fallback candidate
@@ -348,9 +453,10 @@ VisionArchError
     └── NumericalInstability   # NaN / Inf
 ```
 
-### 5.8 Model graph (open — D-011, tracked in #8)
+### 5.11 Model graph (open — D-011, tracked in #8)
 Top-down pose chains two models: `detector → crop persons → pose`. Draft direction, to be finalized in its own PR:
 - A `CompositeTaskModel` implements the same `TaskModel` Protocol, so the pipeline stays unaware of chaining.
+- Crop geometry is carried as `ImageTransform` (`crop_x0`, `crop_y0`), so keypoints map back to original-frame pixels.
 - Intermediate results (person boxes) pass through guardrails (`confidence_floor`, `person_cap`) *before* the second model runs.
 - Crops are batched into a single pose call to bound per-frame latency.
 
@@ -360,8 +466,11 @@ Top-down pose chains two models: `detector → crop persons → pose`. Draft dir
 
 - `tests/contract/test_backend_contract.py`: a shared suite parametrized over every `InferenceBackend`
   (spec consistency, dtype preservation, repeat-call determinism, error after `close`, harmless warmup)
+- `tests/contract/test_result_contract.py`: parametrized over every registered result kind
+  (valid instances pass, each broken invariant raises `ContractViolation`, `to_dict` → `from_dict` round trip)
+- `tests/contract/test_observation_contract.py`: read-only arrays, spec validation, typed accessors
 - `tests/contract/test_preprocess_roundtrip.py`: letterbox → inverse round-trip error < 0.5 px
-- `tests/integration/`: pipeline E2E with `FakeBackend` and a short fixture video; verifies frame_id order and count
+- `tests/integration/`: pipeline E2E with `FakeBackend` and a short fixture video; verifies `obs_id` order and count
 - CI matrix: `{ubuntu, windows} × {py3.11}`, CPU only. GPU contract tests via `-m gpu` on the self-hosted runner (D-008)
 
 ---
@@ -378,4 +487,4 @@ Design and engineering risks. Runtime AI failures and their defenses are catalog
 | R5 | Per-frame numpy allocations waste GC time and memory bandwidth | Phase 1: reusable preprocess output buffers / Phase 2: pinned memory + IOBinding |
 | R6 | Model licensing (Ultralytics is AGPL-3.0) | Apache-2.0 reference models only (D-005) |
 | R7 | VLM latency (hundreds of ms to seconds) does not fit a frame-synchronous pipeline | Separate asynchronous VLM branch (keyframe sampling) that never blocks the main loop |
-| R8 | Top-down pose latency grows with person count | `person_cap` guardrail + batched crops (§5.8) |
+| R8 | Top-down pose latency grows with person count | `person_cap` guardrail + batched crops (§5.11) |
