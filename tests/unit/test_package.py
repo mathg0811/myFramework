@@ -40,3 +40,10 @@ def test_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
 def test_cli_without_arguments_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main([]) == 0
     assert "usage: visionarch" in capsys.readouterr().out
+
+
+def test_summary_formatting() -> None:
+    from visionarch.pipeline.runner import RunSummary
+
+    text = cli.format_summary(RunSummary())
+    assert "verdicts      -" in text and "fallbacks     -" in text

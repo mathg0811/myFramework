@@ -33,3 +33,6 @@ data/raw/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Run outputs
+outputs/

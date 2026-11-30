@@ -57,8 +57,13 @@ or rewrite history on a branch someone else may have pulled.
   when the developer has asked it to, or under a standing delegation recorded in `DECISIONS.md` (currently D-030).
 
 ## 6. Releases
-- Each milestone M*n* (n ≥ 1) ends with `release/v0.<n>.0` → merge to `main` → tag `v0.<n>.0` → merge back to `dev`.
-  M0 (documentation only) has no release; the first release is `v0.1.0` at the end of M1 (D-024).
+- Each milestone M*n* (n ≥ 1) ends with a release `v0.<n>.0`. M0 (documentation only) has no release (D-024).
+- Procedure:
+  1. A release-preparation PR into `dev` sets the version to `0.<n>.0` and adds the `CHANGELOG.md` entry.
+  2. A release PR `dev` → `main` (merge commit, not squash). When stabilization fixes are needed first, a
+     `release/v0.<n>.0` branch is cut from `dev` instead, and fixes land there.
+  3. Tag `v0.<n>.0` on `main` and publish a GitHub release from the changelog entry.
+  4. The next PR into `dev` sets the version to `0.<n+1>.0.dev0` and marks the next milestone active.
 - Between releases the package version on `dev` is `0.<n>.0.dev0` for the milestone in progress.
 - SemVer. Breaking interface changes are allowed during `0.x` but must be listed in `CHANGELOG.md` (created at the first release).
 

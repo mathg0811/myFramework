@@ -160,7 +160,7 @@ myFramework/
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
 │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
 │   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
-├── configs/                      # framework-level example presets (det_cpu.yaml, det_cuda_fp16.yaml)
+├── configs/                      # example pipelines: demo_synthetic.yaml (no files needed), video_fake_detector.yaml
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
 │   └── volleyball_pose/
 │       ├── configs/              #   pipeline / training / benchmark configs
