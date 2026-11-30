@@ -3,7 +3,7 @@
 Owner of the **framework-level catalogue of AI and runtime failures**: what can go wrong, how the system notices,
 how it defends, and how tests reproduce it. Project-specific failure modes extend this catalogue in each project
 (volleyball: [`projects/volleyball_pose/docs/failure-modes.md`](../projects/volleyball_pose/docs/failure-modes.md)).
-Guardrail rules referenced here are defined in [`ARCHITECTURE.md` §5.7](ARCHITECTURE.md#57-guardrails-action-shield-and-fallback-coreinterfacespy).
+Guardrail rules referenced here are defined in [`ARCHITECTURE.md` §5.7](ARCHITECTURE.md#57-guardrails-action-shield-and-fallback-coreguardpy).
 
 Every guardrail, fallback, and failure-injection test must trace back to an entry here or in a project catalogue.
 A failure mode without a defense must be marked **accepted** with a reason.
@@ -59,7 +59,7 @@ Verdicts follow `VerdictLevel`: **PASS**, **FLAGGED** (usable but marked unrelia
 | ID | Failure | Symptom | Signal | Defense | Injection | Milestone |
 |----|---------|---------|--------|---------|-----------|-----------|
 | FM-RT-01 | NaN / Inf output | Non-finite numbers, typically FP16 overflow | `isfinite` check | `numeric_sanity` → REJECTED → fallback (`SWITCH_BACKEND` to FP32 / CPU, or `EMIT_EMPTY`) | `FakeBackend` emits NaN | M2 |
-| FM-RT-02 | Silent backend downgrade | Requested CUDA, actually running on CPU | Active execution providers after load | `BackendUnavailable` at load — never silent (Engineering rule 9) | Mock provider list | M2 |
+| FM-RT-02 | Silent backend downgrade | Requested CUDA, actually running on CPU | Active execution providers after load | `BackendUnavailable` at load — never silent (DP-4) | Mock provider list | M2 |
 | FM-RT-03 | Precision drift | FP16 / INT8 accuracy lower than FP32 | Accuracy regression against FP32 on the eval set | Regression gate in benchmarks; precision recorded in `model_id` | Evaluation, not unit test | M6 |
 | FM-RT-04 | Artefact / contract mismatch | Wrong input size, layout, or skeleton definition | Manifest vs. actual `TensorSpec`; skeleton id mismatch | `ConfigError` / `ContractViolation` at load (fail fast) | Manifest with a wrong spec | M1 |
 | FM-RT-05 | Out of GPU memory | Allocation failure mid-run | Allocation error; VRAM headroom below budget | Budget check at load; on error → fallback (`SWITCH_BACKEND`) and FLAGGED telemetry | Fake allocation error | M2 |

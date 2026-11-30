@@ -1,6 +1,6 @@
 # Data Policy
 
-Repository-wide rules for acquiring, storing, and publishing data (D-019). Project-specific sources are listed in each
+Owner of: repository-wide rules for acquiring, storing, and publishing data (D-019). Project-specific sources are listed in each
 project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-collection.md`](../projects/volleyball_pose/docs/data-collection.md)).
 
 ## 1. Tiers

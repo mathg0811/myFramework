@@ -1,4 +1,4 @@
-"""Deterministic fake backend for CI and failure injection (`docs/ENGINEERING.md` rule 4).
+"""Deterministic fake backend for CI and failure injection (`docs/ENGINEERING.md` §3).
 
 ``FakeBackend`` honours the full :class:`~visionarch.core.backend.InferenceBackend` contract
 without a model file or a GPU. Outputs are a deterministic function of the inputs, so pipeline

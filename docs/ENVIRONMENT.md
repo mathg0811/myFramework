@@ -1,6 +1,7 @@
 # Environment
 
-Hardware and environments used to develop, train, test, and benchmark. Decisions behind them: D-001, D-008, D-010, D-018.
+Owner of: reference hardware, where development, training, inference, and CI run, toolchain commands, and
+operating rules for the GPU machine. Decisions behind them: D-001, D-008, D-010, D-018.
 
 ## 1. Reference Hardware
 | Item | Value | Implication |
