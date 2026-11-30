@@ -1,0 +1,104 @@
+"""Command-line entry point (the top of the dependency graph).
+
+    visionarch run <config.yaml> [--max-observations N] [--json]
+    visionarch --version
+
+Exit codes: 0 success, 2 configuration error (nothing ran), 1 any other framework error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from dataclasses import asdict
+from typing import TextIO
+
+from visionarch import __version__
+from visionarch.config.loader import load_config
+from visionarch.core.errors import ConfigError, VisionArchError
+from visionarch.pipeline.build import build_runner
+from visionarch.pipeline.runner import RunSummary
+
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_CONFIG = 2
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the top-level argument parser."""
+    parser = argparse.ArgumentParser(
+        prog="visionarch",
+        description="Model-agnostic, low-latency edge vision inference framework.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = parser.add_subparsers(dest="command")
+    run = commands.add_parser("run", help="run the pipeline described by a YAML config")
+    run.add_argument("config", help="path to a pipeline config (YAML)")
+    run.add_argument(
+        "--max-observations",
+        type=int,
+        default=None,
+        metavar="N",
+        help="stop after N observations (overrides runner.max_observations)",
+    )
+    run.add_argument("--json", action="store_true", help="print the run summary as JSON")
+    return parser
+
+
+def format_summary(summary: RunSummary) -> str:
+    """Human-readable run summary."""
+    lines = [
+        f"observations  {summary.observations}   records {summary.records}   "
+        f"dropped {summary.dropped}   source errors {summary.source_errors}",
+        "verdicts      "
+        + (", ".join(f"{k} {v}" for k, v in sorted(summary.verdicts.items())) or "-"),
+        "fallbacks     "
+        + (", ".join(f"{k} {v}" for k, v in sorted(summary.fallbacks.items())) or "-"),
+        f"wall time     {summary.wall_time_s:.3f} s",
+        "latency (ms)  stage        p50       p95       max",
+    ]
+    for stage, stats in summary.stage_latency_s.items():
+        lines.append(
+            f"              {stage:<8} {stats['p50'] * 1e3:9.3f} {stats['p95'] * 1e3:9.3f} "
+            f"{stats['max'] * 1e3:9.3f}"
+        )
+    return "\n".join(lines)
+
+
+def _run(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    try:
+        config = load_config(args.config)
+        limit = args.max_observations or config.runner.max_observations
+        summary = build_runner(config).run(limit)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=err)
+        return EXIT_CONFIG
+    except VisionArchError as exc:
+        print(f"{type(exc).__name__}: {exc}", file=err)
+        return EXIT_ERROR
+    if args.json:
+        print(json.dumps(asdict(summary), indent=2, sort_keys=True), file=out)
+    else:
+        print(f"visionarch {__version__} — {args.config}", file=out)
+        print(format_summary(summary), file=out)
+    return EXIT_OK
+
+
+def main(
+    argv: Sequence[str] | None = None, *, out: TextIO | None = None, err: TextIO | None = None
+) -> int:
+    """Run the CLI and return a process exit code."""
+    out = out or sys.stdout
+    err = err or sys.stderr
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "run":
+        return _run(args, out, err)
+    parser.print_help(out)
+    return EXIT_OK
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -1,0 +1,9 @@
+# Normalize line endings so Linux and Windows CI see identical files (ruff format, hashes).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.onnx binary
+*.engine binary
+*.mp4 binary
+*.png binary
+*.jpg binary

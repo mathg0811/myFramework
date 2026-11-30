@@ -1,0 +1,154 @@
+[project]
+name = "visionarch"
+version = "0.1.0"
+description = "Model-agnostic, low-latency edge vision inference framework"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Inference runtimes. Exactly one of these may be installed (both provide the `onnxruntime` module).
+cpu = ["onnxruntime>=1.20"]
+gpu = ["onnxruntime-gpu>=1.20"]
+video = [
+    "opencv-python-headless>=4.10",
+]
+
+[project.scripts]
+visionarch = "visionarch.cli:main"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "mypy>=1.13",
+    "opencv-python-headless>=4.10",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+# Python only: design snippets in docs/*.md are illustrative signatures, not formatted code.
+include = ["*.py", "*.pyi"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "N",        # pep8-naming
+    "SIM",      # simplify
+    "RUF",      # ruff-specific
+    "D",        # docstrings
+    "PTH",      # pathlib over os.path (Windows rule, docs/ENGINEERING.md)
+]
+
+# D105/D107: Google style documents constructor arguments in the class docstring.
+# N818: error names follow the taxonomy in docs/ARCHITECTURE.md §5.10 (e.g. ContractViolation).
+ignore = ["D105", "D107", "N818"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.11"
+files = ["src", "tests"]
+strict = true
+warn_unreachable = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
+markers = [
+    "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
+    "slow: long-running test",
+]
+
+# ---------------------------------------------------------------- coverage
+# Gates (docs/ENGINEERING.md §2): whole package >= 80 %, visionarch.core >= 90 % (checked in CI).
+[tool.coverage.run]
+source = ["visionarch"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "^\\s*\\.\\.\\.$",  # Protocol / abstract method bodies
+    "if __name__ == .__main__.:",
+]
+
+# ---------------------------------------------------------------- import-linter
+# Dependency direction: ER-2 (docs/ENGINEERING.md); layers: docs/ARCHITECTURE.md §2.
+# The core allowlist (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
+[tool.importlinter]
+root_package = "visionarch"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: cli > pipeline > modules > core"
+type = "layers"
+layers = [
+    "visionarch.cli",
+    "visionarch.pipeline",
+    "visionarch.config",
+    "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry",
+    "visionarch.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Production code never imports test doubles"
+type = "forbidden"
+source_modules = [
+    "visionarch.cli",
+    "visionarch.pipeline",
+    "visionarch.config",
+    "visionarch.runtime",
+    "visionarch.tasks",
+    "visionarch.io",
+    "visionarch.guardrails",
+    "visionarch.telemetry",
+    "visionarch.core",
+]
+forbidden_modules = ["visionarch.testing"]
+
+[[tool.importlinter.contracts]]
+name = "Third-party libraries stay inside their adapters (DP-6)"
+type = "forbidden"
+source_modules = ["visionarch"]
+forbidden_modules = ["cv2", "pydantic", "yaml"]
+allow_indirect_imports = true
+ignore_imports = [
+    "visionarch.io.sources.video_file -> cv2",
+    "visionarch.config.schema -> pydantic",
+    "visionarch.config.loader -> pydantic",
+    "visionarch.config.loader -> yaml",
+    "visionarch.config.assemble -> pydantic",
+]

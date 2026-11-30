@@ -1,0 +1,16 @@
+# Run the fake detector over a video file (requires the `video` extra, included in the dev group):
+#   uv run visionarch run configs/video_fake_detector.yaml
+# Replace source.path with any local video. Results go to outputs/ (not committed).
+version: 1
+source:
+  type: video_file
+  path: data/sample.mp4
+  stride: 1
+model:
+  type: fake_detector
+  input_size: [320, 320]
+  backend: {type: fake, model_uri: "fake://detector"}
+guardrails:
+  - {type: confidence_floor, threshold: 0.3}
+sinks:
+  - {type: jsonl, path: outputs/video_fake_detector.jsonl}

@@ -1,0 +1,42 @@
+# Environment
+
+Owner of: reference hardware, where development, training, inference, and CI run, toolchain commands, and
+operating rules for the GPU machine. Decisions behind them: D-001, D-008, D-010, D-018.
+
+## 1. Reference Hardware
+| Item | Value | Implication |
+|------|-------|-------------|
+| GPU | NVIDIA GeForce RTX 4050 Laptop, **6 GB VRAM**, **44 W power cap** | Low-TGP variant: sustained clocks are power/thermal limited |
+| Driver | 595.79, WDDM, supports CUDA ≤ 13.2 | CUDA 12.x / 13.x user-space runtimes both work (driver is backward compatible). WDDM adds launch overhead compared with Linux — measured as part of the real Windows deployment cost |
+| Class | Memory budget comparable to a Jetson Orin Nano (8 GB shared) | Every deployment target must fit in ≤ 6 GB VRAM |
+
+## 2. Environments
+| Role | Where | Notes |
+|------|-------|-------|
+| Inference and benchmarks | **Native Windows** | Matches the deployment target |
+| Training | **Docker image on the WSL2 backend**, GPU enabled | The training stack is version-fragile, so it is pinned in an image; the same image runs in the cloud |
+| Development shell | WSL2 (e.g. VS Code Remote) | Builds and runs the training image |
+| CPU CI | GitHub-hosted `ubuntu-latest` and `windows-latest` | Every PR |
+| GPU CI | Self-hosted runner on the reference laptop | Manual trigger or `gpu-test` label only |
+
+## 3. Toolchain
+- Python 3.11 (`.python-version`), managed with `uv`; `uv.lock` is committed and CI installs with `--locked`.
+- Runtime extras: `cpu` (onnxruntime) or `gpu` (onnxruntime-gpu) — mutually exclusive, declared as a uv conflict;
+  `video` (opencv-python-headless) for video-file sources. The dev group includes OpenCV so CI can test video I/O.
+- Development tools (ruff, mypy, pytest, import-linter) are the `dev` dependency group, installed by default.
+
+```bash
+uv sync                 # framework + dev tools
+uv sync --extra cpu     # + CPU inference runtime
+uv sync --extra gpu     # + CUDA inference runtime (Windows / Linux with an NVIDIA GPU)
+
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports
+uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
+```
+
+## 4. Operating Rules
+1. **Datasets live on the Linux filesystem** (WSL2 ext4 or a Docker volume), never under `/mnt/c` — cross-filesystem I/O is many times slower.
+2. **Do not install an NVIDIA driver inside WSL2**; the Windows driver is shared automatically.
+3. **One GPU job at a time**: training, GPU CI, and benchmarks never run concurrently on the 6 GB GPU.
+4. **Benchmark hygiene**: on AC power, background GPU applications closed (launchers, games, browsers with GPU acceleration),
+   and the power state, clocks, driver, and runtime versions recorded with every result.
