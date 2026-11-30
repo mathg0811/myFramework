@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 from collections.abc import Callable
@@ -182,11 +183,23 @@ class ModelStore:
             raise ConfigError(f"{file.url} is not a zip archive") from None
 
 
+def file_uri_to_path(uri: str) -> Path:
+    """Convert a ``file:`` URI to a local path on any OS, Windows drive letters included.
+
+    Stripping the ``file://`` prefix is not enough: it leaves ``/C:/...`` on Windows (see
+    ``docs/troubleshooting/2026-11-30-windows-file-uri.md``).
+    """
+    parsed = urllib.parse.urlparse(uri)
+    if parsed.netloc not in ("", "localhost"):
+        raise ConfigError(f"remote file URIs are not supported: {uri}")
+    return Path(urllib.request.url2pathname(parsed.path))
+
+
 def resolve_model_uri(model_uri: str, store: ModelStore | None = None) -> Path:
     """``models://<name>`` → verified path in the store; anything else is a local path or ``file://``."""
     if model_uri.startswith(SCHEME):
         return (store or ModelStore()).resolve(load_manifest(model_uri.removeprefix(SCHEME)))
-    path = Path(model_uri.removeprefix("file://"))
+    path = file_uri_to_path(model_uri) if model_uri.startswith("file:") else Path(model_uri)
     if not path.is_file():
         raise ConfigError(f"model file not found: {path}")
     return path

@@ -154,7 +154,9 @@ class TestStore:
         model = tmp_path / "m.onnx"
         model.write_bytes(PAYLOAD)
         assert resolve_model_uri(str(model)) == model
-        assert resolve_model_uri(model.as_uri().replace("file:///", "file:///", 1)) is not None
+        assert resolve_model_uri(model.as_uri()) == model  # file:///C:/... on Windows
+        with pytest.raises(ConfigError, match="remote file URIs"):
+            resolve_model_uri("file://server/share/m.onnx")
 
     def test_default_store_location(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(model_store.MODELS_ENV, raising=False)
