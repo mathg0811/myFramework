@@ -8,6 +8,8 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +31,7 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.8",
+    "types-pyyaml>=6.0",
 ]
 
 [build-system]
@@ -107,6 +110,7 @@ exclude_also = [
 # The core allowlist (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
 [tool.importlinter]
 root_package = "visionarch"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Layers: cli > pipeline > modules > core"
@@ -134,3 +138,17 @@ source_modules = [
     "visionarch.core",
 ]
 forbidden_modules = ["visionarch.testing"]
+
+[[tool.importlinter.contracts]]
+name = "Third-party libraries stay inside their adapters (DP-6)"
+type = "forbidden"
+source_modules = ["visionarch"]
+forbidden_modules = ["cv2", "pydantic", "yaml"]
+allow_indirect_imports = true
+ignore_imports = [
+    "visionarch.io.sources.video_file -> cv2",
+    "visionarch.config.schema -> pydantic",
+    "visionarch.config.loader -> pydantic",
+    "visionarch.config.loader -> yaml",
+    "visionarch.config.assemble -> pydantic",
+]
