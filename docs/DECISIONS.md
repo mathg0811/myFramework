@@ -1,0 +1,40 @@
+# Decision Log
+
+The single record of what has been decided and why. A decision with a long rationale or rejected alternatives
+gets an ADR in `docs/adr/NNNN-<slug>.md`, linked from its row. To change a decision, add a new row that
+supersedes the old one and mark the old row `Superseded by D-xxx` — never edit history away.
+
+Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D-xxx`.
+
+## Decisions
+| ID | Decision | Rationale / Notes | Date | Status |
+|----|----------|-------------------|------|--------|
+| D-001 | Primary validation targets: **Windows + NVIDIA GPU** and **CPU**, validated side by side. Jetson etc. remain possible through structure only | Absorbed by the backend and device abstractions | 2026-11-16 | Accepted |
+| D-002 | Language: **Python first, C++/CUDA later** | Lock contracts and tests in Python; replace only hot paths in Phase 2 | 2026-11-16 | Accepted |
+| D-003 | First task: **object detection**, with task-agnostic result types and model interfaces so segmentation and VLM can follow | Results are a tagged union; generative loops are abstracted at the `TaskModel` level | 2026-11-16 | Accepted |
+| D-004 | Primary input: **video files (reproducible tests)** | Default backpressure policy = BLOCK (lossless, deterministic). DROP policies for live sources are interface-only for now | 2026-11-16 | Accepted |
+| D-005 | Reference models: **YOLOX + RT-DETR (detection)** plus **one human pose model** | Different architectures (CNN / Transformer) and tasks prove the model-agnostic boundary. Ultralytics (AGPL-3.0) excluded | 2026-11-16 | Accepted |
+| D-006 | GPU runtime priority: **ONNX Runtime (CPU / CUDA / TensorRT EP) first**, native TensorRT backend later | Validate CPU and GPU paths with a single backend first | 2026-11-16 | Accepted |
+| D-007 | Branching: **Git-Flow** with `main` / `dev` / `feature/*` / `release/*` / `hotfix/*` | Integration branch named `dev`. Rules in `docs/WORKFLOW.md` | 2026-11-16 | Accepted |
+| D-008 | GPU CI: the developer's Windows GPU laptop as a **self-hosted runner** | CPU CI on GitHub-hosted runners; GPU jobs only via manual trigger or the `gpu-test` label, to avoid clashing with training. Assumes no outside contributors — revisit runner security when collaboration starts. Setup pending | 2026-11-16 | Accepted |
+| D-009 | Package name: **`visionarch`** | Distinctive, short import path | 2026-11-17 | Accepted |
+| D-010 | Toolchain: **Python 3.11 + `uv`**, `uv.lock` committed | Reproducible dependencies across laptop / CI / Jetson; `pyproject.toml` stays standard so pip remains possible | 2026-11-17 | Accepted |
+| D-011 | Pose: **RTMPose, top-down** (detector → crop → pose) | Demonstrates model chaining. Latency scales with person count → per-frame person cap guardrail required | 2026-11-17 | Accepted |
+| D-012 | Repository language: **English only**; Korean summary only in `README.ko.md` | Portfolio readiness; a single source avoids translation drift. Conversation may stay in Korean. Pre-policy commit history kept as-is | 2026-11-17 | Accepted |
+| D-013 | License: **Apache-2.0** | Matches the Apache-2.0 reference models; permissive for portfolio use | 2026-11-17 | Accepted |
+| D-014 | Adopt extensibility principles **P1–P6** (`docs/ARCHITECTURE.md` §1) | Keeps the core general enough for robotics/VLA and multimodal video while implementing one target at a time | 2026-11-17 | Accepted |
+| D-015 | First project: **volleyball video pose estimation**, including data collection/curation and fine-tuning; robotics comes second | Builds on detection + pose + video files, fits the 6 GB VRAM budget, runs in CI without hardware | 2026-11-17 | Accepted |
+| D-016 | Robotics: **simulation only** (e.g. MuJoCo / Isaac Sim) with small VLA models | No physical robot; 7B-class VLAs do not fit the target VRAM | 2026-11-17 | Accepted |
+| D-017 | **Framework / project separation**, config-driven assembly (registry + typed YAML configs validated by pydantic) | Projects reuse the framework without modifying it; experiments are reproducible from config | 2026-11-17 | Accepted |
+| D-018 | Environments: **training in Docker (WSL2 backend)**, development shell in WSL2, **inference and benchmarks native on Windows** | Details in `docs/ENVIRONMENT.md` | 2026-11-30 | Accepted |
+| D-019 | **Tiered data policy**: tier A publishable, tier B private research use; raw data never committed, only manifests; tier B is published only as metrics and skeleton-only renderings | Respects copyright of broadcast footage and dataset licenses while keeping results demonstrable. Details in `docs/DATA_POLICY.md` | 2026-11-30 | Accepted |
+| D-020 | **Single-source documentation**: `AGENTS.md` is the agent entry point (`CLAUDE.md` imports it); each topic has one owning document | Any agent can resume work from the documents alone; no drift between copies | 2026-11-30 | Accepted |
+| D-021 | Work management: **GitHub Issues + Milestones only** (no Jira). Milestone content lives in `docs/ROADMAP.md`; GitHub milestones only group issues and link back | Solo developer + agent; an extra tool would add overhead and a second source of truth. Revisit if collaborators join | 2026-11-30 | Accepted |
+
+## Open Questions
+| Topic | Notes | Resolve by |
+|-------|-------|------------|
+| Training stack (MMPose/RTMPose vs alternatives) | MMPose/mmcv is version-fragile; pinned in the training image either way | Data/training design, M3 |
+| Annotation tool and dataset versioning | Candidates: CVAT or Label Studio; DVC or manifest-only versioning | Data/training design, M3 |
+| Access to academic-only datasets (e.g. SportsPose) | Requires a request from an academic address; eligibility to be confirmed against the license terms | Before M3 data collection |
+| Milestone plan | M0–M6 drafted in `docs/ROADMAP.md` | Developer review |
