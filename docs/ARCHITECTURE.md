@@ -142,13 +142,14 @@ myFramework/
 │   ├── runtime/                  # inference backends (tensors in → tensors out)
 │   │   ├── fake.py               #   deterministic FakeBackend + FaultPlan (CI, failure injection)
 │   │   ├── model_store.py        #   models://<name> resolution, hash verification, fetch
-│   │   ├── manifests/            #   built-in model manifests (JSON)
+│   │   ├── manifests/            #   built-in model manifests (JSON), incl. derived *-fp16
+│   │   ├── onnx_transforms.py    #   derived-model transforms (fp16); the only onnx / converter import
 │   │   ├── onnxruntime_backend.py#   CPU / CUDA (TensorRT EP in M6); verifies active providers (R1)
 │   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
 │   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
 │   │   ├── detection/            #   yolox.py (official ONNX export: top-left letterbox, grid decode, NMS), coco.py
-│   │   ├── common/               #   letterbox.py (alignment, interpolation, NCHW tensor)
+│   │   ├── common/               #   letterbox.py (alignment, interpolation, NCHW tensor), precision.py (model_id tag)
 │   │   ├── pose/                 #   rtmpose.py (affine crops, SimCC decoding), top_down.py (composite, §5.11)
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
@@ -593,6 +594,10 @@ class ModelManifest:  # schema_version 1
 - `model_uri: models://<name>` resolves to the store (`VISIONARCH_MODELS`, default `~/.cache/visionarch/models`).
   Every load verifies the SHA-256 of every file (DP-9); a missing or altered file fails at assembly with the command
   to fix it. Unpinned hashes are recorded at first fetch (trust on first use) and must then be pinned in the manifest.
+- **Derived models** (D-038): a file whose `url` is `derive://<transform>/<model>` is built locally from that model's
+  entry file when fetched (e.g. `yolox-s-fp16`). Its hash is recorded, never pinned, because the output depends on
+  the converter version. FP16 exports take float16 inputs and outputs. Task models cast their tensors to the declared
+  input dtype, decode in float32, and tag `model_id` with the precision (`yolox-640x640-fp16`).
 - Weights' license and training-data terms live in `license` / `license_notes` (`DATA_POLICY.md`).
 
 ---

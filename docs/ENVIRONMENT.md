@@ -38,7 +38,8 @@ through the `gpu` extra and are loaded explicitly by the backend (ER-4) — no s
 - Python 3.11 (`.python-version`), managed with `uv`; `uv.lock` is committed and CI installs with `--locked`.
 - Runtime extras: `cpu` (onnxruntime) or `gpu` (onnxruntime-gpu with CUDA / cuDNN from pip) — mutually exclusive,
   declared as a uv conflict;
-  `video` (opencv-python-headless) for video-file sources. The dev group includes OpenCV so CI can test video I/O.
+  `video` (opencv-python-headless) for video-file sources; `convert` (onnx, onnxconverter-common) to build derived
+  FP16 models. The dev group includes OpenCV so CI can test video I/O.
 - Development tools (ruff, mypy, pytest, import-linter, onnx for generated test models) are the `dev` dependency group,
   installed by default. CI installs `--extra cpu` so the ONNX Runtime backend is tested on every PR.
 
@@ -62,6 +63,7 @@ Model files never go into git (`ARCHITECTURE.md` §5.12). They live in `VISIONAR
 uv run visionarch models list                         # known models, fetched or missing, license
 uv run visionarch models fetch yolox-s rtmpose-m      # download + verify (idempotent; --force to re-download)
 uv run visionarch models path yolox-s                 # verified path of a fetched model
+uv run visionarch models fetch yolox-s-fp16           # derived: fetches yolox-s, converts locally (`--extra convert`)
 ```
 The cloud agent sandbox can reach GitHub releases (YOLOX) but not `download.openmmlab.com` (RTMPose): fetch
 RTMPose on the developer machine. Its first fetch records the SHA-256 to pin in `runtime/manifests/rtmpose-m.json`.

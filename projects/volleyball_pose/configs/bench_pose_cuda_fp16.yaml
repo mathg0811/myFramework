@@ -1,0 +1,26 @@
+# Benchmark: top-down pose (YOLOX-s → person guards → RTMPose-m), FP16 with the CUDA execution provider (D-038).
+# FP16 models are built locally from the FP32 releases: `uv sync --extra gpu --extra convert`.
+# Needs `uv sync --extra gpu`; one GPU job at a time (docs/ENVIRONMENT.md §5).
+#   uv run visionarch models fetch yolox-s-fp16 rtmpose-m-fp16
+#   uv run visionarch bench run projects/volleyball_pose/configs/bench_pose_cuda_fp16.yaml --label cuda-fp16
+# The clip lives under $VISIONARCH_DATA, never in git (docs/DATA_POLICY.md); use the same clip for every run.
+version: 1
+source: {type: video_file, path: "data://volleyball_pose/A/bench/clip.mp4"}
+model:
+  type: top_down_pose
+  backend: {type: onnxruntime, model_uri: "models://rtmpose-m-fp16", device: cuda, precision: fp16}
+  detector:
+    type: yolox
+    classes: [0, 32]
+    score_threshold: 0.3
+    backend: {type: onnxruntime, model_uri: "models://yolox-s-fp16", device: cuda, precision: fp16}
+  person_guards:
+    - {type: geometry_sanity}
+    - {type: min_person_size, min_height: 48}
+    - {type: person_cap, max_persons: 14}
+guardrails:
+  - {type: count_cap, max_count: 50}
+  - {type: keypoint_confidence, threshold: 0.3}
+sinks:
+  - {type: jsonl, path: outputs/bench_pose_cuda_fp16.jsonl}
+runner: {max_observations: 300}

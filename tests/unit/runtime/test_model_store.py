@@ -198,3 +198,50 @@ class TestCli:
         _write(env, _manifest(name="zipped", entry="end2end.onnx", files=files))
         code, _, err = self._cli("models", "fetch", "zipped")
         assert code == EXIT_OK and "note:" in err
+
+
+class TestDerivedModels:
+    def _base(self, env: Path, make_onnx: Any) -> None:
+        source = Path(make_onnx("float32"))
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        _write(
+            env,
+            _manifest(
+                name="tiny",
+                files=[{"path": "model.onnx", "url": source.as_uri(), "sha256": digest}],
+            ),
+        )
+
+    def test_fp16_is_built_from_the_base_model(self, env: Path, make_onnx: Any) -> None:
+        import onnx
+
+        self._base(env, make_onnx)
+        files = [{"path": "model.fp16.onnx", "url": "derive://fp16/tiny"}]
+        _write(env, _manifest(name="tiny-fp16", entry="model.fp16.onnx", files=files))
+        steps: list[str] = []
+        notices = ModelStore().fetch(
+            load_manifest("tiny-fp16"), progress=lambda label, *_: steps.append(label)
+        )
+        assert "fp16(tiny)" in steps
+        assert len(notices) == 1 and "built locally" in notices[0]
+        path = resolve_model_uri("models://tiny-fp16")  # verified against the recorded hash
+        model = onnx.load(str(path))
+        assert model.graph.input[0].type.tensor_type.elem_type == onnx.TensorProto.FLOAT16
+        assert resolve_model_uri("models://tiny").is_file()  # the base was fetched on the way
+
+    @pytest.mark.parametrize(
+        ("url", "message"),
+        [("derive://fp16", "invalid derived-model url"), ("derive://int3/tiny", "unknown model")],
+    )
+    def test_invalid_derivations(self, env: Path, make_onnx: Any, url: str, message: str) -> None:
+        self._base(env, make_onnx)
+        _write(env, _manifest(name="bad", files=[{"path": "model.onnx", "url": url}]))
+        with pytest.raises(ConfigError, match=message):
+            ModelStore().fetch(load_manifest("bad"))
+
+    def test_builtin_fp16_manifests_derive_from_their_base(self) -> None:
+        manifests = available_manifests()
+        for name in ("yolox-nano", "yolox-s", "rtmpose-m"):
+            derived = manifests[f"{name}-fp16"]
+            assert derived.files[0].url == f"derive://fp16/{name}"
+            assert derived.preprocessing == manifests[name].preprocessing

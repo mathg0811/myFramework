@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "name": "yolox-s-fp16",
+  "version": "0.1.1rc0+fp16",
+  "task": "detection",
+  "entry": "yolox_s.fp16.onnx",
+  "files": [
+    {
+      "path": "yolox_s.fp16.onnx",
+      "url": "derive://fp16/yolox-s"
+    }
+  ],
+  "license": "Apache-2.0",
+  "license_notes": "FP16 conversion of yolox-s, built locally by `visionarch models fetch` (needs the convert extra); same terms as yolox-s. Official Megvii release; trained on COCO 2017 (annotations CC BY 4.0, images under Flickr terms).",
+  "source": "https://github.com/Megvii-BaseDetection/YOLOX",
+  "preprocessing": {
+    "input_size": [
+      640,
+      640
+    ],
+    "color": "bgr",
+    "pad_value": 114,
+    "pad": "top_left",
+    "normalize": false,
+    "strides": [
+      8,
+      16,
+      32
+    ],
+    "labels": "coco80"
+  }
+}

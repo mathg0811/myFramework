@@ -895,6 +895,21 @@ wheels = [
 ]
 
 [[package]]
+name = "onnxconverter-common"
+version = "1.16.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "onnx" },
+    { name = "packaging" },
+    { name = "protobuf" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/67/8dca1868a6e226f8d3f7d666cb6a48b79a60aad5267b16b24627cd8d9eb8/onnxconverter_common-1.16.0-py2.py3-none-any.whl", hash = "sha256:df39ee96f17fff119dff10dd245467651b60b9e8a96020eb93402239794852f7", size = 89511, upload-time = "2025-08-28T19:37:46.988Z" },
+]
+
+[[package]]
 name = "onnxruntime"
 version = "1.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1379,6 +1394,10 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+convert = [
+    { name = "onnx" },
+    { name = "onnxconverter-common" },
+]
 cpu = [
     { name = "onnxruntime" },
 ]
@@ -1394,6 +1413,7 @@ dev = [
     { name = "import-linter" },
     { name = "mypy" },
     { name = "onnx" },
+    { name = "onnxconverter-common" },
     { name = "opencv-python-headless" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1404,19 +1424,22 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
+    { name = "onnx", marker = "extra == 'convert'", specifier = ">=1.17" },
+    { name = "onnxconverter-common", marker = "extra == 'convert'", specifier = ">=1.14" },
     { name = "onnxruntime", marker = "extra == 'cpu'", specifier = ">=1.20" },
     { name = "onnxruntime-gpu", extras = ["cuda", "cudnn"], marker = "extra == 'gpu'", specifier = ">=1.21" },
     { name = "opencv-python-headless", marker = "extra == 'video'", specifier = ">=4.10" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
-provides-extras = ["cpu", "gpu", "video"]
+provides-extras = ["cpu", "gpu", "video", "convert"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "import-linter", specifier = ">=2.1" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "onnx", specifier = ">=1.17" },
+    { name = "onnxconverter-common", specifier = ">=1.14" },
     { name = "opencv-python-headless", specifier = ">=4.10" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=6.0" },
