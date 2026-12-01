@@ -1,12 +1,31 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
-    "python_full_version >= '3.15'",
-    "python_full_version == '3.14.*'",
-    "python_full_version == '3.13.*'",
-    "python_full_version == '3.12.*'",
-    "python_full_version < '3.12'",
+    "python_full_version >= '3.15' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version >= '3.15' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version >= '3.15' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version >= '3.15' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+]
+required-markers = [
+    "platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
 ]
 conflicts = [[
     { package = "visionarch", extra = "cpu" },
@@ -511,8 +530,8 @@ name = "ml-dtypes"
 version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/bc/2d/4ce5532f433dfae6dc96ed4abd7a0e18106a63666bce8eb878d9ffdc0610/ml_dtypes-0.7.0.tar.gz", hash = "sha256:67fd890fb09d1e068cfe1b4dc8e204430ae7632102b4a4f854b093b6f02b3950", size = 4353024, upload-time = "2026-11-16T16:21:26.657Z" }
 wheels = [
@@ -559,7 +578,7 @@ version = "2.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ast-serialize" },
-    { name = "librt", marker = "platform_python_implementation != 'PyPy' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "librt", marker = "platform_python_implementation != 'PyPy'" },
     { name = "mypy-extensions" },
     { name = "pathspec" },
     { name = "typing-extensions" },
@@ -627,7 +646,10 @@ name = "numpy"
 version = "2.4.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version < '3.12'",
+    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version < '3.12' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d0/ad/fed0499ce6a338d2a03ebae59cd15093910c8875328855781952abf6c2fe/numpy-2.4.6.tar.gz", hash = "sha256:f3a3570c4a2a16746ac2c31a7c7c7b0c186b95ce902e33db6f28094ed7387dda", size = 20735807, upload-time = "2026-05-18T23:37:14.07Z" }
 wheels = [
@@ -709,10 +731,22 @@ name = "numpy"
 version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15'",
-    "python_full_version == '3.14.*'",
-    "python_full_version == '3.13.*'",
-    "python_full_version == '3.12.*'",
+    "python_full_version >= '3.15' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version >= '3.15' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and sys_platform != 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32' and extra != 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu'",
+    "python_full_version >= '3.15' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and extra == 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version >= '3.15' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.14.*' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.13.*' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
+    "python_full_version == '3.12.*' and extra != 'extra-10-visionarch-cpu' and extra != 'extra-10-visionarch-gpu'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz", hash = "sha256:5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf", size = 20873892, upload-time = "2026-11-15T21:32:28.607Z" }
 wheels = [
@@ -785,10 +819,38 @@ wheels = [
 
 [[package]]
 name = "nvidia-cublas"
+version = "13.10.0.20"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'win32'",
+]
+dependencies = [
+    { name = "nvidia-cuda-nvrtc", marker = "sys_platform == 'win32'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b4/12/16628161ed8c109c8c73b38167df50cbc630a8a6e6548e2534d461526c3c/nvidia_cublas-13.10.0.20-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:dcc6d63884c53d07e267ce7e6feac17b2538cebaafec5db865736c3e28e4dc84", size = 444289903, upload-time = "2026-11-04T23:27:26.095Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/e3/a5a992c3cb1c49201cd4855345dd50ec9e9c075195a0e1e534ff7e914ca5/nvidia_cublas-13.10.0.20-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:c5f3418c0a845232a8cabc58f6fa52cfae7d8bd3680d94c3907aca710fd48d70", size = 560089875, upload-time = "2026-11-04T23:26:43.825Z" },
+    { url = "https://files.pythonhosted.org/packages/12/39/e1b1b4adb8b171894d9a89035df0596d448cf73dc403802d24dbe30cc0be/nvidia_cublas-13.10.0.20-py3-none-win_amd64.whl", hash = "sha256:c310b749eea855b88fafb906de08d6819b87216c6711640771764fea5dcd8546", size = 427284863, upload-time = "2026-11-04T23:36:18.775Z" },
+    { url = "https://files.pythonhosted.org/packages/4d/89/c875dcd88abc508a98a725214a30b2c001406095855154f32ee3f0946409/nvidia_cublas-13.10.0.20-py3-none-win_arm64.whl", hash = "sha256:05929d6a64af9edce1951ff82a514d630fc1a2369bcfe1ab195f5e85266dbfed", size = 279793527, upload-time = "2026-11-04T23:41:15.348Z" },
+]
+
+[[package]]
+name = "nvidia-cublas"
 version = "13.10.1.6"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and sys_platform != 'win32'",
+    "python_full_version == '3.12.*' and sys_platform != 'win32'",
+    "python_full_version < '3.12' and sys_platform != 'win32'",
+]
 dependencies = [
-    { name = "nvidia-cuda-nvrtc" },
+    { name = "nvidia-cuda-nvrtc", marker = "sys_platform != 'win32'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/27/11/db2c1a4321c2145928f87e0f647104d3a908f78d4d582908759ce81a0c17/nvidia_cublas-13.10.1.6-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:0f26cf49a81377fd96f519e28fd56c5f638a2581f303d531f60e633fb222e1ea", size = 444290004, upload-time = "2026-11-17T19:35:01.752Z" },
@@ -822,7 +884,8 @@ name = "nvidia-cudnn-cu13"
 version = "9.28.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas" },
+    { name = "nvidia-cublas", version = "13.10.0.20", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' or extra == 'extra-10-visionarch-cpu') and extra == 'extra-10-visionarch-gpu'" },
+    { name = "nvidia-cublas", version = "13.10.1.6", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' or extra == 'extra-10-visionarch-cpu') and extra == 'extra-10-visionarch-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/08/b2/e50ec98e7d746d194aafab84dfb5a49b29ba1934441ddc613833ea0bdac7/nvidia_cudnn_cu13-9.28.1.4-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:759b6a4919951ed8ec603dec97b96f6a6396c8269b95b3d345526e2471fb433d", size = 597008823, upload-time = "2026-11-06T21:49:26.555Z" },
@@ -873,8 +936,8 @@ version = "1.23.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "protobuf" },
     { name = "typing-extensions" },
 ]
@@ -905,8 +968,8 @@ name = "onnxconverter-common"
 version = "1.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "onnx" },
     { name = "packaging" },
     { name = "protobuf" },
@@ -959,8 +1022,8 @@ version = "1.32.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "flatbuffers" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-10-visionarch-gpu') or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-10-visionarch-gpu') or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' or extra == 'extra-10-visionarch-cpu') and extra == 'extra-10-visionarch-gpu'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' or extra == 'extra-10-visionarch-cpu') and extra == 'extra-10-visionarch-gpu'" },
     { name = "packaging" },
     { name = "protobuf" },
 ]
@@ -999,8 +1062,8 @@ name = "opencv-python-headless"
 version = "5.1.0.95"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/6b/51/33b8c7255f3bdd920d6238aa478faf1e2136d5a51f17d826c13902ca7195/opencv_python_headless-5.1.0.95.tar.gz", hash = "sha256:9002add14b121b9a0d64dcaff48e5cac69a7987efcf2847f7db075c2d3b9633b", size = 83423991, upload-time = "2026-11-17T18:19:14.93Z" }
 wheels = [
@@ -1222,7 +1285,7 @@ name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
     { name = "iniconfig" },
     { name = "packaging" },
     { name = "pluggy" },
@@ -1393,8 +1456,8 @@ name = "visionarch"
 version = "0.2.0.dev0"
 source = { editable = "." }
 dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'extra-10-visionarch-cpu' and extra == 'extra-10-visionarch-gpu')" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]

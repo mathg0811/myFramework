@@ -47,6 +47,8 @@ MAX_ATTEMPTS: Final = 5
 """Hard cap on predict attempts per observation, whatever the fallback policy says."""
 
 _JOIN_TIMEOUT_S: Final = 30.0
+"""Grace period for each stage to stop after a failure."""
+_POLL_S: Final = 0.1
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -181,6 +183,10 @@ class Runner:
             for thread in threads:
                 thread.start()
             for thread in threads:
+                # A run may take as long as its source lasts; the timeout bounds only shutdown,
+                # once a stage has failed and every stage was told to stop.
+                while thread.is_alive() and not self._stop.is_set():
+                    thread.join(_POLL_S)
                 thread.join(_JOIN_TIMEOUT_S)
                 if thread.is_alive():
                     self._fail(VisionArchError(f"stage {thread.name} did not stop"))

@@ -286,3 +286,22 @@ def test_drop_policy_accounting() -> None:
     assert all(
         isinstance(p, DetectionsResult) for r in sink.records for p in r.predictions.values()
     )
+
+
+def test_a_run_may_outlast_the_shutdown_grace_period(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The join timeout bounds shutdown after a failure, never the length of a healthy run."""
+    import time
+
+    from visionarch.pipeline import runner as runner_module
+
+    class SlowSink(MemorySink):
+        def write(self, record: ResultRecord) -> None:
+            time.sleep(0.02)
+            super().write(record)
+
+    monkeypatch.setattr(runner_module, "_JOIN_TIMEOUT_S", 0.05)
+    sink = SlowSink()
+    runner, _, _ = _runner(10, sinks=[sink])
+    summary = runner.run()
+    assert summary.records == 10
+    assert summary.wall_time_s > 0.05
