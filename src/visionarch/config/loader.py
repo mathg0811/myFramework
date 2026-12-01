@@ -44,3 +44,17 @@ def load_config(path: str | Path) -> PipelineConfig:
     if not isinstance(data, Mapping):
         raise ConfigError(f"{file}: a pipeline config must be a mapping at the top level")
     return parse_config(data, where=str(file))
+
+
+def with_source(config: PipelineConfig, source: Mapping[str, Any]) -> PipelineConfig:
+    """A copy of ``config`` reading from another source section (validated like a file).
+
+    Tools that run one pipeline over many inputs (e.g. pseudo-labelling every clip of a dataset)
+    swap the source and keep everything else.
+
+    Raises:
+        ConfigError: If the new section is invalid.
+    """
+    data = config.model_dump(mode="json", exclude_none=True)
+    data["source"] = dict(source)
+    return parse_config(data, where="config (source replaced)")

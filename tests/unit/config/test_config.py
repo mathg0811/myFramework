@@ -242,3 +242,14 @@ class TestNestedComponents:
         }
         with pytest.raises(ConfigError, match="num_classes"):
             build_components(parse_config(_config(tmp_path, model=model)))
+
+
+def test_with_source_swaps_only_the_source(tmp_path: Path) -> None:
+    from visionarch.config.loader import with_source
+
+    config = parse_config(_config(tmp_path))
+    swapped = with_source(config, {"type": "synthetic", "num_frames": 2})
+    assert swapped.source.kwargs == {"num_frames": 2}
+    assert swapped.model == config.model and swapped.sinks == config.sinks
+    with pytest.raises(ConfigError, match="source replaced"):
+        with_source(config, {"num_frames": 2})
