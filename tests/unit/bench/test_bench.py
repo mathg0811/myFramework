@@ -117,6 +117,22 @@ class TestHarness:
             BenchOptions(**options)
 
 
+def test_realtime_video_mode(tmp_path: Path, make_video: Any) -> None:
+    source = {"type": "video_file", "path": make_video(num_frames=16, fps=400.0), "realtime": True}
+    report = run_benchmark(
+        _config(tmp_path, source=source),
+        BenchOptions(warmup=2, repeat=1, gpu_monitor=False),
+        environment=_environment,
+    )
+    assert report["config"]["realtime"] is True and report["config"]["source"] == "video_file"
+    counts = report["repetitions"][0]["counts"]
+    skipped = sum(v for k, v in counts.items() if k.startswith("source.skipped"))
+    assert report["repetitions"][0]["records"] + skipped == 16
+    assert "real-time playback" in render_markdown([report])
+    text = render_markdown([report, report])
+    assert "| mode | real time, queue 8 block |" in text and "frames skipped (late)" in text
+
+
 class TestProbes:
     def test_gpu_monitor_without_nvidia_smi(self) -> None:
         monitor = GpuMonitor(command=[])
@@ -209,6 +225,7 @@ class TestReports:
         text = md_path.read_text(encoding="utf-8")
         assert "# Benchmark: bench" in text and "`pipeline.latency_s`" in text
         assert "Test GPU, driver 580" in text and "1200 MiB peak" in text
+        assert "- Mode: saturated (queue 8 block)" in text and "## Counters" in text
 
     def test_render_without_gpu(self, tmp_path: Path) -> None:
         report = _report(tmp_path, gpu_monitor=False)
@@ -221,6 +238,7 @@ class TestReports:
         cuda = _report(tmp_path, label="cuda")
         text = render_markdown([cpu, cuda])
         assert "| | cpu | cuda |" in text
+        assert "| mode | saturated, queue 8 block | saturated, queue 8 block |" in text
         assert "end-to-end latency p95 (ms)" in text
         assert "different machines" not in text
         cuda["environment"]["packages"] = {"numpy": "3"}

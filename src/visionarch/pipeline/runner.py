@@ -228,7 +228,7 @@ class Runner:
                     )
                 last_id = obs.obs_id
                 self._summary.observations += 1
-                packet = Packet(observation=obs, born_s=began)
+                packet = Packet(observation=obs, born_s=time.perf_counter())
                 self._timed("source", packet, began)
                 out.put(packet)
         finally:

@@ -71,8 +71,8 @@ def _single(report: Mapping[str, Any]) -> str:
         f"- Config: `{report['config']['path']}` (sha256 `{report['config']['sha256'][:12]}`)",
         f"- Models: {', '.join(f'`{m}`' for m in report['model_ids']) or '-'}",
         f"- Created: {report['created_utc']}",
-        f"- Method: {opts['repeat']} repetition(s), first {opts['warmup']} samples excluded each; "
-        "end-to-end latency includes queueing (a file source saturates the pipeline)",
+        f"- Method: {opts['repeat']} repetition(s), first {opts['warmup']} samples excluded each",
+        f"- Mode: {_mode(report)}",
         "",
         "## Environment",
         "",
@@ -96,6 +96,9 @@ def _single(report: Mapping[str, Any]) -> str:
             + " | ".join(f"{stats[s] * 1e3:.2f}" for s in ("mean", "p50", "p95", "p99", "max"))
             + " |"
         )
+    lines += ["", "## Counters (all repetitions)", ""]
+    totals = _total_counts(report)
+    lines += [f"- `{key}`: {value}" for key, value in totals.items()] or ["- none"]
     lines += ["", "## Memory", "", *_memory_lines(report["memory"]), ""]
     return "\n".join(lines)
 
@@ -107,7 +110,14 @@ def _comparison(reports: Sequence[Mapping[str, Any]]) -> str:
         "",
         header,
         "|---|" + "---:|" * len(reports),
+        "| mode | " + " | ".join(_mode(r, short=True) for r in reports) + " |",
         "| throughput (records/s) | " + " | ".join(_fps(r) for r in reports) + " |",
+        "| frames skipped (late) | "
+        + " | ".join(str(_counted(r, "source.skipped")) for r in reports)
+        + " |",
+        "| dropped in queues | "
+        + " | ".join(str(sum(rep["dropped"] for rep in r["repetitions"])) for r in reports)
+        + " |",
     ]
     for key, title in _HEADLINE:
         for stat in ("p50", "p95"):
@@ -192,6 +202,41 @@ def _memory_lines(memory: Mapping[str, Any]) -> list[str]:
     else:
         lines.append("- GPU: not sampled")
     return lines
+
+
+def _mode(report: Mapping[str, Any], *, short: bool = False) -> str:
+    config = report["config"]
+    queue = f"queue {config['queue_size']} {config['queue_policy']}"
+    if config["realtime"]:
+        return (
+            f"real time, {queue}"
+            if short
+            else (
+                f"real-time playback ({queue}): frames the pipeline is too slow for are skipped; "
+                "end-to-end latency is what a live system would show; the source stage includes "
+                "waiting for the next frame"
+            )
+        )
+    return (
+        f"saturated, {queue}"
+        if short
+        else (
+            f"saturated ({queue}): the source delivers as fast as accepted; end-to-end latency "
+            "includes queueing"
+        )
+    )
+
+
+def _total_counts(report: Mapping[str, Any]) -> dict[str, int]:
+    totals: dict[str, int] = {}
+    for rep in report["repetitions"]:
+        for key, value in rep["counts"].items():
+            totals[key] = totals.get(key, 0) + int(value)
+    return dict(sorted(totals.items()))
+
+
+def _counted(report: Mapping[str, Any], name: str) -> int:
+    return sum(v for k, v in _total_counts(report).items() if k == name or k.startswith(name + "{"))
 
 
 def _fps(report: Mapping[str, Any]) -> str:

@@ -153,7 +153,7 @@ myFramework/
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
 │   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
-│   │   ├── sources/              #   video_file.py (OpenCV), synthetic.py; camera / RTSP later
+│   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), synthetic.py; camera / RTSP later
 │   │   └── sinks/                #   jsonl.py; video overlay later
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
@@ -514,7 +514,8 @@ NULL_METRICS: Metrics                # no-op default — modules stay testable i
 - `core` owns only the contract; implementations (in-memory, file, Prometheus, ...) live in `telemetry/`.
 - Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only constructor argument;
   the pipeline injects the real implementation at assembly time **and** times every stage from outside.
-- Names are dotted and stable (`stage.<stage>.latency_s`, `pipeline.latency_s` end to end, `backend.infer.latency_s`)
+- Names are dotted and stable (`stage.<stage>.latency_s`, `pipeline.latency_s` from hand-over by the source to
+  the sink write, `backend.infer.latency_s`)
   because benchmark reports depend on them.
 
 ### 5.9 Registry (`core/registry.py`)
