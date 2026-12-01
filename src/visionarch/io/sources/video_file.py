@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import cv2
@@ -12,6 +11,7 @@ from visionarch.core.errors import ConfigError, SourceError
 from visionarch.core.io import SOURCES, SourceInfo
 from visionarch.core.observation import Image, Observation
 from visionarch.core.types import Timestamp
+from visionarch.io.data_paths import resolve_data_path
 
 
 class VideoFileSource:
@@ -22,7 +22,7 @@ class VideoFileSource:
     source (constant frame rate; variable-rate input is FM-IN-02, handled later).
 
     Args:
-        path: Video file.
+        path: Video file: a local path or ``data://<path>`` under ``$VISIONARCH_DATA``.
         stream: Image stream name.
         source_id: Source id; defaults to the file stem.
         stride: Keep every ``stride``-th frame (``obs_id`` stays the original frame index).
@@ -38,7 +38,7 @@ class VideoFileSource:
         stride: int = 1,
         fallback_fps: float = 30.0,
     ) -> None:
-        file = Path(path)
+        file = resolve_data_path(path)
         if not file.is_file():
             raise ConfigError(f"video file not found: {file}")
         if stride < 1 or fallback_fps <= 0:
