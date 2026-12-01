@@ -29,6 +29,7 @@ from visionarch.core.guard import (
     FallbackAction,
     FallbackPolicy,
     GuardContext,
+    HistoryEntry,
     Verdict,
     VerdictLevel,
     require_action_shields,
@@ -254,7 +255,7 @@ class Runner:
             out.put(item)
 
     def _guard_stage(self, inp: BoundedQueue[Packet], out: BoundedQueue[Packet]) -> None:
-        history: dict[str, deque[Prediction]] = {}
+        history: dict[str, deque[HistoryEntry]] = {}
         while True:
             item = inp.get()
             if item is None:
@@ -270,7 +271,7 @@ class Runner:
             item.predictions = accepted
             item.verdicts.extend(verdicts)
             if self._options.history_size:
-                past.append(accepted)
+                past.append(HistoryEntry(obs_id=obs.obs_id, t=obs.t, prediction=accepted))
             self._timed("guard", item, began)
             out.put(item)
 

@@ -57,7 +57,8 @@ Rules:
 - **CI never needs a GPU.** Pipelines are tested with `FakeBackend`; its `FaultPlan` injects NaN, exceptions, and latency to
   reproduce entries of [`FAILURE_MODES.md`](FAILURE_MODES.md). GPU tests are marked `gpu` and excluded by default.
 - **Reuse the public test doubles** in `visionarch.testing` (`ListSource`, `MemorySink`, `ScriptedModel`) instead of
-  writing new fakes; production code never imports them (import-linter contract).
+  writing new fakes; production code never imports them (import-linter contract). Keypoint failures are injected with
+  its `pose_track`, `spike_keypoint`, `stretch_bone`, and `mirror_left_right`: one injection test per failure mode.
 - **Tests are deterministic.** Fixed seeds, no wall-clock assertions except lower bounds, no network.
 - **No third-party media or model files in the repository.** Test videos and ONNX models are generated at test time
   (`make_video`, `make_onnx` fixtures).
