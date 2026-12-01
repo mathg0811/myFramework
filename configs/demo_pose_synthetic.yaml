@@ -1,0 +1,20 @@
+# Top-down pose demo without media or model files (fake detector + fake pose backend):
+#   uv run visionarch run configs/demo_pose_synthetic.yaml
+# The real pipeline swaps the two backends for models://yolox-s and models://rtmpose-m.
+version: 1
+source: {type: synthetic, num_frames: 60, width: 640, height: 360}
+model:
+  type: top_down_pose
+  backend: {type: fake, model_uri: "fake://pose"}
+  detector:
+    type: fake_detector
+    num_classes: 1                      # every fake box is a person
+    backend: {type: fake, model_uri: "fake://detector"}
+  person_guards:
+    - {type: geometry_sanity}
+    - {type: confidence_floor, threshold: 0.5}
+    - {type: person_cap, max_persons: 6}
+guardrails:
+  - {type: keypoint_confidence, threshold: 0.3}
+sinks:
+  - {type: jsonl, path: outputs/demo_pose_synthetic.jsonl}

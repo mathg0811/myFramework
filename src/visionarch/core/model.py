@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol, TypeAlias
+from typing import Any, Protocol, TypeAlias, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
 
 from visionarch.core.errors import ContractViolation, NumericalInstability
+from visionarch.core.guard import Verdict
 from visionarch.core.observation import Observation, ObservationSpec
 from visionarch.core.registry import Registry
 from visionarch.core.results import Prediction
@@ -119,6 +120,19 @@ class TaskModel(Protocol):
 
     def predict(self, batch: Sequence[Observation]) -> Sequence[Prediction]:
         """One prediction (named outputs) per observation, in the same order."""
+        ...
+
+
+@runtime_checkable
+class VerdictSource(Protocol):
+    """Optional for task models that apply guardrails internally (composites, §5.11).
+
+    After each ``predict`` the runner calls :meth:`take_verdicts` and records the verdicts with the
+    observation, so internal decisions are never silent (DP-4).
+    """
+
+    def take_verdicts(self) -> Sequence[Sequence[Verdict]]:
+        """Verdicts of the last ``predict``, one sequence per observation; clears them."""
         ...
 
 

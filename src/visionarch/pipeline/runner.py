@@ -35,7 +35,7 @@ from visionarch.core.guard import (
 )
 from visionarch.core.io import ObservationSource, ResultRecord, ResultSink
 from visionarch.core.metrics import NULL_METRICS, Metrics
-from visionarch.core.model import TaskModel
+from visionarch.core.model import TaskModel, VerdictSource
 from visionarch.core.results import Prediction, Result
 from visionarch.guardrails.chain import GuardChain
 from visionarch.pipeline.packet import Packet
@@ -326,6 +326,9 @@ class Runner:
                     return {}
                 raise
             self._check_prediction(prediction)
+            if isinstance(self._model, VerdictSource):
+                [internal] = self._model.take_verdicts()
+                packet.verdicts.extend(internal)
             return prediction
         self._record_fallback(
             packet,
