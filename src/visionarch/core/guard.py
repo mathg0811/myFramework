@@ -16,6 +16,7 @@ from visionarch.core.errors import ConfigError, ContractViolation, InferenceErro
 from visionarch.core.observation import Observation
 from visionarch.core.registry import Registry
 from visionarch.core.results import ActionResult, ActionSpace, Prediction, Result
+from visionarch.core.types import Timestamp
 
 
 class VerdictLevel(StrEnum):
@@ -88,18 +89,33 @@ class Verdict:
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
+class HistoryEntry:
+    """The accepted prediction of an earlier observation of the same source (temporal rules).
+
+    Attributes:
+        obs_id: Id of that observation.
+        t: Its reference time; temporal rules derive velocities from it (P3).
+        prediction: What the guard stage accepted for it.
+    """
+
+    obs_id: int
+    t: Timestamp
+    prediction: Prediction
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
 class GuardContext:
     """What a guardrail may look at besides the result itself.
 
     Attributes:
         observation: The input (image sizes, timestamps, streams).
-        history: Previous predictions of the same source, oldest first (temporal rules).
+        history: Earlier accepted predictions of the same source with their times, oldest first.
         model_id: Model that produced the result.
     """
 
     observation: Observation
     model_id: str
-    history: Sequence[Prediction] = ()
+    history: Sequence[HistoryEntry] = ()
 
 
 class Guardrail(Protocol):
