@@ -46,7 +46,7 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
 Each layer may import only the layers below it; siblings in the module layer never import each other. `tasks/`
 depends on the backend *contract* in `core`, never on a concrete backend; cross-cutting services (metrics) are
 contracts in `core` whose implementations the pipeline injects. The enforced form of this diagram is the import-linter
-contract in `pyproject.toml` (ER-2). The data engine and training packages (#16) sit outside this stack: they may use
+contract in `pyproject.toml` (ER-2). The data engine and training packages ([ADR-0001](adr/0001-data-engine-and-training.md)) sit outside this stack: they may use
 `visionarch`, and `visionarch` never imports them (P6).
 
 ---
@@ -187,7 +187,9 @@ myFramework/
 │       ├── data/manifests/       #   data manifests only (DATA_POLICY.md)
 │       ├── docs/                 #   project-specific docs (data collection, results)
 │       └── reports/              #   evaluation and benchmark reports
-├── (data engine, training)       # separate packages, layout designed in #16 (P6, D-027)
+├── packages/                     # workspace packages outside the inference stack (ADR-0001, D-042)
+│   ├── visionarch-data/          #   data engine (planned): contracts, ingest, pseudo_label, review_select, curate, export
+│   └── visionarch-train/         #   training (planned): recipe, trainer, export_model, evaluate
 ├── tests/                        # layout and suites: ENGINEERING.md §3
 │   ├── contract/                 # ★ shared contract suites
 │   ├── unit/
