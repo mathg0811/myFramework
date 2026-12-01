@@ -27,7 +27,9 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
 ## 2. Layers & Dependency Direction
 
 ```
-  entry          cli.py                      visionarch run <config>, --version
+  entry          cli.py                      visionarch run | models | bench, --version
+                    │
+  measurement    bench/                      benchmark harness: repetitions, probes, versioned reports
                     │
   orchestration  pipeline/                   packets, bounded queues, stages, runner
                     │
@@ -150,7 +152,7 @@ myFramework/
 │   │   ├── pose/                 #   rtmpose.py (affine crops, SimCC decoding), top_down.py (composite, §5.11)
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
-│   ├── io/
+│   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
 │   │   ├── sources/              #   video_file.py (OpenCV), synthetic.py; camera / RTSP later
 │   │   └── sinks/                #   jsonl.py; video overlay later
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
@@ -160,6 +162,11 @@ myFramework/
 │   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints); physics in M5
 │   │   ├── chain.py              #   GuardChain: rules + action shields
 │   │   └── fallback.py           #   DefaultFallbackPolicy
+│   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
+│   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
+│   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
+│   │   ├── system.py             #   peak RSS, nvidia-smi GPU sampler
+│   │   └── report.py             #   versioned JSON report, Markdown (single run or comparison)
 │   ├── pipeline/
 │   │   ├── build.py              #   config → Runner; run_config(path)
 │   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
@@ -183,7 +190,6 @@ myFramework/
 │   ├── architecture/             # structural rules (core allowlist)
 │   ├── integration/              # (M1) pipeline E2E with FakeBackend
 │   └── fixtures/                 # (M1) short test videos, golden results
-├── benchmarks/                   # latency / throughput scripts + recorded results
 ├── tools/                        # model export, ONNX validation, engine build
 ├── docker/                       # training image (D-018), later inference images
 └── .github/                      # CI workflow, PR template (Definition of Done), issue template
@@ -508,7 +514,8 @@ NULL_METRICS: Metrics                # no-op default — modules stay testable i
 - `core` owns only the contract; implementations (in-memory, file, Prometheus, ...) live in `telemetry/`.
 - Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only constructor argument;
   the pipeline injects the real implementation at assembly time **and** times every stage from outside.
-- Names are dotted and stable (`stage.infer.latency_s`, `backend.vram_bytes`) because benchmark reports depend on them.
+- Names are dotted and stable (`stage.<stage>.latency_s`, `pipeline.latency_s` end to end, `backend.infer.latency_s`)
+  because benchmark reports depend on them.
 
 ### 5.9 Registry (`core/registry.py`)
 
@@ -602,7 +609,7 @@ Design and engineering risks. Runtime AI failures and their defenses are catalog
 |---|------|------------|
 | R1 | On Windows, onnxruntime-gpu CUDA/cuDNN DLL mismatch silently falls back to CPU | Verify the active EP after load; raise `BackendUnavailable` if it differs from the requested device (no silent fallback) |
 | R2 | TensorRT engines depend on GPU architecture and TRT version → not portable | Engine cache key = (model hash, GPU SM, TRT version, precision) |
-| R3 | NaN / accuracy loss in FP16 | `numeric_sanity` guard + accuracy regression vs FP32 (benchmarks/) |
+| R3 | NaN / accuracy loss in FP16 | `numeric_sanity` guard + accuracy regression vs FP32 (benchmark harness) |
 | R4 | File decoding outruns inference → unbounded queues, memory growth | Bounded queues + BLOCK policy, queue-depth telemetry |
 | R5 | Per-frame numpy allocations waste GC time and memory bandwidth | Phase 1: reusable preprocess output buffers / Phase 2: pinned memory + IOBinding |
 | R6 | Model licensing (Ultralytics is AGPL-3.0) | Apache-2.0 reference models only (D-005) |

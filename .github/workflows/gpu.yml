@@ -42,4 +42,17 @@ jobs:
         run: uv run pytest -m "gpu or model" -p no:cacheprovider
       - name: Benchmark
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_config != '' }}
-        run: uv run visionarch run ${{ inputs.benchmark_config }} --json
+        env:
+          BENCHMARK_CONFIG: ${{ inputs.benchmark_config }}  # passed as data, never interpolated into the script
+        run: |
+          uv run visionarch models fetch yolox-s rtmpose-m
+          uv run visionarch bench run "$env:BENCHMARK_CONFIG" --out outputs/bench
+      - name: Benchmark report
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.benchmark_config != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report
+          path: |
+            outputs/bench/*.json
+            outputs/bench/*.md
+          if-no-files-found: ignore

@@ -18,7 +18,9 @@ from visionarch.config.loader import load_config
 from visionarch.core import DetectionsResult, result_from_dict
 
 REPO = Path(__file__).resolve().parents[2]
-CONFIGS = sorted((REPO / "configs").glob("*.yaml"))
+CONFIGS = sorted(
+    [*(REPO / "configs").glob("*.yaml"), *(REPO / "projects").glob("*/configs/*.yaml")]
+)
 
 
 def _write(tmp_path: Path, data: dict[str, Any]) -> Path:
