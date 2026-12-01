@@ -120,10 +120,11 @@ root_package = "visionarch"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Layers: cli > pipeline > config > modules > ops > core"
+name = "Layers: cli > bench > pipeline > config > modules > ops > core"
 type = "layers"
 layers = [
     "visionarch.cli",
+    "visionarch.bench",
     "visionarch.pipeline",
     "visionarch.config",
     "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry",
@@ -136,6 +137,7 @@ name = "Production code never imports test doubles"
 type = "forbidden"
 source_modules = [
     "visionarch.cli",
+    "visionarch.bench",
     "visionarch.pipeline",
     "visionarch.config",
     "visionarch.runtime",

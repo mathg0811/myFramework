@@ -16,7 +16,7 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class Metrics(Protocol):
-    """Sink for measurements. Names are dotted and stable, e.g. ``stage.infer.latency_s``."""
+    """Sink for measurements. Names are dotted and stable, e.g. ``stage.predict.latency_s``."""
 
     def timing(self, name: str, seconds: float, **tags: str) -> None:
         """Record a duration in seconds."""

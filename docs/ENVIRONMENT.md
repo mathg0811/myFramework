@@ -31,6 +31,8 @@ through the `gpu` extra and are loaded explicitly by the backend (ER-4) — no s
 4. **Settings → Actions → General → Fork pull request workflows**: require approval for all outside collaborators.
    The workflow also refuses pull requests from forks; revisit when collaborators join (D-008).
 5. Run: **Actions → GPU → Run workflow** (optionally with a benchmark config), or add the **`gpu-test`** label to a PR.
+   Benchmarks read their clip through `data://` from `VISIONARCH_DATA` — set it in the shell that starts `run.cmd`
+   (the checkout is cleaned on every job); the report is uploaded as the `benchmark-report` artifact.
 
 ## 3. Toolchain
 - Python 3.11 (`.python-version`), managed with `uv`; `uv.lock` is committed and CI installs with `--locked`.
@@ -47,6 +49,9 @@ uv sync --extra gpu     # + CUDA inference runtime (Windows / Linux with an NVID
 
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports
 uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
+
+uv run visionarch bench run <config> --label <name>      # JSON + Markdown report in outputs/bench/
+uv run visionarch bench compare <a.json> <b.json> ...    # side-by-side Markdown table
 ```
 
 ## 4. Model Store
@@ -66,4 +71,5 @@ RTMPose on the developer machine. Its first fetch records the SHA-256 to pin in 
 2. **Do not install an NVIDIA driver inside WSL2**; the Windows driver is shared automatically.
 3. **One GPU job at a time**: training, GPU CI, and benchmarks never run concurrently on the 6 GB GPU.
 4. **Benchmark hygiene**: on AC power, background GPU applications closed (launchers, games, browsers with GPU acceleration),
-   and the power state, clocks, driver, and runtime versions recorded with every result.
+   and the power state, clocks, driver, and runtime versions recorded with every result — `visionarch bench` captures
+   them in the report automatically; a report with `power_source: battery` or a dirty tree is not committed.

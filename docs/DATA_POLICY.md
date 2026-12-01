@@ -20,6 +20,8 @@ project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-co
 - Raw data, frames, and annotation files are **never committed**. They live under the directory in the environment variable
   `VISIONARCH_DATA` (on the Linux filesystem, see `ENVIRONMENT.md` §5).
 - Layout: `$VISIONARCH_DATA/<project>/<tier>/<source_id>/...`
+- Configs address media as `data://<project>/<tier>/...`, resolved under `VISIONARCH_DATA`, so no committed config
+  holds a machine-specific path.
 
 ## 3. Manifests
 The repository stores **manifests only**, under `projects/<name>/data/manifests/*.yaml`. One entry per file:
