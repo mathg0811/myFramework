@@ -34,3 +34,27 @@ def test_top_left_letterbox() -> None:
     out, transform = letterbox(image, (64, 64), align="top_left", interpolation="bilinear")
     assert transform.pad_x == 0 and transform.pad_y == 0
     assert out[:32].min() == 200 and out[32:].max() == 114
+
+
+@pytest.mark.parametrize(
+    ("origin", "scale", "size"),
+    [
+        ((10.3, 5.7), (1.6, 1.4), (48, 64)),
+        ((-20.0, -15.0), (0.7, 0.9), (192, 256)),
+        ((140.0, 100.0), (2.0, 2.0), (40, 40)),
+    ],
+)
+def test_affine_crop_matches_warp_affine(
+    origin: tuple[float, float], scale: tuple[float, float], size: tuple[int, int]
+) -> None:
+    from visionarch.ops.image import affine_crop
+
+    image = np.random.default_rng(1).integers(0, 256, (120, 160, 3), dtype=np.uint8)
+    matrix = np.array([[scale[0], 0, -origin[0] * scale[0]], [0, scale[1], -origin[1] * scale[1]]])
+    reference = cv2.warpAffine(image, matrix, size, flags=cv2.INTER_LINEAR, borderValue=0)
+    ours = affine_crop(image, origin, scale, size)
+    assert np.abs(ours.astype(int) - reference.astype(int)).max() <= 1
+    gray = affine_crop(image[..., 0], origin, scale, size)
+    assert gray.shape == (size[1], size[0])
+    with pytest.raises(ContractViolation):
+        affine_crop(image, origin, (0.0, 1.0), size)
