@@ -19,6 +19,10 @@ model:
 guardrails:
   - {type: count_cap, max_count: 50}
   - {type: keypoint_confidence, threshold: 0.3}
+  - {type: crop_overlap}                       # FM-PE-08: skeletons that may mix two people
+  - {type: lr_swap_check}                      # FM-PE-06: repaired before the checks below
+  - {type: temporal_smoothness}                # FM-PE-07
+  - {type: bone_length_consistency}            # FM-PE-04/05
 sinks:
   - {type: jsonl, path: outputs/video_pose.jsonl}
   - {type: video, path: outputs/video_pose_skeleton.mp4, mode: skeleton}   # publishable for tier-B clips (DATA_POLICY)
