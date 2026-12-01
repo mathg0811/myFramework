@@ -37,6 +37,7 @@ class FakeDetector:
         input_size: Model input ``(width, height)``.
         output: Name of the output in the prediction.
         labels: Optional class id → name mapping.
+        num_classes: Fold class ids into ``[0, num_classes)`` (``1`` makes every box a person).
         metrics: Metrics sink.
     """
 
@@ -48,6 +49,7 @@ class FakeDetector:
         input_size: tuple[int, int] = (320, 320),
         output: str = "detections",
         labels: dict[int, str] | None = None,
+        num_classes: int | None = None,
         metrics: Metrics = NULL_METRICS,
     ) -> None:
         inputs = {spec.name for spec in backend.input_specs}
@@ -59,6 +61,9 @@ class FakeDetector:
             )
         if min(input_size) < 1:
             raise ConfigError(f"fake_detector input_size must be positive, got {input_size}")
+        if num_classes is not None and num_classes < 1:
+            raise ConfigError("fake_detector num_classes must be >= 1")
+        self._num_classes = num_classes
         self._backend = backend
         self._stream = stream
         self._size = input_size
@@ -91,7 +96,11 @@ class FakeDetector:
             stream=self._stream,
             boxes=transform.boxes_to_original(boxes).astype(np.float32),
             scores=outputs["scores"][index],
-            class_ids=outputs["class_ids"][index].astype(np.int32),
+            class_ids=(
+                outputs["class_ids"][index] % self._num_classes
+                if self._num_classes
+                else outputs["class_ids"][index]
+            ).astype(np.int32),
             labels=self._labels,
         )
 

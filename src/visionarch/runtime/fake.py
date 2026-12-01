@@ -66,6 +66,13 @@ FAKE_MODELS: dict[str, tuple[tuple[TensorSpec, ...], tuple[TensorSpec, ...]]] = 
             TensorSpec("class_ids", (-1, 16), np.int64),
         ),
     ),
+    "pose": (
+        (TensorSpec("input", (-1, 3, 256, 192), np.float32),),
+        (
+            TensorSpec("simcc_x", (-1, 17, 384), np.float32),
+            TensorSpec("simcc_y", (-1, 17, 512), np.float32),
+        ),
+    ),
 }
 """Built-in fake models addressed as ``fake://<name>``: their input and output specs, as a real
 backend would read them from a model file."""

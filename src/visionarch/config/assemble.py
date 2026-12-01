@@ -10,13 +10,15 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import types
 import typing
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
 from pydantic import ConfigDict, TypeAdapter, ValidationError
 
+from visionarch.config.loader import format_validation_error
 from visionarch.config.schema import ComponentConfig, ModelSection, PipelineConfig, RunnerSection
 from visionarch.core.backend import BACKENDS, BackendConfig, InferenceBackend
 from visionarch.core.errors import ConfigError
@@ -37,6 +39,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.runtime.fake",
     "visionarch.tasks.fake_detector",
     "visionarch.tasks.detection.yolox",
+    "visionarch.tasks.pose.top_down",
     "visionarch.io.sources.synthetic",
     "visionarch.io.sources.video_file",
     "visionarch.io.sinks.jsonl",
@@ -114,7 +117,12 @@ def _construct(cls: Any, kwargs: dict[str, Any], where: str, **injected: Any) ->
         raise ConfigError(f"{where}: missing required option(s) {missing}")
     arguments: dict[str, Any] = {}
     problems: list[str] = []
+    metrics = injected.get("metrics", NULL_METRICS)
     for name, value in kwargs.items():
+        built = _nested(hints.get(name), value, f"{where}.{name}", metrics)
+        if built is not _NOT_NESTED:
+            arguments[name] = built
+            continue
         try:
             adapter: TypeAdapter[Any] = TypeAdapter(
                 hints.get(name, Any), config=ConfigDict(arbitrary_types_allowed=True)
@@ -136,6 +144,37 @@ def _construct(cls: Any, kwargs: dict[str, Any], where: str, **injected: Any) ->
         elif name == "backend":
             raise ConfigError(f"{where}: {cls.__name__} does not take a backend")
     return cls(**arguments)
+
+
+_NOT_NESTED = object()
+
+
+def _nested(hint: Any, value: Any, where: str, metrics: Metrics) -> Any:
+    """Build nested components for parameters typed as ``TaskModel`` or ``list[Guardrail]``.
+
+    Composite models (§5.11) declare their sub-models and guardrails this way; their config sections
+    have the same shape as top-level ones. Returns ``_NOT_NESTED`` for ordinary parameters.
+    """
+    origin, args = typing.get_origin(hint), typing.get_args(hint)
+    if origin in (typing.Union, types.UnionType):
+        options = [a for a in args if a is not type(None)]
+        return _nested(options[0], value, where, metrics) if len(options) == 1 else _NOT_NESTED
+    if hint is TaskModel and isinstance(value, Mapping):
+        try:
+            section = ModelSection.model_validate(dict(value))
+        except ValidationError as exc:
+            raise ConfigError(format_validation_error(exc, where)) from None
+        return build_model(section, where, metrics)
+    if origin in (list, Sequence) and args and args[0] is Guardrail and isinstance(value, list):
+        guards = []
+        for i, item in enumerate(value):
+            try:
+                guard = ComponentConfig.model_validate(item)
+            except ValidationError as exc:
+                raise ConfigError(format_validation_error(exc, f"{where}[{i}]")) from None
+            guards.append(_component(GUARDRAILS, guard, f"{where}[{i}]", metrics=metrics))
+        return guards
+    return _NOT_NESTED
 
 
 def _component(

@@ -192,3 +192,53 @@ class TestBuildAndRun:
         model["backend"]["options"] = {"faults": {"nan_on_calls": [2]}}
         summary = build_runner(parse_config(_config(tmp_path, model=model))).run()
         assert summary.fallbacks == {"emit_empty": 1}
+
+
+class TestNestedComponents:
+    def _pose(self, tmp_path: Path, **model: Any) -> dict[str, Any]:
+        section: dict[str, Any] = {
+            "type": "top_down_pose",
+            "backend": {"type": "fake", "model_uri": "fake://pose"},
+            "detector": {
+                "type": "fake_detector",
+                "num_classes": 1,
+                "backend": {"type": "fake", "model_uri": "fake://detector"},
+            },
+            "person_guards": [{"type": "person_cap", "max_persons": 3}],
+        }
+        section.update(model)
+        return _config(tmp_path, model=section)
+
+    def test_nested_detector_and_guards_are_built(self, tmp_path: Path) -> None:
+        from visionarch.tasks.pose.top_down import TopDownPose
+
+        model = build_components(parse_config(self._pose(tmp_path))).model
+        assert isinstance(model, TopDownPose)
+        assert model.model_id.startswith("top_down[fake_detector-320x320+")
+
+    @pytest.mark.parametrize(
+        ("override", "message"),
+        [
+            (
+                {"detector": {"type": "fake_detector", "backend": {"model_uri": "x"}}},
+                r"\(top_down_pose\)\.detector: invalid",
+            ),
+            ({"person_guards": [{"threshold": 1}]}, r"person_guards\[0\]"),
+            ({"person_guards": [{"type": "person_cap", "max_persons": 0}]}, "max_persons"),
+            ({"detector": {"type": "nope"}}, "unknown task model 'nope'"),
+        ],
+    )
+    def test_nested_errors_name_the_path(
+        self, tmp_path: Path, override: dict[str, Any], message: str
+    ) -> None:
+        with pytest.raises(ConfigError, match=message):
+            build_components(parse_config(self._pose(tmp_path, **override)))
+
+    def test_fake_detector_num_classes(self, tmp_path: Path) -> None:
+        model = {
+            "type": "fake_detector",
+            "num_classes": 0,
+            "backend": {"type": "fake", "model_uri": "fake://detector"},
+        }
+        with pytest.raises(ConfigError, match="num_classes"):
+            build_components(parse_config(_config(tmp_path, model=model)))
