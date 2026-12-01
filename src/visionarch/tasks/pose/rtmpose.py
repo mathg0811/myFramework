@@ -22,6 +22,7 @@ from visionarch.core.model import ImageTransform, ensure_finite
 from visionarch.core.results import KeypointsResult
 from visionarch.core.skeletons import SKELETONS
 from visionarch.ops.image import affine_crop
+from visionarch.tasks.common.precision import precision_tag
 
 IMAGENET_MEAN = (123.675, 116.28, 103.53)
 IMAGENET_STD = (58.395, 57.12, 57.375)
@@ -104,6 +105,7 @@ class RtmPose:
             raise ConfigError("rtmpose: invalid padding, split_ratio, mean, or std")
         self._backend = backend
         self._input = spec.name
+        self._dtype = spec.dtype  # float32, or float16 for FP16 exports
         self._batched = spec.shape[0] == -1
         self._skeleton = skeleton
         self._padding = padding
@@ -112,6 +114,11 @@ class RtmPose:
         self._mean = np.asarray(mean, np.float32)
         self._std = np.asarray(std, np.float32)
         self._metrics = metrics
+
+    @property
+    def model_id(self) -> str:
+        """``rtmpose-<w>x<h>`` plus the precision tag of non-FP32 models."""
+        return f"rtmpose-{self._width}x{self._height}{precision_tag(self._dtype)}"
 
     @property
     def input_size(self) -> tuple[int, int]:
@@ -155,7 +162,7 @@ class RtmPose:
         batches = [crops] if self._batched else [crops[i : i + 1] for i in range(len(crops))]
         xs, ys = [], []
         for batch in batches:
-            outputs = self._backend.infer({self._input: batch})
+            outputs = self._backend.infer({self._input: batch.astype(self._dtype, copy=False)})
             ensure_finite(outputs)
             xs.append(outputs[self._x_name])
             ys.append(outputs[self._y_name])

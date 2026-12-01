@@ -45,12 +45,18 @@ class StubBackend:
     )
 
     def __init__(
-        self, raw: np.ndarray, *, size: int = SIZE, anchors: int = ANCHORS, outputs: int = 1
+        self,
+        raw: np.ndarray,
+        *,
+        size: int = SIZE,
+        anchors: int = ANCHORS,
+        outputs: int = 1,
+        dtype: type = np.float32,
     ) -> None:
-        self.raw = raw
-        self.input_specs = [TensorSpec("images", (1, 3, size, size), np.float32)]
+        self.raw: np.ndarray = raw.astype(dtype)
+        self.input_specs = [TensorSpec("images", (1, 3, size, size), dtype)]
         self.output_specs = [
-            TensorSpec(f"out{i}", (1, anchors, raw.shape[-1]), np.float32) for i in range(outputs)
+            TensorSpec(f"out{i}", (1, anchors, raw.shape[-1]), dtype) for i in range(outputs)
         ]
         self.seen: list[np.ndarray] = []
 
@@ -111,6 +117,17 @@ def test_detector_end_to_end_with_geometry() -> None:
     assert len(capped.predict([image_observation(0)])[0]["detections"]) == 1  # type: ignore[arg-type]
 
 
+def test_fp16_models_get_fp16_inputs_and_float32_results() -> None:
+    raw = _raw([(3 * 8 + 2, 0.5, 0.5, np.log(2), np.log(4), 0.9, PERSON)])
+    fp32 = YoloxDetector(StubBackend(raw)).predict([image_observation(0)])[0]["detections"]
+    backend = StubBackend(raw, dtype=np.float16)
+    fp16 = YoloxDetector(backend).predict([image_observation(0)])[0]["detections"]
+    assert backend.seen[0].dtype == np.float16
+    assert YoloxDetector(backend).model_id == "yolox-64x64-fp16"
+    assert fp16.boxes.dtype == np.float32  # type: ignore[attr-defined]
+    np.testing.assert_allclose(fp16.boxes, fp32.boxes, atol=0.05)  # type: ignore[attr-defined]
+
+
 def test_labels_only_for_coco_heads() -> None:
     raw = _raw([], classes=3)
     detector = YoloxDetector(StubBackend(raw))
@@ -166,3 +183,29 @@ def test_real_model_when_fetched() -> None:
     assert detector.model_id == "yolox-416x416"
     [prediction] = detector.predict([image_observation(0, height=360, width=640)])
     assert prediction["detections"].kind == "detections"
+
+
+@pytest.mark.model
+def test_real_fp16_model_matches_fp32_when_fetched() -> None:
+    from visionarch.core import Precision
+    from visionarch.runtime.model_store import resolve_model_uri
+    from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend
+
+    try:
+        resolve_model_uri("models://yolox-nano")
+        resolve_model_uri("models://yolox-nano-fp16")
+    except ConfigError:
+        pytest.skip(
+            "yolox-nano(-fp16) not fetched (uv run visionarch models fetch yolox-nano-fp16)"
+        )
+    observation = image_observation(0, height=360, width=640)
+    results = []
+    for uri, precision in (("yolox-nano", Precision.FP32), ("yolox-nano-fp16", Precision.FP16)):
+        backend = OnnxRuntimeBackend()
+        backend.load(BackendConfig(model_uri=f"models://{uri}", precision=precision))
+        [prediction] = YoloxDetector(backend).predict([observation])
+        results.append(prediction["detections"])
+    fp32, fp16 = results
+    assert len(fp16) == len(fp32)  # type: ignore[arg-type]
+    if len(fp32):  # type: ignore[arg-type]
+        np.testing.assert_allclose(fp16.boxes, fp32.boxes, atol=2.0)  # type: ignore[attr-defined]

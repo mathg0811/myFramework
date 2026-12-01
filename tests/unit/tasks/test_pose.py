@@ -134,6 +134,19 @@ class TestRtmPose:
         pose.estimate(np.zeros((64, 64, 3), np.uint8), "cam0", boxes, np.ones(3, np.float32))
         assert [b.shape[0] for b in stub.batches] == [1, 1, 1]
 
+    def test_fp16_models_get_fp16_crops(self) -> None:
+        stub = PoseStub()
+        stub.input_specs = [TensorSpec("input", (-1, 3, H, W), np.float16)]
+        result = RtmPose(stub).estimate(
+            np.zeros((64, 64, 3), np.uint8),
+            "cam0",
+            np.array([[0, 0, 20, 40]], np.float32),
+            np.ones(1, np.float32),
+        )
+        assert stub.batches[0].dtype == np.float16
+        assert RtmPose(stub).model_id == "rtmpose-192x256-fp16"
+        assert result.points.dtype == np.float32
+
     def test_normalization_and_colour_order(self) -> None:
         stub = PoseStub()
         pose = RtmPose(stub, mean=[0, 0, 0], std=[1, 1, 1])

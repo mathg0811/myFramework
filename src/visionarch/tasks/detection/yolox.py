@@ -21,6 +21,7 @@ from visionarch.core.observation import Image, Observation, ObservationSpec, Str
 from visionarch.core.results import DetectionsResult, Prediction
 from visionarch.ops.boxes import nms
 from visionarch.tasks.common.letterbox import letterbox, to_nchw_float
+from visionarch.tasks.common.precision import precision_tag
 from visionarch.tasks.detection.coco import COCO80
 
 STRIDES = (8, 16, 32)
@@ -97,6 +98,7 @@ class YoloxDetector:
             raise ConfigError("yolox: invalid score_threshold, nms_threshold, or max_detections")
         self._backend = backend
         self._input = image_spec.name
+        self._dtype = image_spec.dtype  # float32, or float16 for FP16 exports
         self._grids = grids
         self._size = (width, height)
         self._stream = stream
@@ -108,7 +110,7 @@ class YoloxDetector:
         self._metrics = metrics
         num_classes = channels - 5
         self._labels = dict(enumerate(COCO80)) if num_classes == len(COCO80) else {}
-        self.model_id = f"yolox-{width}x{height}"
+        self.model_id = f"yolox-{width}x{height}{precision_tag(self._dtype)}"
         self.input_spec = ObservationSpec((StreamSpec(stream, Image),))
         self.output_spec: Mapping[str, str] = {output: DetectionsResult.kind}
 
@@ -125,13 +127,13 @@ class YoloxDetector:
                 align="top_left",
                 interpolation="bilinear",
             )
-            tensor = to_nchw_float([image], scale=1.0)
+            tensor = to_nchw_float([image], scale=1.0).astype(self._dtype, copy=False)
         with self._metrics.span("model.infer_s", model=self.model_id):
             outputs = self._backend.infer({self._input: tensor})
         ensure_finite(outputs)
         with self._metrics.span("model.postprocess_s", model=self.model_id):
             [raw] = outputs.values()
-            return self._postprocess(raw[0], transform)
+            return self._postprocess(raw[0].astype(np.float32, copy=False), transform)
 
     def _postprocess(
         self, raw: NDArray[np.floating], transform: ImageTransform

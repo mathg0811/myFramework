@@ -85,8 +85,7 @@ class TopDownPose:
         )
         self._metrics = metrics
         self._pending: list[list[Verdict]] = []
-        width, height = self._pose.input_size
-        self.model_id = f"top_down[{detector.model_id}+rtmpose-{width}x{height}]"
+        self.model_id = f"top_down[{detector.model_id}+{self._pose.model_id}]"
         self.input_spec = detector.input_spec
         self.output_spec: Mapping[str, str] = {
             detector_output: DetectionsResult.kind,
