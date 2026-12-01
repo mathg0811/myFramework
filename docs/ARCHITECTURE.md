@@ -6,7 +6,7 @@
 > what is built when → [`ROADMAP.md`](ROADMAP.md); why a decision was made → [`DECISIONS.md`](DECISIONS.md);
 > runtime AI failures → [`FAILURE_MODES.md`](FAILURE_MODES.md).
 >
-> Status: **ACCEPTED**. Changes go through PRs with a doc diff (ER-1). Pending: §5.11 (model graph) is designed in #8.
+> Status: **ACCEPTED**. Changes go through PRs with a doc diff (ER-1).
 
 ---
 
@@ -86,7 +86,8 @@ A pipeline is described by one versioned YAML file (`config/schema.py`, D-017) a
 2. **Build** (`config/assemble.py`): import the built-in plugins (missing optional dependencies are remembered and
    explained if a component from that module is requested) and the config's `plugins`; for every section, look up
    `type` in the matching registry and validate the other keys against the constructor's type hints (unknown,
-   missing, or ill-typed keys fail with their names). The assembler **injects** what it owns — `metrics`, and for task
+   missing, or ill-typed keys fail with their names). Parameters typed `TaskModel` or `list[Guardrail]` take nested
+   sections of the same shape, built recursively (composites, §5.11). The assembler **injects** what it owns — `metrics`, and for task
    models the **loaded `backend`** — so these are never configured. A backend is built with nothing but `metrics` and
    receives everything else through `BackendConfig` at `load` (§5.4).
 3. **Run** (`pipeline/build.py`): `Runner` assembly checks (§3), then `run(max_observations)`.
@@ -145,9 +146,8 @@ myFramework/
 │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
 │   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
 │   │   ├── detection/            #   yolox.py (official ONNX export: top-left letterbox, grid decode, NMS), coco.py
-│   │   ├── common/               #   letterbox.py (geometry + NCHW tensor); nms later
-│   │   │                         #   RT-DETR adapter follows the same structure
-│   │   ├── pose/                 #   RTMPose adapter (top-down)
+│   │   ├── common/               #   letterbox.py (alignment, interpolation, NCHW tensor)
+│   │   ├── pose/                 #   rtmpose.py (affine crops, SimCC decoding), top_down.py (composite, §5.11)
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
 │   ├── io/
@@ -169,7 +169,7 @@ myFramework/
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
 │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
 │   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
-├── configs/                      # example pipelines: demo_synthetic.yaml (no files needed), video_fake_detector.yaml, video_yolox.yaml
+├── configs/                      # example pipelines: demo_synthetic / demo_pose_synthetic (no files needed), video_yolox, video_pose, ...
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
 │   └── volleyball_pose/
 │       ├── configs/              #   pipeline / training / benchmark configs
@@ -387,7 +387,14 @@ class TaskModel(Protocol):
     input_spec: ObservationSpec              # streams it needs
     output_spec: Mapping[str, str]           # output name → result kind
     def predict(self, batch: Sequence[Observation]) -> Sequence[Prediction]: ...
+
+@runtime_checkable
+class VerdictSource(Protocol):               # optional: models that run guardrails internally (§5.11)
+    def take_verdicts(self) -> Sequence[Sequence[Verdict]]: ...   # per observation of the last predict
 ```
+
+The runner merges a `VerdictSource`'s verdicts into the observation's record, so decisions made inside a model are
+as visible as pipeline-level ones (DP-4).
 
 > 💡 **Why two levels of abstraction (backend vs task model)?** Detection is a single `pre → backend.infer → post` pass,
 > but a VLM / VLA needs a generation loop, a KV cache, and text inputs, which a single `infer(tensor) -> tensor` cannot express.
@@ -531,12 +538,38 @@ VisionArchError
     └── NumericalInstability   # NaN / Inf
 ```
 
-### 5.11 Model graph (open — D-011, tracked in #8)
-Top-down pose chains two models: `detector → crop persons → pose`. Draft direction, to be finalized in its own PR:
-- A `CompositeTaskModel` implements the same `TaskModel` Protocol, so the pipeline stays unaware of chaining.
-- Crop geometry is carried as `ImageTransform` (`crop_x0`, `crop_y0`), so keypoints map back to original-frame pixels.
-- Intermediate results (person boxes) pass through guardrails (`confidence_floor`, `person_cap`) *before* the second model runs.
-- Crops are batched into a single pose call to bound per-frame latency.
+### 5.11 Model graph — composite task models (`tasks/pose/top_down.py`, D-011, D-035)
+Top-down pose chains two models: `detector → guarded persons → crops → pose`.
+
+```
+ Observation ──▶ detector.predict ──▶ detections ─────────────────────────────▶ output "detections" (unchanged)
+                                         │ persons (class == person_class)
+                                         ▼
+                                  person_guards (geometry_sanity, min_person_size, person_cap, …)
+                                         │ verdicts → VerdictSource → record
+                                         ▼
+                                  crop_transform per person (padding 1.25, model aspect ratio)
+                                         │ affine_crop (OpenCV warpAffine semantics), RGB + ImageNet normalization
+                                         ▼
+                                  pose backend: one batched call (or one call per crop for static-batch models)
+                                         │ SimCC decoding → ImageTransform.to_original
+                                         ▼
+                                  output "pose" (keypoints, original-frame pixels)
+```
+
+- **Invisible to the pipeline**: `TopDownPose` is an ordinary `TaskModel` with two named outputs, so the runner, guard
+  chain, and sinks need no changes, and the detector is any task model with a `detections` output (DP-5).
+- **Guardrails between models**: person guards run before any crop is made — bounding latency (`person_cap`, R8) and
+  keeping implausible boxes away from the pose model. Their verdicts reach the record through `VerdictSource` with
+  output name `persons` (DP-4).
+- **Geometry**: each crop's `ImageTransform` (scale + crop origin) is the exact inverse of the sampling, so keypoints
+  return to original-frame pixels; a round-trip test pins it.
+- **Failure semantics**: an inference error in either sub-model fails the whole prediction, and the fallback policy
+  decides (§3). Partial results (detections without pose) are a later refinement.
+- **Configuration**: the composite's `detector` (typed `TaskModel`) and `person_guards` (typed `list[Guardrail]`) are
+  nested config sections built recursively by the assembler (§3.1); errors name their full path.
+- **Verification status**: decoding and geometry are tested against crafted outputs; the real `rtmpose-m` export is
+  verified on the reference laptop (its download host is blocked in the agent sandbox).
 
 ### 5.12 Model artifacts (`core/artifact.py`, `runtime/model_store.py`, P5 / P6)
 ```python

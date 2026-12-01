@@ -126,3 +126,18 @@ def test_real_process(tmp_path: Path) -> None:
     )
     assert done.returncode == EXIT_OK, done.stderr
     assert len(_records(tmp_path)) == 8
+
+
+def test_pose_demo_end_to_end(tmp_path: Path) -> None:
+    data: dict[str, Any] = yaml.safe_load(
+        (REPO / "configs" / "demo_pose_synthetic.yaml").read_text("utf-8")
+    )
+    data["source"]["num_frames"] = 6
+    data["sinks"] = [{"type": "jsonl", "path": str(tmp_path / "out.jsonl")}]
+    code, out, err = _cli("run", str(_write(tmp_path, data)))
+    assert code == EXIT_OK, err
+    records = _records(tmp_path)
+    assert set(records[0]["predictions"]) == {"detections", "pose"}
+    assert records[0]["predictions"]["pose"]["skeleton"] == "coco17"
+    assert any(v["output"] == "persons" for v in records[0]["verdicts"])  # person-guard verdicts
+    assert "person_cap" in out

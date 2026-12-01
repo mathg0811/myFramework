@@ -11,6 +11,7 @@ see the [Vision](docs/VISION.md).
 ```bash
 uv sync                                               # Python 3.11 + all dependencies (uv.lock)
 uv run visionarch run configs/demo_synthetic.yaml     # synthetic frames → fake detector → guardrails → JSON lines
+uv run visionarch run configs/demo_pose_synthetic.yaml  # top-down pose (detector → person guards → pose), fake models
 ```
 The demo needs no media or model files; results land in `outputs/`. Development commands:
 [Environment §3](docs/ENVIRONMENT.md#3-toolchain).

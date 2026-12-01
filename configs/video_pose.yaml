@@ -1,0 +1,23 @@
+# Volleyball pose on a local video — top-down YOLOX → RTMPose (D-011):
+#   uv run visionarch models fetch yolox-s rtmpose-m
+#   uv run visionarch run configs/video_pose.yaml
+# On an NVIDIA machine: `uv sync --extra gpu` and set both backends to device: cuda.
+version: 1
+source: {type: video_file, path: data/sample.mp4}
+model:
+  type: top_down_pose
+  backend: {type: onnxruntime, model_uri: "models://rtmpose-m", device: cpu}
+  detector:
+    type: yolox
+    classes: [0, 32]                    # persons and the ball pass through as detections
+    score_threshold: 0.3
+    backend: {type: onnxruntime, model_uri: "models://yolox-s", device: cpu}
+  person_guards:
+    - {type: geometry_sanity}
+    - {type: min_person_size, min_height: 48}
+    - {type: person_cap, max_persons: 14}
+guardrails:
+  - {type: count_cap, max_count: 50}
+  - {type: keypoint_confidence, threshold: 0.3}
+sinks:
+  - {type: jsonl, path: outputs/video_pose.jsonl}
