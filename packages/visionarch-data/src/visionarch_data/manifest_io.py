@@ -1,13 +1,19 @@
-"""Clip manifests as YAML files (``projects/<name>/data/manifests/*.yaml``); the YAML adapter."""
+"""Data-engine files: clip manifests and dataset versions (YAML, committed), annotation sets (JSON).
+
+The YAML adapter of the package (DP-6). Manifests live in ``projects/<name>/data/manifests/``,
+dataset versions in ``projects/<name>/data/datasets/``, annotation sets under ``$VISIONARCH_DATA``.
+"""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from visionarch.core.errors import ConfigError, ContractViolation
-from visionarch_data.contracts import ClipManifest
+from visionarch_data.contracts import AnnotationSet, ClipManifest, DatasetVersion
 
 
 def load_manifest(path: str | Path, *, project: str | None = None) -> ClipManifest:
@@ -19,12 +25,7 @@ def load_manifest(path: str | Path, *, project: str | None = None) -> ClipManife
     file = Path(path)
     if not file.exists() and project is not None:
         return ClipManifest(project=project)
-    try:
-        data = yaml.safe_load(file.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
-        raise ConfigError(f"cannot read manifest {file}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise ConfigError(f"{file}: a manifest is a mapping")
+    data = _read_yaml(file)
     try:
         manifest = ClipManifest.from_dict(data)
     except ContractViolation as exc:
@@ -36,9 +37,61 @@ def load_manifest(path: str | Path, *, project: str | None = None) -> ClipManife
 
 def save_manifest(path: str | Path, manifest: ClipManifest) -> None:
     """Write a manifest (stable key order, LF line endings), replacing the file atomically."""
-    file = Path(path)
-    file.parent.mkdir(parents=True, exist_ok=True)
     text = yaml.safe_dump(manifest.to_dict(), sort_keys=False, allow_unicode=True, width=100)
+    _write_text(Path(path), text)
+
+
+def load_dataset(path: str | Path) -> DatasetVersion:
+    """Read a dataset version.
+
+    Raises:
+        ConfigError: If the file cannot be read or is not a valid dataset version.
+    """
+    data = _read_yaml(Path(path))
+    try:
+        return DatasetVersion.from_dict(data)
+    except ContractViolation as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+
+
+def save_dataset(path: str | Path, dataset: DatasetVersion) -> None:
+    """Write a dataset version (YAML, stable key order)."""
+    _write_text(Path(path), yaml.safe_dump(dataset.to_dict(), sort_keys=False, width=100))
+
+
+def load_annotations(path: str | Path) -> AnnotationSet:
+    """Read an annotation set (JSON).
+
+    Raises:
+        ConfigError: If the file cannot be read or is not a valid annotation set.
+    """
+    file = Path(path)
+    try:
+        data = json.loads(file.read_text(encoding="utf-8"))
+        return AnnotationSet.from_dict(data)
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"cannot read annotations {file}: {exc}") from exc
+    except ContractViolation as exc:
+        raise ConfigError(f"{file}: {exc}") from exc
+
+
+def save_annotations(path: str | Path, annotations: AnnotationSet) -> None:
+    """Write an annotation set (compact JSON, one file)."""
+    _write_text(Path(path), json.dumps(annotations.to_dict(), separators=(",", ":")) + "\n")
+
+
+def _read_yaml(file: Path) -> dict[str, Any]:
+    try:
+        data = yaml.safe_load(file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ConfigError(f"cannot read {file}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ConfigError(f"{file}: expected a mapping")
+    return data
+
+
+def _write_text(file: Path, text: str) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
     staged = file.with_name(file.name + ".tmp")
     with staged.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
