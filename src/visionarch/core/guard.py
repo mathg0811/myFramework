@@ -73,6 +73,19 @@ class Verdict:
             "refined": self.refined is not None,
         }
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Verdict:
+        """Rebuild from :meth:`to_dict` output; the refined result itself is not serialized."""
+        try:
+            return cls(
+                level=VerdictLevel(data["level"]),
+                rule_id=str(data["rule_id"]),
+                output=str(data["output"]),
+                reasons=tuple(str(r) for r in data.get("reasons", ())),
+            )
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ContractViolation(f"invalid serialized verdict: {exc}") from None
+
 
 @dataclass(frozen=True, kw_only=True, eq=False)
 class GuardContext:
