@@ -4,6 +4,7 @@
     visionarch models list | fetch NAME... [--force] | path NAME
     visionarch bench run <config.yaml> [--warmup N] [--repeat N] [--observations N] [--out DIR]
     visionarch bench compare REPORT.json... [--out FILE]
+    visionarch eval compare REFERENCE.jsonl CANDIDATE.jsonl [--json] [--out FILE]
     visionarch --version
 
 Exit codes: 0 success, 2 configuration error (nothing ran), 1 any other framework error.
@@ -23,6 +24,8 @@ from visionarch import __version__
 from visionarch.bench import BenchOptions, load_report, render_markdown, run_benchmark, write_report
 from visionarch.config.loader import load_config
 from visionarch.core.errors import ConfigError, VisionArchError
+from visionarch.evaluation import compare_runs, render_comparison
+from visionarch.io.sinks.jsonl import read_records
 from visionarch.pipeline.build import build_runner
 from visionarch.pipeline.runner import RunSummary
 from visionarch.runtime.model_store import (
@@ -82,6 +85,15 @@ def build_parser() -> argparse.ArgumentParser:
     compare = bench_actions.add_parser("compare", help="compare benchmark reports (Markdown)")
     compare.add_argument("reports", nargs="+", metavar="REPORT", help="JSON reports")
     compare.add_argument("--out", default=None, metavar="FILE", help="write Markdown to FILE")
+    evaluate = commands.add_parser("eval", help="evaluate and compare results")
+    eval_actions = evaluate.add_subparsers(dest="action", required=True)
+    agree = eval_actions.add_parser(
+        "compare", help="agreement of a candidate run with a reference run (JSON lines)"
+    )
+    agree.add_argument("reference", help="results of the reference run (JSON lines)")
+    agree.add_argument("candidate", help="results of the candidate run (JSON lines)")
+    agree.add_argument("--json", action="store_true", help="print the comparison as JSON")
+    agree.add_argument("--out", default=None, metavar="FILE", help="also write it to FILE")
     return parser
 
 
@@ -177,6 +189,23 @@ def _bench(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     return EXIT_OK
 
 
+def _eval(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    try:
+        report = compare_runs(read_records(args.reference), read_records(args.candidate))
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=err)
+        return EXIT_CONFIG
+    text = (
+        json.dumps(report, indent=2, sort_keys=True)
+        if args.json
+        else render_comparison(report, reference=args.reference, candidate=args.candidate)
+    )
+    print(text, file=out)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    return EXIT_OK
+
+
 def _progress(err: TextIO) -> Progress:
     last: dict[str, int] = {}
 
@@ -204,6 +233,8 @@ def main(
         return _models(args, out, err)
     if args.command == "bench":
         return _bench(args, out, err)
+    if args.command == "eval":
+        return _eval(args, out, err)
     parser.print_help(out)
     return EXIT_OK
 

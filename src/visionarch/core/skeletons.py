@@ -17,12 +17,15 @@ class Skeleton:
         keypoints: Keypoint names in index order.
         edges: Bones as index pairs (used by bone-length and joint-angle guardrails).
         flip_pairs: Left/right counterparts as index pairs (used by the left/right swap guardrail).
+        oks_sigmas: Per-keypoint falloff of the Object Keypoint Similarity (evaluation); empty if
+            the skeleton has no published constants.
     """
 
     name: str
     keypoints: tuple[str, ...]
     edges: tuple[tuple[int, int], ...]
     flip_pairs: tuple[tuple[int, int], ...]
+    oks_sigmas: tuple[float, ...] = ()
 
     def __post_init__(self) -> None:
         k = len(self.keypoints)
@@ -30,6 +33,8 @@ class Skeleton:
             raise ContractViolation(f"skeleton {self.name!r} has no keypoints")
         if len(set(self.keypoints)) != k:
             raise ContractViolation(f"skeleton {self.name!r} has duplicate keypoint names")
+        if self.oks_sigmas and (len(self.oks_sigmas) != k or min(self.oks_sigmas) <= 0):
+            raise ContractViolation(f"skeleton {self.name!r}: oks_sigmas needs {k} positive values")
         for a, b in (*self.edges, *self.flip_pairs):
             if not (0 <= a < k and 0 <= b < k) or a == b:
                 raise ContractViolation(f"skeleton {self.name!r}: invalid index pair ({a}, {b})")
@@ -87,5 +92,25 @@ COCO17 = SKELETONS.add(
             (4, 6),
         ),
         flip_pairs=((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)),
+        # COCO keypoint evaluation constants (cocoapi, pycocotools/cocoeval.py)
+        oks_sigmas=(
+            0.026,
+            0.025,
+            0.025,
+            0.035,
+            0.035,
+            0.079,
+            0.079,
+            0.072,
+            0.072,
+            0.062,
+            0.062,
+            0.107,
+            0.107,
+            0.087,
+            0.087,
+            0.089,
+            0.089,
+        ),
     ),
 )

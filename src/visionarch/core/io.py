@@ -16,7 +16,7 @@ from visionarch.core.errors import ContractViolation
 from visionarch.core.guard import Verdict
 from visionarch.core.observation import Modality, Observation
 from visionarch.core.registry import Registry
-from visionarch.core.results import Prediction
+from visionarch.core.results import Prediction, result_from_dict
 from visionarch.core.types import Timestamp
 
 
@@ -106,6 +106,22 @@ class ResultRecord:
             "verdicts": [v.to_dict() for v in self.verdicts],
             "timings_s": dict(self.timings_s),
         }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> ResultRecord:
+        """Rebuild from :meth:`to_dict` output (results through the result-kind registry)."""
+        try:
+            return cls(
+                obs_id=int(data["obs_id"]),
+                source_id=str(data["source_id"]),
+                t=Timestamp(int(data["t"]["t_ns"]), str(data["t"]["clock"])),
+                model_id=str(data["model_id"]),
+                predictions={name: result_from_dict(r) for name, r in data["predictions"].items()},
+                verdicts=tuple(Verdict.from_dict(v) for v in data.get("verdicts", ())),
+                timings_s={k: float(v) for k, v in data.get("timings_s", {}).items()},
+            )
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise ContractViolation(f"invalid serialized record: {exc!r}") from None
 
 
 class ResultSink(Protocol):

@@ -35,7 +35,7 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
                     │
   assembly       config/                     typed configs → components via registries
                     │
-  modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ telemetry/      (siblings: independent)
+  modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ telemetry/ │ evaluation/   (siblings: independent)
                     │
   shared ops     ops/                        pure numpy operations shared by modules (boxes, NMS, affine)
                     │
@@ -155,7 +155,7 @@ myFramework/
 │   │   └── vlm/                  #   (planned) includes generation loop
 │   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
 │   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), synthetic.py; camera / RTSP later
-│   │   └── sinks/                #   jsonl.py; video overlay later
+│   │   └── sinks/                #   jsonl.py (+ read_records); video overlay later
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
 │   │   └── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
@@ -173,6 +173,9 @@ myFramework/
 │   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
 │   │   ├── queue.py              #   BoundedQueue + backpressure policies
 │   │   └── runner.py             #   assembly checks, stage threads, fallback, shutdown, RunSummary
+│   ├── evaluation/               # numpy-only metrics shared by benchmarks, data engine, training (D-039)
+│   │   ├── keypoints.py          #   OKS, COCO greedy matching, AP@[.50:.95], PCK
+│   │   └── compare.py            #   agreement of a candidate run with a reference run
 │   ├── telemetry/                # Metrics implementations
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
 │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)

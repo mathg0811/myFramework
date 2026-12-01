@@ -53,6 +53,7 @@ uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
 
 uv run visionarch bench run <config> --label <name>      # JSON + Markdown report in outputs/bench/
 uv run visionarch bench compare <a.json> <b.json> ...    # side-by-side Markdown table
+uv run visionarch eval compare <ref.jsonl> <cand.jsonl>  # agreement of two runs (FP16 vs FP32, model A vs B)
 ```
 
 ## 4. Model Store
