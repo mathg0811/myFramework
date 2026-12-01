@@ -39,6 +39,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.8",
     "types-pyyaml>=6.0",
+    "visionarch-data",
 ]
 
 [build-system]
@@ -48,11 +49,18 @@ build-backend = "uv_build"
 [tool.uv]
 conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
 
+[tool.uv.workspace]
+# Data engine and training packages (ADR-0001, D-042); visionarch never imports them.
+members = ["packages/*"]
+
+[tool.uv.sources]
+visionarch-data = { workspace = true }
+
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests"]
+src = ["src", "tests", "packages/visionarch-data/src"]
 # Python only: design snippets in docs/*.md are illustrative signatures, not formatted code.
 include = ["*.py", "*.pyi"]
 
@@ -79,11 +87,12 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
+"packages/*/tests/**" = ["D"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.11"
-files = ["src", "tests"]
+files = ["src", "tests", "packages/visionarch-data/src", "packages/visionarch-data/tests"]
 strict = true
 warn_unreachable = true
 
@@ -94,7 +103,7 @@ ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "packages/visionarch-data/tests"]
 addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
 markers = [
     "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
@@ -105,7 +114,7 @@ markers = [
 # ---------------------------------------------------------------- coverage
 # Gates (docs/ENGINEERING.md §2): whole package >= 80 %, visionarch.core >= 90 % (checked in CI).
 [tool.coverage.run]
-source = ["visionarch"]
+source = ["visionarch", "visionarch_data"]
 branch = true
 
 [tool.coverage.report]
@@ -122,7 +131,7 @@ exclude_also = [
 # Dependency direction: ER-2 (docs/ENGINEERING.md); layers: docs/ARCHITECTURE.md §2.
 # The core allowlist (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
 [tool.importlinter]
-root_package = "visionarch"
+root_packages = ["visionarch", "visionarch_data"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -173,4 +182,21 @@ ignore_imports = [
     "visionarch.config.loader -> pydantic",
     "visionarch.config.loader -> yaml",
     "visionarch.config.assemble -> pydantic",
+]
+
+[[tool.importlinter.contracts]]
+name = "The inference framework never imports the data engine (P6, D-042)"
+type = "forbidden"
+source_modules = ["visionarch"]
+forbidden_modules = ["visionarch_data"]
+
+[[tool.importlinter.contracts]]
+name = "Data engine: third-party libraries stay inside their adapters (DP-6)"
+type = "forbidden"
+source_modules = ["visionarch_data"]
+forbidden_modules = ["cv2", "yaml"]
+allow_indirect_imports = true
+ignore_imports = [
+    "visionarch_data.media -> cv2",
+    "visionarch_data.manifest_io -> yaml",
 ]

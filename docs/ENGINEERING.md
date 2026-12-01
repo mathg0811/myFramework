@@ -41,6 +41,7 @@ reason in [`DECISIONS.md`](DECISIONS.md).
 | Unit | `tests/unit/<package>/` | Module behaviour, edge cases, error paths |
 | Architecture | `tests/architecture/` | Structural rules that import-linter cannot express (`core` allowlist) |
 | Integration | `tests/integration/` | Pipeline end to end with `FakeBackend` and fixture media |
+| Workspace packages | `packages/<name>/tests/` | Tests of `visionarch-data` / `visionarch-train`; one shared root config (no `conftest.py` there: its module name would clash with `tests/conftest.py`) |
 
 Current contract suites — a new implementation joins by adding a case or factory, nothing else:
 
