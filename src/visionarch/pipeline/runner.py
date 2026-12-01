@@ -228,7 +228,7 @@ class Runner:
                     )
                 last_id = obs.obs_id
                 self._summary.observations += 1
-                packet = Packet(observation=obs)
+                packet = Packet(observation=obs, born_s=began)
                 self._timed("source", packet, began)
                 out.put(packet)
         finally:
@@ -292,6 +292,7 @@ class Runner:
             for sink in self._sinks:
                 sink.write(record)
             self._timed("sink", None, began)
+            self._metrics.timing("pipeline.latency_s", time.perf_counter() - item.born_s)
             self._summary.records += 1
             for verdict in item.verdicts:
                 key = f"{verdict.rule_id}:{verdict.level}"

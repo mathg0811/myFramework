@@ -22,6 +22,8 @@ class Packet:
         predictions: Named outputs; after the guard stage only accepted outputs remain.
         verdicts: Every guardrail, shield, and fallback decision, in order.
         timings_s: Stage name → seconds spent on this packet.
+        born_s: ``time.perf_counter()`` when the source began reading the observation; the sink
+            stage measures end-to-end latency (queueing included) from it.
     """
 
     observation: Observation
@@ -29,3 +31,4 @@ class Packet:
     predictions: dict[str, Result] = field(default_factory=dict)
     verdicts: list[Verdict] = field(default_factory=list)
     timings_s: dict[str, float] = field(default_factory=dict)
+    born_s: float = 0.0

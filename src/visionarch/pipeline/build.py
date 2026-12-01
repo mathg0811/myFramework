@@ -2,27 +2,39 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from visionarch.config.assemble import build_components
 from visionarch.config.loader import load_config
 from visionarch.config.schema import PipelineConfig
+from visionarch.core.io import ResultSink
 from visionarch.core.metrics import NULL_METRICS, Metrics
 from visionarch.guardrails.chain import GuardChain
 from visionarch.pipeline.queue import QueuePolicy
 from visionarch.pipeline.runner import Runner, RunnerOptions, RunSummary
 
 
-def build_runner(config: PipelineConfig, *, metrics: Metrics = NULL_METRICS) -> Runner:
-    """Assemble a :class:`Runner`; sinks created before an assembly failure are closed again."""
+def build_runner(
+    config: PipelineConfig,
+    *,
+    metrics: Metrics = NULL_METRICS,
+    extra_sinks: Sequence[ResultSink] = (),
+) -> Runner:
+    """Assemble a :class:`Runner`; sinks created before an assembly failure are closed again.
+
+    ``extra_sinks`` are appended to the configured sinks (the benchmark harness uses one as a
+    throughput probe).
+    """
     components = build_components(config, metrics=metrics)
+    sinks = [*components.sinks, *extra_sinks]
     settings = components.runner
     try:
         return Runner(
             source=components.source,
             model=components.model,
             guard=GuardChain(components.guardrails, components.shields, metrics=metrics),
-            sinks=components.sinks,
+            sinks=sinks,
             fallback=components.fallback,
             fallback_model=components.fallback_model,
             options=RunnerOptions(
@@ -34,7 +46,7 @@ def build_runner(config: PipelineConfig, *, metrics: Metrics = NULL_METRICS) -> 
             metrics=metrics,
         )
     except BaseException:
-        for sink in components.sinks:
+        for sink in sinks:
             sink.close()
         raise
 
