@@ -60,7 +60,7 @@ Verdicts follow `VerdictLevel`: **PASS**, **FLAGGED** (usable but marked unrelia
 |----|---------|---------|--------|---------|-----------|-----------|
 | FM-RT-01 | NaN / Inf output | Non-finite numbers, typically FP16 overflow | `isfinite` check | `ensure_finite` at the model boundary → `NumericalInstability` → fallback (`SWITCH_BACKEND` to FP32 / CPU, or `EMIT_EMPTY`) | `FakeBackend` emits NaN | M1 |
 | FM-RT-02 | Silent backend downgrade | Requested CUDA, actually running on CPU | Active execution providers after load | `BackendUnavailable` at load — never silent (DP-4) | Mock provider list | M2 |
-| FM-RT-03 | Precision drift | FP16 / INT8 accuracy lower than FP32 | Accuracy regression against FP32 on the eval set | Regression gate in benchmarks; precision recorded in `model_id` | Evaluation, not unit test | M6 |
+| FM-RT-03 | Precision drift | FP16 / INT8 accuracy lower than FP32 | Accuracy regression against FP32 on the eval set | Regression gate in benchmarks; precision recorded in `model_id`; FP16 vs FP32 equivalence test on a real model (`-m model`) | Evaluation, not unit test | M6 |
 | FM-RT-04 | Artefact / contract mismatch | Wrong input size, layout, or skeleton definition | Manifest vs. actual `TensorSpec`; skeleton id mismatch | `ConfigError` / `ContractViolation` at load (fail fast) | Manifest with a wrong spec | M1 |
 | FM-RT-05 | Out of GPU memory | Allocation failure mid-run | Allocation error; VRAM headroom below budget | Budget check at load; on error → fallback (`SWITCH_BACKEND`) and FLAGGED telemetry | Fake allocation error | M2 |
 | FM-RT-06 | Backend crash / hang | Inference call raises or never returns | Exception; per-call timeout | `InferenceTimeout` → `RETRY` once → fallback | `FakeBackend` raises / sleeps | M2 |
