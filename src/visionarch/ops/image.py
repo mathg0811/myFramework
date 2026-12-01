@@ -18,6 +18,43 @@ def _check(size: tuple[int, int]) -> None:
         raise ContractViolation(f"resize size must be positive, got {size}")
 
 
+def _bilinear(
+    pixels: NDArray[np.uint8],
+    rows: tuple[NDArray[np.intp], NDArray[np.intp], NDArray[np.float32]],
+    cols: tuple[NDArray[np.intp], NDArray[np.intp], NDArray[np.float32]],
+) -> NDArray[np.uint8]:
+    """Blend the four neighbours of every output pixel (indices already inside the source).
+
+    Only the ``out_h x out_w`` samples are gathered, in uint8, before any float conversion: cost
+    scales with the output, never with the source frame (a 1080p frame is ~25 MB as float32).
+    """
+    y0, y1, wy = rows
+    x0, x1, wx = cols
+    if pixels.ndim == 3:
+        wx_, wy_ = wx[None, :, None], wy[:, None, None]
+    else:
+        wx_, wy_ = wx[None, :], wy[:, None]
+    rows0, rows1 = pixels.take(y0, axis=0), pixels.take(y1, axis=0)  # row slabs: plain copies
+    # top = p00 * (1 - wx) + p01 * wx, then out = top * (1 - wy) + bottom * wy — evaluated in
+    # place, in that order, so float32 rounding (and every output pixel) matches the textbook form.
+    top = rows0.take(x0, axis=1).astype(np.float32)
+    top *= 1 - wx_
+    tmp = rows0.take(x1, axis=1).astype(np.float32)
+    tmp *= wx_
+    top += tmp
+    bottom = rows1.take(x0, axis=1).astype(np.float32)
+    bottom *= 1 - wx_
+    np.multiply(rows1.take(x1, axis=1), wx_, out=tmp, casting="unsafe")
+    bottom += tmp
+    top *= 1 - wy_
+    bottom *= wy_
+    top += bottom
+    np.rint(top, out=top)
+    np.clip(top, 0, 255, out=top)
+    blended: NDArray[np.uint8] = top.astype(np.uint8)
+    return blended
+
+
 def resize_nearest(pixels: NDArray[np.uint8], size: tuple[int, int]) -> NDArray[np.uint8]:
     """Nearest-neighbour resize of ``H x W [x C]`` to ``size`` = ``(width, height)``."""
     _check(size)
@@ -44,18 +81,7 @@ def resize_bilinear(pixels: NDArray[np.uint8], size: tuple[int, int]) -> NDArray
         high = np.minimum(low + 1, n_in - 1)
         return low, high, (src - low).astype(np.float32)
 
-    y0, y1, wy = axis(out_h, in_h)
-    x0, x1, wx = axis(out_w, in_w)
-    img = pixels.astype(np.float32)
-    if img.ndim == 3:
-        wx_, wy_ = wx[None, :, None], wy[:, None, None]
-    else:
-        wx_, wy_ = wx[None, :], wy[:, None]
-    top = img[y0][:, x0] * (1 - wx_) + img[y0][:, x1] * wx_
-    bottom = img[y1][:, x0] * (1 - wx_) + img[y1][:, x1] * wx_
-    out = top * (1 - wy_) + bottom * wy_
-    resized: NDArray[np.uint8] = np.clip(np.rint(out), 0, 255).astype(np.uint8)
-    return resized
+    return _bilinear(pixels, axis(out_h, in_h), axis(out_w, in_w))
 
 
 def affine_crop(
@@ -88,16 +114,30 @@ def affine_crop(
     src_y = np.arange(out_h, dtype=np.float64) / scale[1] + origin[1]
     x0, y0 = np.floor(src_x).astype(np.intp), np.floor(src_y).astype(np.intp)
     wx, wy = (src_x - x0).astype(np.float32), (src_y - y0).astype(np.float32)
-    padded = np.full((in_h + 2, in_w + 2, *pixels.shape[2:]), border, np.float32)
-    padded[1:-1, 1:-1] = pixels
-    xi0, xi1 = np.clip(x0 + 1, 0, in_w + 1), np.clip(x0 + 2, 0, in_w + 1)
-    yi0, yi1 = np.clip(y0 + 1, 0, in_h + 1), np.clip(y0 + 2, 0, in_h + 1)
-    if pixels.ndim == 3:
-        wx_, wy_ = wx[None, :, None], wy[:, None, None]
-    else:
-        wx_, wy_ = wx[None, :], wy[:, None]
-    top = padded[yi0][:, xi0] * (1 - wx_) + padded[yi0][:, xi1] * wx_
-    bottom = padded[yi1][:, xi0] * (1 - wx_) + padded[yi1][:, xi1] * wx_
-    out = top * (1 - wy_) + bottom * wy_
-    cropped: NDArray[np.uint8] = np.clip(np.rint(out), 0, 255).astype(np.uint8)
-    return cropped
+    # Neighbours outside the source read ``border``: sample a one-pixel bordered copy of only the
+    # source window the crop touches, never the whole frame.
+    left, top = min(max(int(x0[0]), 0), in_w), min(max(int(y0[0]), 0), in_h)
+    # Clamped below by left / top: a negative bound would index from the end when slicing.
+    right, bottom = max(min(int(x0[-1]) + 2, in_w), left), max(min(int(y0[-1]) + 2, in_h), top)
+    window_w, window_h = right - left, bottom - top
+    window = np.full((window_h + 2, window_w + 2, *pixels.shape[2:]), border, np.uint8)
+    window[1 : window_h + 1, 1 : window_w + 1] = pixels[top:bottom, left:right]
+
+    def axis(
+        low: NDArray[np.intp], start: int, n: int
+    ) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
+        shifted = low - start + 1  # index into the bordered window
+        return np.clip(shifted, 0, n + 1), np.clip(shifted + 1, 0, n + 1)
+
+    def border_mask(low: NDArray[np.intp], n_in: int) -> tuple[NDArray[np.bool_], ...]:
+        return (low < 0) | (low >= n_in), (low + 1 < 0) | (low + 1 >= n_in)
+
+    yi0, yi1 = axis(y0, top, window_h)
+    xi0, xi1 = axis(x0, left, window_w)
+    # Clipping into the window can land on a real pixel for samples far outside the source; force
+    # those to the border column / row, as the padded-frame formulation did.
+    by0, by1 = border_mask(y0, in_h)
+    bx0, bx1 = border_mask(x0, in_w)
+    yi0, yi1 = np.where(by0, 0, yi0), np.where(by1, 0, yi1)
+    xi0, xi1 = np.where(bx0, 0, xi0), np.where(bx1, 0, xi1)
+    return _bilinear(window, (yi0, yi1, wy), (xi0, xi1, wx))

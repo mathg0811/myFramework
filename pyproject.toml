@@ -48,6 +48,12 @@ build-backend = "uv_build"
 
 [tool.uv]
 conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
+# Every locked package must have wheels for the reference laptop (Windows, D-001) and for Linux
+# (CI, training image). Without this, a lock made on Linux can pick CUDA wheels Windows lacks.
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 
 [tool.uv.workspace]
 # Data engine and training packages (ADR-0001, D-042); visionarch never imports them.
@@ -92,6 +98,9 @@ convention = "google"
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.11"
+# Check as the CI platform everywhere: with `warn_unreachable`, a `sys.platform` branch would
+# otherwise make the same tree pass on Linux and fail on Windows.
+platform = "linux"
 files = ["src", "tests", "packages/visionarch-data/src", "packages/visionarch-data/tests"]
 strict = true
 warn_unreachable = true

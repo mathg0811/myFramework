@@ -17,6 +17,7 @@ from typing import Any
 
 GPU_FIELDS = ("memory.used", "power.draw", "utilization.gpu", "clocks.sm")
 _POLL_MS = 200
+_FIRST_SAMPLE_WAIT_S = 2.0
 
 
 def peak_rss_bytes() -> int | None:
@@ -51,8 +52,13 @@ def _windows_peak_working_set() -> int | None:  # pragma: no cover - Windows onl
     windll: Any = getattr(ctypes, "windll", None)
     if windll is None:
         return None
-    process = windll.kernel32.GetCurrentProcess()
-    if not windll.psapi.GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb):
+    # Declare the handle type: by default ctypes passes ints as 32-bit, which turns the
+    # pseudo-handle (-1) into an invalid 64-bit handle and the call fails (ERROR_INVALID_HANDLE).
+    get_process = windll.kernel32.GetCurrentProcess
+    get_process.restype = ctypes.c_void_p
+    get_info = windll.psapi.GetProcessMemoryInfo
+    get_info.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+    if not get_info(get_process(), ctypes.byref(counters), counters.cb):
         return None
     return int(counters.PeakWorkingSetSize)
 
@@ -87,6 +93,7 @@ class GpuMonitor:
         self._samples: list[tuple[float, ...]] = []
         self._process: subprocess.Popen[str] | None = None
         self._reader: threading.Thread | None = None
+        self._sampled = threading.Event()
 
     @property
     def available(self) -> bool:
@@ -113,6 +120,8 @@ class GpuMonitor:
         tb: TracebackType | None,
     ) -> None:
         if self._process is not None:
+            # A run shorter than the sampler's start-up would otherwise end with no sample at all.
+            self._sampled.wait(_FIRST_SAMPLE_WAIT_S)
             self._process.terminate()
             try:
                 self._process.wait(timeout=5)
@@ -130,6 +139,7 @@ class GpuMonitor:
                 continue  # "[N/A]" fields, e.g. power on some laptop GPUs
             if len(values) == len(GPU_FIELDS):
                 self._samples.append(values)
+                self._sampled.set()
 
     def summary(self) -> dict[str, float | int] | None:
         """Sample statistics, or ``None`` if nothing was sampled."""
