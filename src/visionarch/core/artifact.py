@@ -25,7 +25,8 @@ class ModelFile:
 
     Attributes:
         path: Path inside the model's store directory (POSIX separators).
-        url: Where to download it (or the archive that contains it).
+        url: Where to download it (or the archive that contains it), or
+            ``derive://<transform>/<model>`` to build it locally from another model's entry file.
         sha256: Expected hash of the stored file; ``None`` means trust-on-first-use (recorded at
             fetch, to be pinned in the manifest).
         archive_member: Glob of the member to extract when ``url`` points to a zip archive.

@@ -26,6 +26,7 @@ from visionarch.core.artifact import ModelFile, ModelManifest
 from visionarch.core.errors import ConfigError, ContractViolation
 
 SCHEME = "models://"
+DERIVE = "derive://"
 MODELS_ENV = "VISIONARCH_MODELS"
 MANIFESTS_ENV = "VISIONARCH_MANIFESTS"
 _LOCK_SUFFIX = ".sha256"
@@ -125,8 +126,12 @@ class ModelStore:
             target.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
                 download = Path(tmp) / "download"
-                self._download(file.url, download, file.path, progress)
-                staged = self._extract(download, file) if file.archive_member else download
+                if file.url.startswith(DERIVE):
+                    notices += self._derive(file.url, download, force=force, progress=progress)
+                    staged = download
+                else:
+                    self._download(file.url, download, file.path, progress)
+                    staged = self._extract(download, file) if file.archive_member else download
                 actual = sha256_of(staged)
                 if file.sha256 is not None and actual != file.sha256:
                     raise ConfigError(
@@ -137,9 +142,33 @@ class ModelStore:
             if file.sha256 is None:
                 self._lock(target).write_text(actual + "\n", encoding="utf-8")
                 notices.append(
-                    f"{manifest.name}/{file.path}: no pinned sha256 — recorded {actual}; "
+                    f"{manifest.name}/{file.path}: built locally — recorded sha256 {actual}"
+                    if file.url.startswith(DERIVE)
+                    else f"{manifest.name}/{file.path}: no pinned sha256 — recorded {actual}; "
                     "pin it in the manifest"
                 )
+        return notices
+
+    def _derive(
+        self, url: str, target: Path, *, force: bool, progress: Progress | None
+    ) -> list[str]:
+        """Fetch the base model, then apply the named transform to its entry file."""
+        transform_name, _, base_name = url.removeprefix(DERIVE).partition("/")
+        if not transform_name or not base_name:
+            raise ConfigError(
+                f"invalid derived-model url {url!r}: use derive://<transform>/<model>"
+            )
+        from visionarch.runtime.onnx_transforms import TRANSFORMS  # needs the convert extra
+
+        if transform_name not in TRANSFORMS:
+            raise ConfigError(
+                f"unknown model transform {transform_name!r}; available: {sorted(TRANSFORMS)}"
+            )
+        base = load_manifest(base_name)
+        notices = self.fetch(base, force=force, progress=progress)
+        if progress is not None:
+            progress(f"{transform_name}({base_name})", 0, None)
+        TRANSFORMS[transform_name](self.resolve(base), target)
         return notices
 
     @staticmethod
