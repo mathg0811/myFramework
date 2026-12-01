@@ -1,0 +1,92 @@
+{
+  "config": {
+    "path": "configs/video_pose.yaml",
+    "sha256": "38e1a55ebe1d7e1e9049403e60a3b4a471b540cec721b4dcbc066cacb8d8256d"
+  },
+  "created_utc": "2026-12-01T01:35:10Z",
+  "false_alarms": {
+    "by_rule": {
+      "crop_overlap": 114
+    },
+    "frames": 2400,
+    "frames_with_alarm": 114,
+    "rate": 0.0475
+  },
+  "guard_latency_s": {
+    "mean": 0.00045934990783117277,
+    "p95": 0.0007316253498856895
+  },
+  "guardrails": [
+    "count_cap",
+    "keypoint_confidence",
+    "crop_overlap",
+    "lr_swap_check",
+    "temporal_smoothness",
+    "bone_length_consistency"
+  ],
+  "kind": "visionarch.failure_report",
+  "options": {
+    "fps": 25.0,
+    "frames": 12,
+    "history_size": 8,
+    "noise": 0.005,
+    "seed": 0,
+    "trials": 200
+  },
+  "scenarios": [
+    {
+      "by_rule": {
+        "bone_length_consistency": 187,
+        "crop_overlap": 13,
+        "temporal_smoothness": 133
+      },
+      "detected": 192,
+      "detection_rate": 0.96,
+      "failure_modes": [
+        "FM-PE-07",
+        "FM-PE-04"
+      ],
+      "id": "keypoint_spike",
+      "trials": 200
+    },
+    {
+      "by_rule": {
+        "bone_length_consistency": 200,
+        "crop_overlap": 14
+      },
+      "detected": 200,
+      "detection_rate": 1.0,
+      "failure_modes": [
+        "FM-PE-05"
+      ],
+      "id": "stretched_limb",
+      "trials": 200
+    },
+    {
+      "by_rule": {
+        "crop_overlap": 14,
+        "lr_swap_check": 200
+      },
+      "detected": 200,
+      "detection_rate": 1.0,
+      "failure_modes": [
+        "FM-PE-06"
+      ],
+      "id": "left_right_swap",
+      "trials": 200
+    },
+    {
+      "by_rule": {
+        "crop_overlap": 200
+      },
+      "detected": 200,
+      "detection_rate": 1.0,
+      "failure_modes": [
+        "FM-PE-08"
+      ],
+      "id": "mixed_people",
+      "trials": 200
+    }
+  ],
+  "schema_version": 1
+}
