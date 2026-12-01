@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import TextIO
 
-from visionarch.core.errors import ConfigError
+from visionarch.core.errors import ConfigError, ContractViolation
 from visionarch.core.io import SINKS, ResultRecord
 
 
@@ -51,6 +52,27 @@ class JsonLinesSink:
             self._file.flush()
             self._file.close()
             self._file = None
+
+
+def read_records(path: str | Path) -> Iterator[ResultRecord]:
+    """Read back a file written by :class:`JsonLinesSink`, one record at a time.
+
+    Raises:
+        ConfigError: If the file cannot be read or a line is not a valid record (with its number).
+    """
+    file = Path(path)
+    try:
+        handle = file.open(encoding="utf-8")
+    except OSError as exc:
+        raise ConfigError(f"cannot read results from {file}: {exc}") from exc
+    with handle:
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                yield ResultRecord.from_dict(json.loads(line))
+            except (ValueError, ContractViolation) as exc:
+                raise ConfigError(f"{file}:{number}: not a result record ({exc})") from None
 
 
 SINKS.add("jsonl", JsonLinesSink)
