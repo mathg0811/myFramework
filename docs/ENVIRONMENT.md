@@ -55,6 +55,7 @@ uv run visionarch bench run <config> --label <name>      # JSON + Markdown repor
 uv run visionarch bench compare <a.json> <b.json> ...    # side-by-side Markdown table
 uv run visionarch bench failures <config>               # guardrail detection / false-alarm rates (synthetic)
 uv run visionarch eval compare <ref.jsonl> <cand.jsonl>  # agreement of two runs (FP16 vs FP32, model A vs B)
+uv run visionarch eval coco <config> <person_keypoints_eval.json>  # accuracy (OKS AP, PCK) on a COCO keypoints set
 
 # data engine (packages/visionarch-data, installed with the dev group); media under $VISIONARCH_DATA
 uv run visionarch-data ingest --manifest projects/volleyball_pose/data/manifests/clips.yaml \

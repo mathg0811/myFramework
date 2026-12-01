@@ -154,7 +154,7 @@ myFramework/
 │   │   ├── segmentation/         #   (planned)
 │   │   └── vlm/                  #   (planned) includes generation loop
 │   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
-│   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), synthetic.py; camera / RTSP later
+│   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), coco_images.py, synthetic.py; camera / RTSP later
 │   │   └── sinks/                #   jsonl.py (+ read_records), video.py (overlay / skeleton-only rendering)
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
@@ -169,7 +169,8 @@ myFramework/
 │   │   ├── system.py             #   peak RSS, nvidia-smi GPU sampler
 │   │   ├── report.py             #   versioned JSON report, Markdown (single run or comparison)
 │   │   ├── injection.py          #   keypoint failure injectors (also re-exported by testing/)
-│   │   └── failures.py           #   failure-injection report: detection / false-alarm rates, guard latency (D-044)
+│   │   ├── failures.py           #   failure-injection report: detection / false-alarm rates, guard latency (D-044)
+│   │   └── accuracy.py           #   a pipeline config scored on a COCO keypoints dataset (eval coco)
 │   ├── pipeline/
 │   │   ├── build.py              #   config → Runner; run_config(path)
 │   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
@@ -177,7 +178,8 @@ myFramework/
 │   │   └── runner.py             #   assembly checks, stage threads, fallback, shutdown, RunSummary
 │   ├── evaluation/               # numpy-only metrics shared by benchmarks, data engine, training (D-039)
 │   │   ├── keypoints.py          #   OKS, COCO greedy matching, AP@[.50:.95], PCK
-│   │   └── compare.py            #   agreement of a candidate run with a reference run
+│   │   ├── compare.py            #   agreement of a candidate run with a reference run
+│   │   └── coco.py               #   COCO keypoints ground truth; AP / PCK of keypoint records
 │   ├── telemetry/                # Metrics implementations
 │   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
 │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
