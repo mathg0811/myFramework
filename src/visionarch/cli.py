@@ -6,6 +6,7 @@
     visionarch bench compare REPORT.json... [--out FILE]
     visionarch bench failures <config.yaml> [--trials N] [--frames N] [--seed S] [--out DIR]
     visionarch eval compare REFERENCE.jsonl CANDIDATE.jsonl [--json] [--out FILE]
+    visionarch eval coco <config.yaml> ANNOTATIONS.json [--output NAME] [--limit N] [--json]
     visionarch --version
 
 Exit codes: 0 success, 2 configuration error (nothing ran), 1 any other framework error.
@@ -23,10 +24,12 @@ from typing import TextIO
 
 from visionarch import __version__
 from visionarch.bench import BenchOptions, load_report, render_markdown, run_benchmark, write_report
+from visionarch.bench.accuracy import evaluate_pipeline
 from visionarch.bench.failures import FailureOptions, failure_report, render_failure_report
 from visionarch.config.loader import load_config
 from visionarch.core.errors import ConfigError, VisionArchError
 from visionarch.evaluation import compare_runs, render_comparison
+from visionarch.evaluation.coco import render_coco_evaluation
 from visionarch.io.sinks.jsonl import read_records
 from visionarch.pipeline.build import build_runner
 from visionarch.pipeline.runner import RunSummary
@@ -105,6 +108,16 @@ def build_parser() -> argparse.ArgumentParser:
     agree.add_argument("candidate", help="results of the candidate run (JSON lines)")
     agree.add_argument("--json", action="store_true", help="print the comparison as JSON")
     agree.add_argument("--out", default=None, metavar="FILE", help="also write it to FILE")
+    score = eval_actions.add_parser(
+        "coco", help="keypoint accuracy of a pipeline on a COCO keypoints dataset"
+    )
+    score.add_argument("config", help="pipeline config (its source is replaced)")
+    score.add_argument("annotations", help="COCO keypoints JSON (local path or data://)")
+    score.add_argument("--output", default="pose", help="keypoint output of the pipeline")
+    score.add_argument("--image-root", default=None, help="directory of the image file names")
+    score.add_argument("--limit", type=int, default=None, help="evaluate the first N images")
+    score.add_argument("--json", action="store_true", help="print the report as JSON")
+    score.add_argument("--out", default=None, metavar="FILE", help="also write it to FILE")
     return parser
 
 
@@ -216,15 +229,27 @@ def _bench(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
 
 def _eval(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     try:
-        report = compare_runs(read_records(args.reference), read_records(args.candidate))
+        if args.action == "coco":
+            report = evaluate_pipeline(
+                args.config,
+                args.annotations,
+                output=args.output,
+                limit=args.limit,
+                image_root=args.image_root,
+            )
+            markdown = render_coco_evaluation(
+                report, annotations=args.annotations, config=args.config
+            )
+        else:
+            report = compare_runs(read_records(args.reference), read_records(args.candidate))
+            markdown = render_comparison(report, reference=args.reference, candidate=args.candidate)
     except ConfigError as exc:
         print(f"configuration error: {exc}", file=err)
         return EXIT_CONFIG
-    text = (
-        json.dumps(report, indent=2, sort_keys=True)
-        if args.json
-        else render_comparison(report, reference=args.reference, candidate=args.candidate)
-    )
+    except VisionArchError as exc:
+        print(f"{type(exc).__name__}: {exc}", file=err)
+        return EXIT_ERROR
+    text = json.dumps(report, indent=2, sort_keys=True) if args.json else markdown
     print(text, file=out)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
