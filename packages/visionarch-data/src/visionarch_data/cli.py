@@ -8,6 +8,11 @@
                            [--eval-clips ID,...] [--eval-fraction F] [--val-fraction F] [--seed S]
                            [--unfreeze]
     visionarch-data export --dataset DATASET.yaml --manifest FILE --merged MERGED.json --out DIR
+    visionarch-data pseudo-label --config TEACHER.yaml --manifest FILE --name N --out SET.json
+                                 --signals SIGNALS.json [--clips ID,...] [--output pose]
+                                 [--visible-threshold T] [--stride S]
+    visionarch-data review-select --signals SIGNALS.json --name N --out QUEUE.json [--budget B]
+                                  [--per-clip P] [--min-gap G]
 
 Media paths must be under ``$VISIONARCH_DATA`` (DATA_POLICY §2). Exit codes: 0 success, 1 problems
 found by ``verify``, 2 configuration or input error.
@@ -31,10 +36,15 @@ from visionarch_data.manifest_io import (
     load_annotations,
     load_dataset,
     load_manifest,
+    load_signals,
     save_annotations,
     save_dataset,
     save_manifest,
+    save_queue,
+    save_signals,
 )
+from visionarch_data.pseudo_label import pseudo_label
+from visionarch_data.review_select import SelectionPolicy, review_select
 
 EXIT_OK, EXIT_PROBLEMS, EXIT_CONFIG = 0, 1, 2
 
@@ -77,6 +87,23 @@ def build_parser() -> argparse.ArgumentParser:
     coco.add_argument("--manifest", required=True)
     coco.add_argument("--merged", required=True)
     coco.add_argument("--out", required=True, type=Path, help="output directory (data root)")
+    teach = commands.add_parser("pseudo-label", help="label clips with a teacher pipeline")
+    teach.add_argument("--config", required=True, help="teacher pipeline config")
+    teach.add_argument("--manifest", required=True)
+    teach.add_argument("--clips", default="", help="comma-separated clip ids (default: all)")
+    teach.add_argument("--name", required=True, help="annotation set name")
+    teach.add_argument("--out", required=True, help="annotation set JSON (data root)")
+    teach.add_argument("--signals", required=True, help="frame signals JSON (data root)")
+    teach.add_argument("--output", default="pose", help="keypoint output of the pipeline")
+    teach.add_argument("--visible-threshold", type=float, default=0.3)
+    teach.add_argument("--stride", type=int, default=1, help="label every N-th frame")
+    pick = commands.add_parser("review-select", help="choose frames for human correction")
+    pick.add_argument("--signals", required=True)
+    pick.add_argument("--name", required=True)
+    pick.add_argument("--out", required=True, help="review queue JSON")
+    pick.add_argument("--budget", type=int, default=200)
+    pick.add_argument("--per-clip", type=int, default=50)
+    pick.add_argument("--min-gap", type=int, default=5)
     return parser
 
 
@@ -107,6 +134,35 @@ def main(
             return EXIT_OK
         if args.command == "curate":
             return _curate(args, out)
+        if args.command == "pseudo-label":
+            manifest = load_manifest(args.manifest)
+            wanted = [c for c in args.clips.split(",") if c]
+            clips = [manifest.by_id(c) for c in wanted] if wanted else list(manifest.clips)
+            run = pseudo_label(
+                args.config,
+                clips,
+                name=args.name,
+                output=args.output,
+                visible_threshold=args.visible_threshold,
+                stride=args.stride,
+            )
+            save_annotations(args.out, run.annotations)
+            save_signals(args.signals, run.signals)
+            print(
+                f"{len(run.annotations.frames)} frames labelled in {len(clips)} clip(s)", file=out
+            )
+            return EXIT_OK
+        if args.command == "review-select":
+            policy = SelectionPolicy(
+                budget=args.budget, per_clip=args.per_clip, min_gap=args.min_gap
+            )
+            queue = review_select(load_signals(args.signals), policy, name=args.name)
+            save_queue(args.out, queue)
+            for item in queue.items[:10]:
+                reasons = "; ".join(item.reasons)
+                print(f"{item.priority:5.2f}  {item.clip_id}#{item.frame}  {reasons}", file=out)
+            print(f"{len(queue.items)} frame(s) queued", file=out)
+            return EXIT_OK
         if args.command == "export":
             written = export_coco(
                 load_dataset(args.dataset),

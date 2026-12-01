@@ -60,6 +60,9 @@ uv run visionarch-data ingest --manifest projects/volleyball_pose/data/manifests
   --project volleyball_pose --tier A --source self-recorded --license CC-BY-4.0 --consent yes \
   --prefix volley-a "$VISIONARCH_DATA"/volleyball_pose/A/self/*.mp4
 uv run visionarch-data verify --manifest projects/volleyball_pose/data/manifests/clips.yaml
+uv run visionarch-data pseudo-label --config <teacher pipeline.yaml> --manifest <clips.yaml> --name teacher-1 \
+  --out "$VISIONARCH_DATA"/.../teacher-1.json --signals "$VISIONARCH_DATA"/.../teacher-1.signals.json
+uv run visionarch-data review-select --signals <signals.json> --name review-1 --out <queue.json> --budget 200
 uv run visionarch-data curate --manifest <clips.yaml> --annotations <human.json> <teacher.json> \
   --name volleyball-pose --version 1 --eval-clips <id>,<id> \
   --out projects/volleyball_pose/data/datasets/volleyball-pose-1.yaml --merged "$VISIONARCH_DATA"/.../merged-1.json

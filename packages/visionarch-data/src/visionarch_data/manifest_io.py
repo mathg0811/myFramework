@@ -13,7 +13,13 @@ from typing import Any
 import yaml
 
 from visionarch.core.errors import ConfigError, ContractViolation
-from visionarch_data.contracts import AnnotationSet, ClipManifest, DatasetVersion
+from visionarch_data.contracts import (
+    AnnotationSet,
+    ClipManifest,
+    DatasetVersion,
+    FrameSignals,
+    ReviewQueue,
+)
 
 
 def load_manifest(path: str | Path, *, project: str | None = None) -> ClipManifest:
@@ -78,6 +84,54 @@ def load_annotations(path: str | Path) -> AnnotationSet:
 def save_annotations(path: str | Path, annotations: AnnotationSet) -> None:
     """Write an annotation set (compact JSON, one file)."""
     _write_text(Path(path), json.dumps(annotations.to_dict(), separators=(",", ":")) + "\n")
+
+
+def save_signals(path: str | Path, signals: tuple[FrameSignals, ...]) -> None:
+    """Write teacher frame signals (JSON)."""
+    data = {"schema_version": 1, "signals": [s.to_dict() for s in signals]}
+    _write_text(Path(path), json.dumps(data, separators=(",", ":")) + "\n")
+
+
+def load_signals(path: str | Path) -> tuple[FrameSignals, ...]:
+    """Read teacher frame signals.
+
+    Raises:
+        ConfigError: If the file cannot be read or is invalid.
+    """
+    data = _read_json(Path(path))
+    if data.get("schema_version") != 1:
+        raise ConfigError(f"{path}: frame signals schema {data.get('schema_version')!r}")
+    try:
+        return tuple(FrameSignals.from_dict(s) for s in data["signals"])
+    except (KeyError, TypeError, ValueError, ContractViolation) as exc:
+        raise ConfigError(f"{path}: invalid frame signals ({exc!r})") from None
+
+
+def save_queue(path: str | Path, queue: ReviewQueue) -> None:
+    """Write a review queue (JSON, readable)."""
+    _write_text(Path(path), json.dumps(queue.to_dict(), indent=1) + "\n")
+
+
+def load_queue(path: str | Path) -> ReviewQueue:
+    """Read a review queue.
+
+    Raises:
+        ConfigError: If the file cannot be read or is invalid.
+    """
+    try:
+        return ReviewQueue.from_dict(_read_json(Path(path)))
+    except ContractViolation as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+
+
+def _read_json(file: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"cannot read {file}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ConfigError(f"{file}: expected a JSON object")
+    return data
 
 
 def _read_yaml(file: Path) -> dict[str, Any]:
