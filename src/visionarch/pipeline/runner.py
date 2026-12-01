@@ -4,7 +4,8 @@
 
 Each stage runs in its own thread behind a bounded queue. The runner checks everything it can at
 assembly (DP-2), times every stage itself, turns inference failures into fallback actions with
-verdicts (DP-4), and stops all threads promptly when any stage hits a fatal error.
+verdicts (DP-4), and stops all threads promptly when any stage hits a fatal error. With
+``predict_timeout_s`` set, model calls run under a time budget (``watchdog.py``, FM-RT-06, FM-TI-01).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from visionarch.core.errors import (
     ConfigError,
     ContractViolation,
     InferenceError,
+    InferenceTimeout,
     SourceError,
     VisionArchError,
 )
@@ -37,10 +39,12 @@ from visionarch.core.guard import (
 from visionarch.core.io import ObservationSource, ResultRecord, ResultSink
 from visionarch.core.metrics import NULL_METRICS, Metrics
 from visionarch.core.model import TaskModel, VerdictSource
+from visionarch.core.observation import Observation
 from visionarch.core.results import Prediction, Result
 from visionarch.guardrails.chain import GuardChain
 from visionarch.pipeline.packet import Packet
 from visionarch.pipeline.queue import BoundedQueue, EndOfStream, QueuePolicy
+from visionarch.pipeline.watchdog import CallWorker
 
 FALLBACK_RULE: Final = "fallback"
 MAX_ATTEMPTS: Final = 5
@@ -59,15 +63,28 @@ class RunnerOptions:
         history_size: Previous predictions per source given to temporal guardrails.
         max_consecutive_source_errors: Abort after this many consecutive ``SourceError``s
             (FM-IN-01).
+        predict_timeout_s: Budget per model call; a call that misses it raises
+            ``InferenceTimeout`` into the fallback policy (FM-RT-06, FM-TI-01). ``None`` (default)
+            calls the model directly on the predict thread, without a budget.
+        max_consecutive_timeouts: Abort after this many consecutive observations lost to a
+            timeout: the model is unresponsive, not slow.
     """
 
     queue_size: int = 8
     policy: QueuePolicy = QueuePolicy.BLOCK
     history_size: int = 8
     max_consecutive_source_errors: int = 10
+    predict_timeout_s: float | None = None
+    max_consecutive_timeouts: int = 10
 
     def __post_init__(self) -> None:
-        if self.queue_size < 1 or self.history_size < 0 or self.max_consecutive_source_errors < 0:
+        if (
+            self.queue_size < 1
+            or self.history_size < 0
+            or self.max_consecutive_source_errors < 0
+            or self.max_consecutive_timeouts < 0
+            or (self.predict_timeout_s is not None and not self.predict_timeout_s > 0)
+        ):
             raise ConfigError(f"invalid runner options: {self}")
 
 
@@ -146,6 +163,8 @@ class Runner:
         self._error: BaseException | None = None
         self._summary = RunSummary()
         self._latencies: dict[str, list[float]] = {}
+        self._workers: dict[int, CallWorker] = {}
+        self._consecutive_timeouts = 0
         self._used = False
 
     # ------------------------------------------------------------------ public API
@@ -185,6 +204,8 @@ class Runner:
                 if thread.is_alive():
                     self._fail(VisionArchError(f"stage {thread.name} did not stop"))
         finally:
+            for worker in self._workers.values():
+                worker.close()
             self._close_all()
         self._summary.wall_time_s = time.perf_counter() - start
         self._summary.dropped = sum(q.dropped for q in queues)
@@ -306,11 +327,13 @@ class Runner:
         """Run the active model with fallback. ``None`` means: use the last good prediction."""
         obs = packet.observation
         self._model.input_spec.validate(obs)
+        error: InferenceError = InferenceError(f"gave up after {MAX_ATTEMPTS} attempts")
         for _ in range(MAX_ATTEMPTS):
             packet.model_id = self._model.model_id
             try:
-                [prediction] = self._model.predict([obs])
-            except InferenceError as error:
+                prediction, internal = self._call_model(obs)
+            except InferenceError as exc:
+                error = exc
                 action = FallbackAction(self._fallback.on_error(error, obs))
                 self._record_fallback(packet, error, action)
                 if action is FallbackAction.RETRY:
@@ -324,21 +347,60 @@ class Runner:
                     self._model, self._fallback_model = self._fallback_model, None
                     continue
                 if action is FallbackAction.USE_LAST_GOOD:
+                    self._lost_to(error)
                     return None
                 if action is FallbackAction.EMIT_EMPTY:
+                    self._lost_to(error)
                     return {}
                 raise
             self._check_prediction(prediction)
-            if isinstance(self._model, VerdictSource):
-                [internal] = self._model.take_verdicts()
-                packet.verdicts.extend(internal)
+            packet.verdicts.extend(internal)
+            self._consecutive_timeouts = 0
             return prediction
         self._record_fallback(
             packet,
             InferenceError(f"gave up after {MAX_ATTEMPTS} attempts"),
             FallbackAction.EMIT_EMPTY,
         )
+        self._lost_to(error)
         return {}
+
+    def _call_model(self, obs: Observation) -> tuple[Prediction, list[Verdict]]:
+        """One model call, under the time budget when one is configured.
+
+        Internal verdicts are taken in the same call as the prediction, so a call abandoned after
+        a timeout can never hand its verdicts to a later observation.
+        """
+        model = self._model
+
+        def call() -> tuple[Prediction, list[Verdict]]:
+            [prediction] = model.predict([obs])
+            internal: list[Verdict] = []
+            if isinstance(model, VerdictSource):
+                [internal] = model.take_verdicts()
+            return prediction, internal
+
+        timeout = self._options.predict_timeout_s
+        if timeout is None:
+            return call()
+        worker = self._workers.get(id(model))
+        if worker is None:
+            worker = CallWorker(f"visionarch-infer-{len(self._workers)}", timeout)
+            self._workers[id(model)] = worker
+        return worker.call(call)
+
+    def _lost_to(self, error: InferenceError) -> None:
+        """An observation got no fresh prediction; abort when the model stopped answering."""
+        if not isinstance(error, InferenceTimeout):
+            self._consecutive_timeouts = 0
+            return
+        self._consecutive_timeouts += 1
+        limit = self._options.max_consecutive_timeouts
+        if self._consecutive_timeouts > limit:
+            raise InferenceTimeout(
+                f"model {self._model.model_id!r} timed out on {self._consecutive_timeouts} "
+                f"consecutive observations; it is unresponsive"
+            ) from error
 
     def _check_prediction(self, prediction: Mapping[str, Result]) -> None:
         spec = self._model.output_spec
