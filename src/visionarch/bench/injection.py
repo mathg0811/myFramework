@@ -1,7 +1,8 @@
 """Failure injection for keypoint results (M5: every failure mode gets an injection test).
 
-Clean motion comes from :func:`pose_track`; each injector returns a copy of a result with one
-catalogued failure added (``docs/FAILURE_MODES.md``).
+Used by the failure-injection report (:mod:`visionarch.bench.failures`) and, through
+:mod:`visionarch.testing`, by unit tests. Clean motion comes from :func:`pose_track`; each injector
+returns a copy of a result with one catalogued failure added (``docs/FAILURE_MODES.md``).
 """
 
 from __future__ import annotations
