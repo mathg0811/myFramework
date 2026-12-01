@@ -45,6 +45,7 @@ from visionarch.core.model import (
     PreprocessMeta,
     Preprocessor,
     TaskModel,
+    VerdictSource,
     ensure_finite,
 )
 from visionarch.core.observation import (
@@ -136,6 +137,7 @@ __all__ = [
     "Timestamp",
     "Verdict",
     "VerdictLevel",
+    "VerdictSource",
     "VisionArchError",
     "ensure_finite",
     "freeze_array",
