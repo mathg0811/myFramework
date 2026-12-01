@@ -127,7 +127,7 @@ class TestManifestFiles:
     @pytest.mark.parametrize(
         ("text", "message"),
         [
-            ("[1, 2]", "a manifest is a mapping"),
+            ("[1, 2]", "expected a mapping"),
             ("{unclosed", "cannot read"),
             ("schema_version: 9", "schema"),
         ],

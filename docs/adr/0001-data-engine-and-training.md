@@ -55,7 +55,7 @@ Immutable, versioned (`schema_version`, DP-9), JSON-serializable, validated at c
 
 - **`ClipManifest` entry** — the DATA_POLICY manifest row: `id`, `tier`, `source`, `license`, `license_notes`,
   `sha256`, `path` (relative to `VISIONARCH_DATA`), `media` (resolution, fps, frames), `consent`, `added`.
-- **`FrameAnnotation`** — one frame of one clip: `clip_id`, `frame` (index), `skeleton`, per instance `box`,
+- **`FrameAnnotation`** (of `PoseInstance`s) — one frame of one clip: `clip_id`, `frame` (index), `skeleton`, per instance `box`,
   `points (K, 2)`, `visibility (K,)` in COCO semantics (0 unlabelled, 1 labelled occluded, 2 visible), and
   `provenance` (`teacher:<model_id>` or `human:<annotator>`, timestamp).
 - **`AnnotationSet`** — frame annotations from one source and run, with the config hash that produced them.

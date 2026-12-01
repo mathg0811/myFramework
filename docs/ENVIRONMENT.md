@@ -60,6 +60,11 @@ uv run visionarch-data ingest --manifest projects/volleyball_pose/data/manifests
   --project volleyball_pose --tier A --source self-recorded --license CC-BY-4.0 --consent yes \
   --prefix volley-a "$VISIONARCH_DATA"/volleyball_pose/A/self/*.mp4
 uv run visionarch-data verify --manifest projects/volleyball_pose/data/manifests/clips.yaml
+uv run visionarch-data curate --manifest <clips.yaml> --annotations <human.json> <teacher.json> \
+  --name volleyball-pose --version 1 --eval-clips <id>,<id> \
+  --out projects/volleyball_pose/data/datasets/volleyball-pose-1.yaml --merged "$VISIONARCH_DATA"/.../merged-1.json
+uv run visionarch-data export --dataset <dataset.yaml> --manifest <clips.yaml> --merged <merged.json> \
+  --out "$VISIONARCH_DATA"/volleyball_pose/exports/volleyball-pose-1   # COCO keypoints + frames
 ```
 
 ## 4. Model Store

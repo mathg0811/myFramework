@@ -20,6 +20,8 @@ project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-co
 - Raw data, frames, and annotation files are **never committed**. They live under the directory in the environment variable
   `VISIONARCH_DATA` (on the Linux filesystem, see `ENVIRONMENT.md` §5).
 - Layout: `$VISIONARCH_DATA/<project>/<tier>/<source_id>/...`
+- Annotation sets and COCO exports (they contain or point to frames) also stay under `VISIONARCH_DATA`. Only
+  **dataset versions** — clip ids, splits, and hashes — are committed, under `projects/<name>/data/datasets/`.
 - Configs address media as `data://<project>/<tier>/...`, resolved under `VISIONARCH_DATA`, so no committed config
   holds a machine-specific path.
 

@@ -3,6 +3,11 @@
     visionarch-data ingest --manifest FILE --project NAME --tier A|B --source S --license L
                            --consent yes|no|not_required --prefix P [--license-notes T] FILES...
     visionarch-data verify --manifest FILE
+    visionarch-data curate --manifest FILE --annotations SET.json... --name N --version V
+                           --out DATASET.yaml --merged MERGED.json [--previous DATASET.yaml]
+                           [--eval-clips ID,...] [--eval-fraction F] [--val-fraction F] [--seed S]
+                           [--unfreeze]
+    visionarch-data export --dataset DATASET.yaml --manifest FILE --merged MERGED.json --out DIR
 
 Media paths must be under ``$VISIONARCH_DATA`` (DATA_POLICY §2). Exit codes: 0 success, 1 problems
 found by ``verify``, 2 configuration or input error.
@@ -19,8 +24,17 @@ from typing import TextIO
 
 from visionarch.core.errors import ConfigError, ContractViolation
 from visionarch.io.data_paths import DATA_ENV
+from visionarch_data.curate import SplitPolicy, curate
+from visionarch_data.export import export_coco
 from visionarch_data.ingest import Provenance, ingest, verify
-from visionarch_data.manifest_io import load_manifest, save_manifest
+from visionarch_data.manifest_io import (
+    load_annotations,
+    load_dataset,
+    load_manifest,
+    save_annotations,
+    save_dataset,
+    save_manifest,
+)
 
 EXIT_OK, EXIT_PROBLEMS, EXIT_CONFIG = 0, 1, 2
 
@@ -43,6 +57,26 @@ def build_parser() -> argparse.ArgumentParser:
         "verify", help="check that registered files exist and are unchanged"
     )
     check.add_argument("--manifest", required=True)
+    build = commands.add_parser("curate", help="merge annotations into a dataset version")
+    build.add_argument("--manifest", required=True)
+    build.add_argument(
+        "--annotations", required=True, nargs="+", help="annotation sets, highest priority first"
+    )
+    build.add_argument("--name", required=True, help="dataset name, e.g. volleyball-pose")
+    build.add_argument("--version", required=True, type=int)
+    build.add_argument("--out", required=True, help="dataset version YAML (commit it)")
+    build.add_argument("--merged", required=True, help="merged annotations JSON (data root)")
+    build.add_argument("--previous", default=None, help="previous version: freezes the eval split")
+    build.add_argument("--eval-clips", default="", help="comma-separated eval clip ids")
+    build.add_argument("--eval-fraction", type=float, default=0.2)
+    build.add_argument("--val-fraction", type=float, default=0.1)
+    build.add_argument("--seed", type=int, default=0)
+    build.add_argument("--unfreeze", action="store_true", help="accept a new eval baseline")
+    coco = commands.add_parser("export", help="write COCO keypoints files and frame images")
+    coco.add_argument("--dataset", required=True)
+    coco.add_argument("--manifest", required=True)
+    coco.add_argument("--merged", required=True)
+    coco.add_argument("--out", required=True, type=Path, help="output directory (data root)")
     return parser
 
 
@@ -71,6 +105,19 @@ def main(
             for entry in result.unchanged:
                 print(f"registered {entry.id}  {entry.path}", file=out)
             return EXIT_OK
+        if args.command == "curate":
+            return _curate(args, out)
+        if args.command == "export":
+            written = export_coco(
+                load_dataset(args.dataset),
+                load_annotations(args.merged),
+                load_manifest(args.manifest),
+                data_root=root,
+                out_dir=args.out,
+            )
+            for split, path in written.items():
+                print(f"{split:<6} {path}", file=out)
+            return EXIT_OK
         problems = verify(load_manifest(args.manifest), data_root=root)
     except (ConfigError, ContractViolation) as exc:
         print(f"error: {exc}", file=err)
@@ -79,6 +126,30 @@ def main(
         print(problem, file=out)
     print(f"{len(problems)} problem(s)", file=out)
     return EXIT_PROBLEMS if problems else EXIT_OK
+
+
+def _curate(args: argparse.Namespace, out: TextIO) -> int:
+    sets = [load_annotations(path) for path in args.annotations]
+    result = curate(
+        load_manifest(args.manifest),
+        sets,
+        name=args.name,
+        version=args.version,
+        policy=SplitPolicy(
+            eval_clips=tuple(c for c in args.eval_clips.split(",") if c),
+            eval_fraction=args.eval_fraction,
+            val_fraction=args.val_fraction,
+            seed=args.seed,
+        ),
+        previous=load_dataset(args.previous) if args.previous else None,
+        unfreeze=args.unfreeze,
+    )
+    save_dataset(args.out, result.version)
+    save_annotations(args.merged, result.merged)
+    for split, count in result.version.frames.items():
+        clips = len(result.version.clips(split))
+        print(f"{split:<6} {clips:>4} clips {count:>6} frames", file=out)
+    return EXIT_OK
 
 
 def _data_root() -> Path:
