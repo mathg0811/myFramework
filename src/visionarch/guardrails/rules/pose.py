@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from visionarch.core.errors import ConfigError, ContractViolation
 from visionarch.core.guard import GUARDRAILS, GuardContext, Verdict, VerdictLevel
 from visionarch.core.results import DetectionsResult, KeypointsResult, Result
+from visionarch.ops.boxes import areas, iou_matrix
 
 
 def _persons(
@@ -131,6 +132,55 @@ class KeypointConfidence:
         )
 
 
+class CropOverlap:
+    """Persons whose boxes overlap strongly: their keypoints may mix two people (FM-PE-08, VB-08).
+
+    Overlap is the intersection over the *smaller* box, so a blocker half-hidden behind an attacker
+    counts even when the IoU is modest. Persons are kept; the verdict tells downstream consumers
+    (and review selection) which skeletons to distrust.
+
+    Args:
+        threshold: Intersection over the smaller box, in ``(0, 1]``.
+        person_class: Class id of persons in detection results.
+    """
+
+    rule_id: str = "crop_overlap"
+    applies_to: frozenset[str] = frozenset({DetectionsResult.kind, KeypointsResult.kind})
+
+    def __init__(self, threshold: float = 0.6, person_class: int = 0) -> None:
+        if not 0 < threshold <= 1:
+            raise ConfigError("crop_overlap.threshold must be in (0, 1]")
+        self.threshold = threshold
+        self.person_class = person_class
+
+    def check(self, output: str, result: Result, ctx: GuardContext) -> Verdict:
+        """Flag pairs of persons that overlap beyond the threshold."""
+        boxed, persons = _persons(result, self.person_class, self.rule_id)
+        rows = np.flatnonzero(persons)
+        if len(rows) < 2:
+            return Verdict(level=VerdictLevel.PASS, rule_id=self.rule_id, output=output)
+        boxes = boxed.boxes[rows]
+        size = areas(boxes)
+        iou = iou_matrix(boxes, boxes)
+        # inter = iou * union and union = a + b - inter, so inter = iou (a + b) / (1 + iou)
+        inter = iou * (size[:, None] + size[None, :]) / (1.0 + iou)
+        smaller = np.maximum(np.minimum(size[:, None], size[None, :]), 1e-9)
+        overlap = np.triu(inter / smaller, k=1)
+        pairs = [
+            (int(rows[i]), int(rows[j]))
+            for i, j in zip(*np.nonzero(overlap > self.threshold), strict=True)
+        ]
+        if not pairs:
+            return Verdict(level=VerdictLevel.PASS, rule_id=self.rule_id, output=output)
+        return Verdict(
+            level=VerdictLevel.FLAGGED,
+            rule_id=self.rule_id,
+            output=output,
+            reasons=(f"persons {pairs} overlap more than {self.threshold:.0%} of the smaller box",),
+        )
+
+
 GUARDRAILS.add(PersonCap.rule_id, PersonCap)
 GUARDRAILS.add(MinPersonSize.rule_id, MinPersonSize)
 GUARDRAILS.add(KeypointConfidence.rule_id, KeypointConfidence)
+GUARDRAILS.add(CropOverlap.rule_id, CropOverlap)
