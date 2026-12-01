@@ -42,6 +42,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.tasks.pose.top_down",
     "visionarch.io.sources.synthetic",
     "visionarch.io.sources.video_file",
+    "visionarch.io.sources.coco_images",
     "visionarch.io.sinks.jsonl",
     "visionarch.io.sinks.video",
     "visionarch.guardrails.rules.basic",
