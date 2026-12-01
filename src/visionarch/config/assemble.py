@@ -43,6 +43,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.io.sources.synthetic",
     "visionarch.io.sources.video_file",
     "visionarch.io.sinks.jsonl",
+    "visionarch.io.sinks.video",
     "visionarch.guardrails.rules.basic",
     "visionarch.guardrails.rules.pose",
     "visionarch.runtime.onnxruntime_backend",

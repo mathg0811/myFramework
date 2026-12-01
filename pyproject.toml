@@ -165,6 +165,7 @@ forbidden_modules = ["cv2", "pydantic", "yaml", "onnxruntime", "onnx", "onnxconv
 allow_indirect_imports = true
 ignore_imports = [
     "visionarch.io.sources.video_file -> cv2",
+    "visionarch.io.sinks.video -> cv2",
     "visionarch.runtime.onnxruntime_backend -> onnxruntime",
     "visionarch.runtime.onnx_transforms -> onnx",
     "visionarch.runtime.onnx_transforms -> onnxconverter_common",
