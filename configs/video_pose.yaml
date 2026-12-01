@@ -21,3 +21,4 @@ guardrails:
   - {type: keypoint_confidence, threshold: 0.3}
 sinks:
   - {type: jsonl, path: outputs/video_pose.jsonl}
+  - {type: video, path: outputs/video_pose_skeleton.mp4, mode: skeleton}   # publishable for tier-B clips (DATA_POLICY)

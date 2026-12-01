@@ -7,7 +7,7 @@ project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-co
 | Tier | What | Examples | May be published |
 |------|------|----------|------------------|
 | **A — Publishable** | Data we own or whose license allows redistribution and derivatives | Self-recorded footage (with consent), CC-BY / CC0 media | Raw clips, frames, annotations, trained weights, renderings |
-| **B — Private research** | Data we may use but not redistribute | Broadcast footage, research datasets without redistribution rights, academic-only datasets | **Only** aggregate metrics and skeleton-only renderings (keypoints drawn on a blank background, no source pixels) |
+| **B — Private research** | Data we may use but not redistribute | Broadcast footage, research datasets without redistribution rights, academic-only datasets | **Only** aggregate metrics and skeleton-only renderings (keypoints drawn on a blank background, no source pixels — the `video` sink with `mode: skeleton`) |
 
 - A source's tier is fixed by its license, recorded in its manifest entry. When in doubt, it is tier B.
 - Academic-only licenses (e.g. SportsPose) are tier B with extra terms; those terms are copied into the manifest entry's `license_notes`.

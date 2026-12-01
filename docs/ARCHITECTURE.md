@@ -155,7 +155,7 @@ myFramework/
 │   │   └── vlm/                  #   (planned) includes generation loop
 │   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
 │   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), synthetic.py; camera / RTSP later
-│   │   └── sinks/                #   jsonl.py (+ read_records); video overlay later
+│   │   └── sinks/                #   jsonl.py (+ read_records), video.py (overlay / skeleton-only rendering)
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
 │   │   └── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
@@ -435,6 +435,7 @@ class ResultRecord:                  # what sinks receive; the pipeline's intern
     predictions: Prediction          # after guardrails
     verdicts: tuple[Verdict, ...]
     timings_s: Mapping[str, float]
+    observation: Observation | None  # for rendering sinks; never serialized (no source pixels in files)
 
 class ResultSink(Protocol):
     def write(self, record: ResultRecord) -> None: ...
