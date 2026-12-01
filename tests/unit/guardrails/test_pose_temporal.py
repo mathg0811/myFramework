@@ -239,3 +239,25 @@ def test_runner_feeds_timestamped_history_to_temporal_rules() -> None:
     assert rules[3] == ["lr_swap_check"]  # repaired, so smoothness sees a normal pose
     assert rules[5] == ["temporal_smoothness"]
     assert all(not rules[i] for i in (0, 1, 2, 4))
+
+
+class TestCropOverlap:
+    def test_fm_pe_08_overlapping_persons_are_flagged(self) -> None:
+        from visionarch.guardrails.rules.pose import CropOverlap
+
+        apart = pose_result([(0, 0, 200), (300, 0, 200)])
+        assert _check(CropOverlap(), None, apart).level is VerdictLevel.PASS
+        blocker = pose_result([(0, 0, 200), (60, 20, 120), (500, 0, 200)])  # small box inside
+        verdict = _check(CropOverlap(), None, blocker)
+        assert verdict.level is VerdictLevel.FLAGGED and "[(0, 1)]" in verdict.reasons[0]
+        assert _check(CropOverlap(), None, pose_result([(0, 0, 200)])).level is VerdictLevel.PASS
+        with pytest.raises(ConfigError):
+            CropOverlap(threshold=0)
+        detections = DetectionsResult(
+            stream="cam0",
+            boxes=np.array([[0, 0, 100, 200], [10, 10, 90, 190], [0, 0, 100, 200]], np.float32),
+            scores=np.full(3, 0.9, np.float32),
+            class_ids=np.array([0, 32, 0], np.int32),  # the ball overlaps but is not a person
+        )
+        flagged = CropOverlap().check("det", detections, _ctx(None))
+        assert "[(0, 2)]" in flagged.reasons[0]

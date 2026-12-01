@@ -16,6 +16,10 @@ model:
     - {type: person_cap, max_persons: 6}
 guardrails:
   - {type: keypoint_confidence, threshold: 0.3}
+  - {type: crop_overlap}                       # FM-PE-08: skeletons that may mix two people
+  - {type: lr_swap_check}                      # FM-PE-06: repaired before the checks below
+  - {type: temporal_smoothness}                # FM-PE-07
+  - {type: bone_length_consistency}            # FM-PE-04/05
 sinks:
   - {type: jsonl, path: outputs/demo_pose_synthetic.jsonl}
   - {type: video, path: outputs/demo_pose_synthetic.mp4, mode: overlay}   # needs OpenCV (dev group or `video` extra)

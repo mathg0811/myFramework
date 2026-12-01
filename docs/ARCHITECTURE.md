@@ -167,7 +167,9 @@ myFramework/
 │   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
 │   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
 │   │   ├── system.py             #   peak RSS, nvidia-smi GPU sampler
-│   │   └── report.py             #   versioned JSON report, Markdown (single run or comparison)
+│   │   ├── report.py             #   versioned JSON report, Markdown (single run or comparison)
+│   │   ├── injection.py          #   keypoint failure injectors (also re-exported by testing/)
+│   │   └── failures.py           #   failure-injection report: detection / false-alarm rates, guard latency (D-044)
 │   ├── pipeline/
 │   │   ├── build.py              #   config → Runner; run_config(path)
 │   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
@@ -499,12 +501,12 @@ domain-specific rules (e.g. a volleyball court region) live in projects and are 
 | `numeric_sanity` | NaN / Inf in backend outputs (typical FP16 overflow); enforced at the model boundary by `ensure_finite` → `NumericalInstability` | fallback (verdict `fallback`) | M1 |
 | `min_person_size` | person bbox too small for reliable keypoints; the person is kept | FLAGGED (low reliability) | M2 |
 | `keypoint_confidence` | per-keypoint score < τ → keypoint marked *unknown*, never guessed | refine | M2 |
-| `crop_overlap` | two person boxes overlap strongly → keypoints may mix people | FLAGGED | M5 |
+| `crop_overlap` | two person boxes overlap strongly (intersection over the smaller box) → keypoints may mix people | FLAGGED | M5 (built) |
 | `bone_length_consistency` | a bone's length jumps between frames, or left and right bones differ beyond a generous ratio | FLAGGED | M5 (built) |
 | `joint_angle_limits` | elbow / knee hyper-extension — **deferred**: needs 3D lifting; in 2D almost any angle is a valid projection (D-043) | FLAGGED | Later |
 | `lr_swap_check` | left/right keypoints mirrored relative to the previous frame | refine (swap back) or FLAGGED | M5 (built) |
 | `temporal_smoothness` | keypoint speed above a bound in body heights per second | FLAGGED, or refine (mark *unknown*) | M5 (built) |
-| `flight_trajectory` | while airborne, the centre of mass does not follow a ballistic (constant-acceleration) path | FLAGGED | M5 |
+| `flight_trajectory` | while airborne, the centre of mass does not follow a ballistic (constant-acceleration) path — needs take-off / landing detection; volleyball project rule (D-044) | FLAGGED | Later |
 
 Temporal rules read `GuardContext.history` (accepted predictions with their timestamps, P3), associate people with
 the previous frame by box IoU (no tracker yet, FM-PE-10), and normalize distances by box height (D-043).

@@ -19,6 +19,10 @@ model:
 guardrails:
   - {type: count_cap, max_count: 50}
   - {type: keypoint_confidence, threshold: 0.3}
+  - {type: crop_overlap}
+  - {type: lr_swap_check}
+  - {type: temporal_smoothness}
+  - {type: bone_length_consistency}
 sinks:
   - {type: jsonl, path: outputs/bench_pose_cpu.jsonl}
 runner: {max_observations: 300}

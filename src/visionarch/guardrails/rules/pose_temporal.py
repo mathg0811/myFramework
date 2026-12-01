@@ -261,6 +261,16 @@ class BoneLengthConsistency:
         return lengths, valid & long_enough & (lengths > 0)
 
 
+def _relative(result: KeypointsResult, person: int) -> NDArray[np.float64]:
+    """Keypoints relative to the box centre, in box heights."""
+    box = result.boxes[person].astype(np.float64)
+    centre = np.array([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2])
+    relative: NDArray[np.float64] = (result.points[person].astype(np.float64) - centre) / max(
+        box[3] - box[1], 1.0
+    )
+    return relative
+
+
 def _bone_name(skeleton: Skeleton, edge: NDArray[np.intp]) -> str:
     return f"{skeleton.keypoints[int(edge[0])]}-{skeleton.keypoints[int(edge[1])]}"
 
@@ -269,7 +279,8 @@ class LeftRightSwap:
     """Left and right limbs exchanged between frames (FM-PE-06, VB-03).
 
     For each person matched to the previous frame, the distance of the left/right keypoints to
-    their previous positions is compared with the distance after mirroring this frame's
+    their previous positions — relative to the box centre, in box heights, so the person's own
+    motion does not mask a swap — is compared with the distance after mirroring this frame's
     assignment. If mirroring is much closer (``ratio``) and the direct assignment is clearly off
     (``min_offset`` x box height on average), the person's left/right keypoints are swapped back
     (``action: swap``) or only flagged.
@@ -307,11 +318,11 @@ class LeftRightSwap:
             return Verdict(level=VerdictLevel.PASS, rule_id=self.rule_id, output=output)
         mirror = _mirror_index(skeleton)
         sided = np.array(sorted({i for pair in skeleton.flip_pairs for i in pair}), np.intp)
-        heights = _heights(current)
         swapped: list[int] = []
         for p, c in associate(previous.result, current, self.min_iou):
-            before = previous.result.points[p].astype(np.float64)
-            now = current.points[c].astype(np.float64)
+            # in box-relative units, so the person's own motion and scale change do not mask a swap
+            before = _relative(previous.result, p)
+            now = _relative(current, c)
             valid_direct = previous.result.valid[p, sided] & current.valid[c, sided]
             valid_mirror = previous.result.valid[p, sided] & current.valid[c, mirror[sided]]
             usable = valid_direct & valid_mirror
@@ -319,7 +330,7 @@ class LeftRightSwap:
                 continue
             direct = np.linalg.norm(now[sided] - before[sided], axis=-1)[usable].mean()
             mirrored = np.linalg.norm(now[mirror[sided]] - before[sided], axis=-1)[usable].mean()
-            if direct > self.min_offset * heights[c] and mirrored < self.ratio * direct:
+            if direct > self.min_offset and mirrored < self.ratio * direct:
                 swapped.append(c)
         if not swapped:
             return Verdict(level=VerdictLevel.PASS, rule_id=self.rule_id, output=output)

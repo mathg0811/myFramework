@@ -53,6 +53,7 @@ uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
 
 uv run visionarch bench run <config> --label <name>      # JSON + Markdown report in outputs/bench/
 uv run visionarch bench compare <a.json> <b.json> ...    # side-by-side Markdown table
+uv run visionarch bench failures <config>               # guardrail detection / false-alarm rates (synthetic)
 uv run visionarch eval compare <ref.jsonl> <cand.jsonl>  # agreement of two runs (FP16 vs FP32, model A vs B)
 
 # data engine (packages/visionarch-data, installed with the dev group); media under $VISIONARCH_DATA

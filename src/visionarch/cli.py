@@ -4,6 +4,7 @@
     visionarch models list | fetch NAME... [--force] | path NAME
     visionarch bench run <config.yaml> [--warmup N] [--repeat N] [--observations N] [--out DIR]
     visionarch bench compare REPORT.json... [--out FILE]
+    visionarch bench failures <config.yaml> [--trials N] [--frames N] [--seed S] [--out DIR]
     visionarch eval compare REFERENCE.jsonl CANDIDATE.jsonl [--json] [--out FILE]
     visionarch --version
 
@@ -22,6 +23,7 @@ from typing import TextIO
 
 from visionarch import __version__
 from visionarch.bench import BenchOptions, load_report, render_markdown, run_benchmark, write_report
+from visionarch.bench.failures import FailureOptions, failure_report, render_failure_report
 from visionarch.config.loader import load_config
 from visionarch.core.errors import ConfigError, VisionArchError
 from visionarch.evaluation import compare_runs, render_comparison
@@ -85,6 +87,15 @@ def build_parser() -> argparse.ArgumentParser:
     compare = bench_actions.add_parser("compare", help="compare benchmark reports (Markdown)")
     compare.add_argument("reports", nargs="+", metavar="REPORT", help="JSON reports")
     compare.add_argument("--out", default=None, metavar="FILE", help="write Markdown to FILE")
+    inject = bench_actions.add_parser(
+        "failures", help="detection and false-alarm rates of a config's guardrails"
+    )
+    inject.add_argument("config", help="pipeline config whose guardrails are measured")
+    inject.add_argument("--trials", type=int, default=200)
+    inject.add_argument("--frames", type=int, default=12)
+    inject.add_argument("--noise", type=float, default=0.005, help="keypoint noise x height")
+    inject.add_argument("--seed", type=int, default=0)
+    inject.add_argument("--out", default="outputs/bench", metavar="DIR")
     evaluate = commands.add_parser("eval", help="evaluate and compare results")
     eval_actions = evaluate.add_subparsers(dest="action", required=True)
     agree = eval_actions.add_parser(
@@ -173,6 +184,20 @@ def _bench(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
             json_path, md_path = write_report(report, args.out)
             print(render_markdown([report]), file=out)
             print(f"report: {json_path}\n        {md_path}", file=err)
+        elif args.action == "failures":
+            suite = FailureOptions(
+                trials=args.trials, frames=args.frames, noise=args.noise, seed=args.seed
+            )
+            report = failure_report(args.config, suite)
+            out_dir = Path(args.out)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            stem = f"failures-{Path(args.config).stem}"
+            (out_dir / f"{stem}.json").write_text(
+                json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            text = render_failure_report(report)
+            (out_dir / f"{stem}.md").write_text(text, encoding="utf-8")
+            print(text, file=out)
         else:
             text = render_markdown([load_report(path) for path in args.reports])
             if args.out:

@@ -99,4 +99,8 @@ Every framework guardrail rule maps to at least one failure mode.
 | `temporal_smoothness` | FM-IN-04, FM-PE-07 |
 | `flight_trajectory` | volleyball VB-05 (project catalogue) |
 
+**Measured**: `visionarch bench failures <config>` injects the keypoint failures above into synthetic tracks and
+reports the detection rate per failure mode, the false-alarm rate on clean frames, and the guard latency (D-044);
+the volleyball configuration's report is in `projects/volleyball_pose/reports/`.
+
 **Accepted without defense for now**: FM-PE-02 and FM-PE-10 (need tracking), FM-IN-05 (needs a reference distribution) — scheduled under *Later* in the roadmap.

@@ -231,6 +231,20 @@ class Components:
     runner: RunnerSection = field(default_factory=RunnerSection)
 
 
+def build_guardrails(config: PipelineConfig, *, metrics: Metrics = NULL_METRICS) -> list[Guardrail]:
+    """Only the guardrails of ``config`` (no models are loaded), e.g. for guardrail benchmarks.
+
+    Raises:
+        ConfigError: Unknown rules or invalid arguments.
+    """
+    import_plugins(BUILTIN_PLUGINS, optional=True)
+    import_plugins(config.plugins)
+    return [
+        _component(GUARDRAILS, g, f"guardrails[{i}]", metrics=metrics)
+        for i, g in enumerate(config.guardrails)
+    ]
+
+
 def build_components(config: PipelineConfig, *, metrics: Metrics = NULL_METRICS) -> Components:
     """Instantiate every component of ``config`` (plugins first).
 
