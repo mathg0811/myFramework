@@ -288,6 +288,7 @@ class Runner:
                 predictions=item.predictions,
                 verdicts=tuple(item.verdicts),
                 timings_s=item.timings_s,
+                observation=item.observation,
             )
             for sink in self._sinks:
                 sink.write(record)

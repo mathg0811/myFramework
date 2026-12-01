@@ -81,6 +81,8 @@ class ResultRecord:
         predictions: Named outputs after guardrails.
         verdicts: Every guardrail decision, in order.
         timings_s: Stage name → seconds.
+        observation: The input itself, for sinks that render it (video overlays). Never
+            serialized: records written to files stay free of source pixels (DATA_POLICY).
     """
 
     obs_id: int
@@ -90,6 +92,7 @@ class ResultRecord:
     predictions: Prediction
     verdicts: tuple[Verdict, ...] = ()
     timings_s: Mapping[str, float] = field(default_factory=dict)
+    observation: Observation | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "predictions", MappingProxyType(dict(self.predictions)))
