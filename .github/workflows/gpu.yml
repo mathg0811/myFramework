@@ -36,8 +36,10 @@ jobs:
         run: nvidia-smi
       - name: Install (locked, CUDA runtime from pip)
         run: uv sync --locked --extra gpu
-      - name: GPU tests
-        run: uv run pytest -m gpu -p no:cacheprovider
+      - name: Models for the GPU and model tests
+        run: uv run visionarch models fetch yolox-nano
+      - name: GPU and real-model tests
+        run: uv run pytest -m "gpu or model" -p no:cacheprovider
       - name: Benchmark
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_config != '' }}
         run: uv run visionarch run ${{ inputs.benchmark_config }} --json

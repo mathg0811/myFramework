@@ -93,6 +93,7 @@ addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
 markers = [
     "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
     "slow: long-running test",
+    "model: needs fetched model files; skipped when they are missing",
 ]
 
 # ---------------------------------------------------------------- coverage
