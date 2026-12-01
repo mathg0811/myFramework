@@ -46,6 +46,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.io.sinks.video",
     "visionarch.guardrails.rules.basic",
     "visionarch.guardrails.rules.pose",
+    "visionarch.guardrails.rules.pose_temporal",
     "visionarch.runtime.onnxruntime_backend",
     "visionarch.guardrails.fallback",
 )
