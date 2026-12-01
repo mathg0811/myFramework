@@ -58,6 +58,11 @@ def _spec(node: Any) -> TensorSpec:
     return TensorSpec(node.name, shape, dtype)
 
 
+def runtime_info() -> dict[str, object]:
+    """Version and available execution providers of the installed onnxruntime build."""
+    return {"version": ort.__version__, "providers": list(ort.get_available_providers())}
+
+
 class OnnxRuntimeBackend:
     """Runs ONNX models on CPU or CUDA through ONNX Runtime.
 
