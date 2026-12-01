@@ -54,6 +54,12 @@ uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
 uv run visionarch bench run <config> --label <name>      # JSON + Markdown report in outputs/bench/
 uv run visionarch bench compare <a.json> <b.json> ...    # side-by-side Markdown table
 uv run visionarch eval compare <ref.jsonl> <cand.jsonl>  # agreement of two runs (FP16 vs FP32, model A vs B)
+
+# data engine (packages/visionarch-data, installed with the dev group); media under $VISIONARCH_DATA
+uv run visionarch-data ingest --manifest projects/volleyball_pose/data/manifests/clips.yaml \
+  --project volleyball_pose --tier A --source self-recorded --license CC-BY-4.0 --consent yes \
+  --prefix volley-a "$VISIONARCH_DATA"/volleyball_pose/A/self/*.mp4
+uv run visionarch-data verify --manifest projects/volleyball_pose/data/manifests/clips.yaml
 ```
 
 ## 4. Model Store

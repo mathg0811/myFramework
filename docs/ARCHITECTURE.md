@@ -188,7 +188,7 @@ myFramework/
 │       ├── docs/                 #   project-specific docs (data collection, results)
 │       └── reports/              #   evaluation and benchmark reports
 ├── packages/                     # workspace packages outside the inference stack (ADR-0001, D-042)
-│   ├── visionarch-data/          #   data engine (planned): contracts, ingest, pseudo_label, review_select, curate, export
+│   ├── visionarch-data/          #   data engine: contracts, manifest_io, media, ingest (built); pseudo_label, review_select, curate, export (planned)
 │   └── visionarch-train/         #   training (planned): recipe, trainer, export_model, evaluate
 ├── tests/                        # layout and suites: ENGINEERING.md §3
 │   ├── contract/                 # ★ shared contract suites

@@ -24,7 +24,8 @@ project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-co
   holds a machine-specific path.
 
 ## 3. Manifests
-The repository stores **manifests only**, under `projects/<name>/data/manifests/*.yaml`. One entry per file:
+The repository stores **manifests only**, under `projects/<name>/data/manifests/*.yaml`, written by `visionarch-data ingest`
+(validated by the `ClipEntry` contract, ADR-0001). One entry per file:
 
 | Field | Description |
 |-------|-------------|
