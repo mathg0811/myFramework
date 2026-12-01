@@ -58,6 +58,7 @@ Status values: `Accepted`, `Proposed` (awaiting the developer), `Superseded by D
 ## Open Questions
 | Topic | Notes | Resolve by |
 |-------|-------|------------|
+| Latency and memory targets (NFRs, ROADMAP M2) | Measured baseline in [`projects/volleyball_pose/README.md`](../projects/volleyball_pose/README.md#results) (CUDA FP32: 6.96 frames/s, predict p95 192 ms, 8.6 persons per frame). Recommendation: set the targets for the M6 optimization rather than gate M2 on them — e.g. predict p95 ≤ 200 ms on CUDA at ≤ 10 persons and GPU memory ≤ 1.5 GiB (leaves training headroom on 6 GB); live-mode targets after the CPU-bound pre-processing moves off the GIL | Developer, before closing M2 |
 | Training stack (MMPose/RTMPose vs alternatives) | Recommendation: MMPose 1.x pinned in the training image ([ADR-0001 §6](adr/0001-data-engine-and-training.md#6-tool-choices--proposed-for-the-developer-to-decide)) | Developer, before `trainer` (M4) |
 | Annotation tool and dataset versioning | Recommendation: CVAT, manifest-only versioning ([ADR-0001 §6](adr/0001-data-engine-and-training.md#6-tool-choices--proposed-for-the-developer-to-decide)) | Developer, before `annotation_io` (M3) |
 | Access to academic-only datasets (e.g. SportsPose) | Requires a request from an academic address; eligibility to be confirmed against the license terms | Before M3 data collection |
