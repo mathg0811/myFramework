@@ -133,6 +133,7 @@ def run_benchmark(
                 "throughput_fps": (len(arrivals) - 1) / (arrivals[-1] - arrivals[0]),
                 "verdicts": summary.verdicts,
                 "fallbacks": summary.fallbacks,
+                "counts": _counts(metrics.samples),
             }
         )
     throughputs = [rep["throughput_fps"] for rep in repetitions]
@@ -141,7 +142,14 @@ def run_benchmark(
         "schema_version": REPORT_SCHEMA_VERSION,
         "label": options.label or path.stem,
         "created_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "config": {"path": path.as_posix(), "sha256": _sha256(path)},
+        "config": {
+            "path": path.as_posix(),
+            "sha256": _sha256(path),
+            "source": config.source.type,
+            "realtime": bool(config.source.kwargs.get("realtime", False)),
+            "queue_size": config.runner.queue_size,
+            "queue_policy": config.runner.policy,
+        },
         "options": asdict(options),
         "model_ids": sorted(model_ids),
         "environment": environment(),
@@ -154,6 +162,15 @@ def run_benchmark(
         "latency_s": {key: _stats(values) for key, values in sorted(pooled.items()) if values},
         "memory": {"peak_rss_bytes": peak_rss_bytes(), "gpu": _merge_gpu(gpu)},
     }
+
+
+def _counts(samples: Sequence[Sample]) -> dict[str, int]:
+    totals: dict[str, int] = {}
+    for sample in samples:
+        if sample.kind == "count":
+            key = _key(sample.name, sample.tags)
+            totals[key] = totals.get(key, 0) + int(sample.value)
+    return dict(sorted(totals.items()))
 
 
 def _timings(samples: Sequence[Sample]) -> dict[str, list[float]]:
