@@ -6,7 +6,8 @@ Owner of milestone definitions: goal, scope, and exit criteria, and of **which m
 
 **Current milestone: M2 — Baseline Inference**
 
-Status values: `Proposed`, `Planned` (accepted, not started), `Active`, `Done`.
+Status values: `Proposed`, `Planned` (accepted, not started), `Active`, `Started` (work that does not depend on the current
+milestone began early, D-040), `Done`.
 
 ---
 
@@ -56,7 +57,7 @@ Exit criteria
 - Pretrained pose runs on volleyball clips on CPU and CUDA with identical result schemas
 - First benchmark report committed under the project's `reports/`
 
-## M3 — Volleyball Data Engine · `Planned`
+## M3 — Volleyball Data Engine · `Started`
 **Goal**: a versioned, license-tracked volleyball dataset with a frozen evaluation set.
 
 Scope
@@ -81,7 +82,7 @@ Exit criteria
 - Accuracy gain over baseline on the frozen eval set (target fixed at the end of M3)
 - No regression beyond the M2 latency budget
 
-## M5 — Safety Nets · `Planned`
+## M5 — Safety Nets · `Started`
 **Goal**: show that the architecture contains AI failures, with evidence.
 
 Scope
