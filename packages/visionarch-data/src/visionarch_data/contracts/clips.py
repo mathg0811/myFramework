@@ -1,7 +1,4 @@
-"""Data-engine contracts shared with training (ADR-0001 §4): immutable, validated, versioned.
-
-Training may import this module and nothing else of ``visionarch_data`` (D-042).
-"""
+"""Clip manifests: the registered media files of a project (DATA_POLICY §3)."""
 
 from __future__ import annotations
 
