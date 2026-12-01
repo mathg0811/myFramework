@@ -160,7 +160,7 @@ myFramework/
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
 │   │   └── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
 │   ├── guardrails/
-│   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints); physics in M5
+│   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints), pose_temporal.py (D-043)
 │   │   ├── chain.py              #   GuardChain: rules + action shields
 │   │   └── fallback.py           #   DefaultFallbackPolicy
 │   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
@@ -464,7 +464,7 @@ class Verdict:
 @dataclass(frozen=True)
 class GuardContext:
     observation: Observation         # sizes, timestamps, streams
-    history: Sequence[Prediction]    # previous predictions of the same source (temporal rules)
+    history: Sequence[HistoryEntry]  # earlier accepted predictions of the source, with obs_id and t (temporal rules)
     model_id: str
 
 class Guardrail(Protocol):
@@ -500,11 +500,14 @@ domain-specific rules (e.g. a volleyball court region) live in projects and are 
 | `min_person_size` | person bbox too small for reliable keypoints; the person is kept | FLAGGED (low reliability) | M2 |
 | `keypoint_confidence` | per-keypoint score < τ → keypoint marked *unknown*, never guessed | refine | M2 |
 | `crop_overlap` | two person boxes overlap strongly → keypoints may mix people | FLAGGED | M5 |
-| `bone_length_consistency` | limb-length ratios outside anthropometric bounds, or a person's limb length jumps between frames | FLAGGED / refine | M5 |
-| `joint_angle_limits` | elbow / knee hyper-extension, impossible joint configurations | FLAGGED | M5 |
-| `lr_swap_check` | left/right keypoints mirrored relative to the previous frame | refine (swap back) + FLAGGED | M5 |
-| `temporal_smoothness` | keypoint jumps exceeding plausible velocity / acceleration | refine (filter) + FLAGGED | M5 |
+| `bone_length_consistency` | a bone's length jumps between frames, or left and right bones differ beyond a generous ratio | FLAGGED | M5 (built) |
+| `joint_angle_limits` | elbow / knee hyper-extension — **deferred**: needs 3D lifting; in 2D almost any angle is a valid projection (D-043) | FLAGGED | Later |
+| `lr_swap_check` | left/right keypoints mirrored relative to the previous frame | refine (swap back) or FLAGGED | M5 (built) |
+| `temporal_smoothness` | keypoint speed above a bound in body heights per second | FLAGGED, or refine (mark *unknown*) | M5 (built) |
 | `flight_trajectory` | while airborne, the centre of mass does not follow a ballistic (constant-acceleration) path | FLAGGED | M5 |
+
+Temporal rules read `GuardContext.history` (accepted predictions with their timestamps, P3), associate people with
+the previous frame by box IoU (no tracker yet, FM-PE-10), and normalize distances by box height (D-043).
 
 ### 5.8 Metrics — the telemetry contract (`core/metrics.py`)
 

@@ -47,7 +47,7 @@ Verdicts follow `VerdictLevel`: **PASS**, **FLAGGED** (usable but marked unrelia
 | FM-PE-02 | Missed detection | Object present, no box | Track disappears for a few frames (needs tracking) | Accepted until tracking exists; later gap filling | Drop boxes in `FakeBackend` | Later |
 | FM-PE-03 | Duplicate detections | Two boxes on one object | High IoU between same-class boxes after NMS | `geometry_sanity` IoU de-duplication | `FakeBackend` emits near-duplicate boxes | M2 |
 | FM-PE-04 | Hallucinated keypoint | Confident keypoint on an occluded or absent joint | Score vs. geometric plausibility mismatch; bone-length violation | `keypoint_confidence`, `bone_length_consistency` | Displace one keypoint, keep its score high | M5 |
-| FM-PE-05 | Anatomically impossible pose | Bent-backwards knee, stretched limbs | Joint angles and limb ratios out of bounds | `joint_angle_limits`, `bone_length_consistency` | Perturb keypoints beyond limits | M5 |
+| FM-PE-05 | Anatomically impossible pose | Bent-backwards knee, stretched limbs | Joint angles and limb ratios out of bounds | `bone_length_consistency` (2D); `joint_angle_limits` after 3D lifting (D-043) | Perturb keypoints beyond limits | M5 |
 | FM-PE-06 | Left/right swap | Left and right limbs exchanged | Mirrored assignment matches the previous frame better | `lr_swap_check` (swap back) | Mirror L/R indices in one frame | M5 |
 | FM-PE-07 | Temporal jitter / flicker | Keypoints jump between frames | Velocity / acceleration above physical bounds | `temporal_smoothness` | Add noise spikes to a keypoint track | M5 |
 | FM-PE-08 | Keypoints mixed across people | One skeleton built from two people | Strong overlap between person boxes; bone-length violation | `crop_overlap`, `bone_length_consistency` | Overlapping boxes with mixed keypoints | M5 |
@@ -94,7 +94,7 @@ Every framework guardrail rule maps to at least one failure mode.
 | `keypoint_confidence` | FM-IN-04, FM-PE-04 |
 | `crop_overlap` | FM-PE-08 |
 | `bone_length_consistency` | FM-PE-04, FM-PE-05, FM-PE-08 |
-| `joint_angle_limits` | FM-PE-05 |
+| `joint_angle_limits` | FM-PE-05 — deferred until 3D lifting (D-043) |
 | `lr_swap_check` | FM-PE-06 |
 | `temporal_smoothness` | FM-IN-04, FM-PE-07 |
 | `flight_trajectory` | volleyball VB-05 (project catalogue) |
