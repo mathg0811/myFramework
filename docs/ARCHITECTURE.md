@@ -164,13 +164,15 @@ myFramework/
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
 │   │   ├── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
-│   │   └── geometry.py           #   camera from court references with tolerances, gravity scale, flight-time height (ADR-0002 §2.4)
+│   │   ├── geometry.py           #   camera from court references with tolerances, gravity scale, flight-time height (ADR-0002 §2.4)
+│   │   └── kinematics.py         #   2D centre of mass from COCO17 segment masses (ADR-0002 §2.4)
 │   ├── guardrails/
 │   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints), pose_temporal.py (D-043)
 │   │   ├── chain.py              #   GuardChain: rules + action shields
 │   │   └── fallback.py           #   DefaultFallbackPolicy
 │   ├── analysis/                 # analyzers: reasoning across frames after the guard (ADR-0002)
-│   │   └── tracking.py           #   iou_tracker: constant-velocity IoU tracking (FM-PE-10 limit)
+│   │   ├── tracking.py           #   iou_tracker: constant-velocity IoU tracking (FM-PE-10 limit)
+│   │   └── flight.py             #   flight_phases: take-off / landing, flight-time and gravity-fit heights (ADR-0002 S1)
 │   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
 │   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
 │   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
@@ -658,6 +660,7 @@ def check_analyzer_chain(model_outputs, analyzers) -> dict[str, str]   # assembl
 | analyzer | Reads → produces | Notes |
 |----------|------------------|-------|
 | `iou_tracker` | `keypoints` or `detections` → `tracks` | Constant-velocity box prediction over timestamps, greedy IoU matching, `min_hits` to confirm, `max_age_s` to drop, only boxes ≥ `new_track_score` start a track. Identity swaps of crossing players with similar boxes are possible (FM-PE-10) |
+| `flight_phases` | `keypoints` (COCO17) + `tracks` → `events` (`flight`) | Per confirmed track: ground row = median lower-ankle row of the recent grounded past; a rise above `takeoff_rise` × box height confirms a flight, crossings of `contact_rise` time take-off and landing. Values: flight time and `g T² / 8` (with ±1-frame uncertainty), gravity scale from a parabola fit of the CoM (`ops/kinematics.py`), CoM and foot rise in px and gravity metres, fit residual, optional scale vs. a stature prior. Rejects short, overlong, and non-ballistic flights |
 
 ## 6. Testing
 Owned by [`ENGINEERING.md` §3](ENGINEERING.md#3-testing): test kinds, the contract suites, coverage gates, and

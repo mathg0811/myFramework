@@ -1,0 +1,329 @@
+"""Flight phases of tracked people: take-off, landing, and what gravity says (ADR-0002 S1).
+
+A person is airborne while both ankles are above the ground. The ground is the image row of the
+lower ankle over the recent grounded past of the same track (a median, so a single bad frame does
+not move it). Two thresholds, as fractions of the person's box height, give hysteresis:
+``takeoff_rise`` confirms a flight, and the crossings of the lower ``contact_rise`` timestamp
+take-off and landing, interpolated between frames.
+
+Each completed flight becomes one ``flight`` event with measurements that rest on gravity and time,
+the only exact references in monocular video (ADR-0002 §2.4):
+
+- ``flight_time_s`` and ``height_flight_time_m = g T² / 8`` (no image scale at all);
+- a ballistic fit of the centre of mass gives the image scale at the person's depth
+  (``gravity_px_per_m``) and with it the CoM and ankle rise in metres.
+
+The two heights are independent estimates; their agreement is the plausibility check.
+
+Known limits, to be measured against labelled events (#78):
+
+- The ankle leaves the ground before the toes do, so ``contact_rise`` is crossed after the true
+  take-off and before the true landing only if the threshold is small; ``flight_time_s`` carries
+  a bias of about one frame per end, reflected in its uncertainty.
+- Moving in depth moves the ground row (perspective); an approach run toward or away from the
+  camera can look like a small rise. ``min_flight_s`` and the ballistic fit (downward acceleration
+  of the CoM) reject most such cases; the court calibration removes them (later stage).
+- Needs the COCO17 skeleton (ankles and the CoM segment model).
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+
+import numpy as np
+from numpy.typing import NDArray
+
+from visionarch.core.analysis import ANALYZERS, AnalysisInput
+from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.core.metrics import NULL_METRICS, Metrics
+from visionarch.core.results import Event, EventsResult, KeypointsResult, Result, TracksResult
+from visionarch.core.skeletons import COCO17
+from visionarch.core.types import Timestamp
+from visionarch.ops.geometry import G, fit_ballistic, flight_time_height
+from visionarch.ops.kinematics import centre_of_mass
+
+_ANKLES = [COCO17.keypoints.index("left_ankle"), COCO17.keypoints.index("right_ankle")]
+
+
+@dataclass(frozen=True, slots=True)
+class _Sample:
+    t: float  # seconds on the observation clock
+    foot_y: float  # image row of the lower ankle (y grows downward)
+    com_y: float
+    box_h: float
+    coverage: float
+
+
+@dataclass(slots=True)
+class _Flight:
+    takeoff_t: float
+    com_takeoff_y: float
+    ground: float
+    box_h: float
+    samples: list[_Sample]
+
+
+@dataclass(slots=True)
+class _TrackState:
+    grounded: deque[_Sample] = field(default_factory=deque)
+    flight: _Flight | None = None
+    last_t: float = 0.0
+
+
+def _crossing(a: _Sample, b: _Sample, level: float) -> tuple[float, float]:
+    """Time and CoM row where the foot row passes ``level`` between samples ``a`` and ``b``."""
+    span = b.foot_y - a.foot_y
+    w = 0.5 if span == 0 else float(np.clip((level - a.foot_y) / span, 0.0, 1.0))
+    return a.t + w * (b.t - a.t), a.com_y + w * (b.com_y - a.com_y)
+
+
+class FlightPhases:
+    """Detects flights of tracked people and measures them (one ``events`` output).
+
+    Args:
+        keypoints: Named ``keypoints`` output (COCO17).
+        tracks: Named ``tracks`` output whose ids refer to ``keypoints``.
+        output: Name of the produced ``events`` output.
+        event_type: Event type of a flight.
+        ground_window_s: Grounded past from which the ground row is taken.
+        takeoff_rise: Foot rise above the ground, as a fraction of the box height, that confirms
+            a flight.
+        contact_rise: Foot rise below which the person is on the ground; its crossings time
+            take-off and landing. Must be below ``takeoff_rise``.
+        min_flight_s: Shorter flights are rejected (steps, jitter).
+        max_flight_s: Longer "flights" are abandoned (no human jump lasts this long).
+        max_gap_s: Longest stretch without usable ankles inside a flight before it is abandoned.
+        min_coverage: Least visible mass fraction for a sample to be used.
+        confirmed_only: Use only confirmed tracks.
+        stature_m: Optional stature prior; adds the scale it implies (box height / stature) next
+            to the gravity scale as a cross-check, never as a measurement.
+        g: Gravitational acceleration, m/s².
+        analyzer_id: Name in verdicts and errors.
+        metrics: Injected metrics sink.
+    """
+
+    def __init__(
+        self,
+        *,
+        keypoints: str = "pose",
+        tracks: str = "tracks",
+        output: str = "flights",
+        event_type: str = "flight",
+        ground_window_s: float = 0.3,
+        takeoff_rise: float = 0.06,
+        contact_rise: float = 0.02,
+        min_flight_s: float = 0.2,
+        max_flight_s: float = 1.2,
+        max_gap_s: float = 0.1,
+        min_coverage: float = 0.6,
+        confirmed_only: bool = True,
+        stature_m: float | None = None,
+        g: float = G,
+        analyzer_id: str = "flight_phases",
+        metrics: Metrics = NULL_METRICS,
+    ) -> None:
+        if not 0.0 < contact_rise < takeoff_rise < 1.0:
+            raise ConfigError("flight_phases: need 0 < contact_rise < takeoff_rise < 1")
+        if not 0.0 < min_flight_s < max_flight_s:
+            raise ConfigError("flight_phases: need 0 < min_flight_s < max_flight_s")
+        if ground_window_s <= 0 or max_gap_s <= 0 or not 0.0 <= min_coverage <= 1.0:
+            raise ConfigError("flight_phases: invalid window, gap, or coverage")
+        if (stature_m is not None and stature_m <= 0) or g <= 0:
+            raise ConfigError("flight_phases: stature_m and g must be positive")
+        self.analyzer_id = analyzer_id
+        self._keypoints = keypoints
+        self._tracks = tracks
+        self._output = output
+        self._event_type = event_type
+        self._inputs = MappingProxyType({keypoints: "keypoints", tracks: "tracks"})
+        self._outputs = MappingProxyType({output: "events"})
+        self._window = ground_window_s
+        self._takeoff = takeoff_rise
+        self._contact = contact_rise
+        self._min_flight = min_flight_s
+        self._max_flight = max_flight_s
+        self._max_gap = max_gap_s
+        self._min_coverage = min_coverage
+        self._confirmed_only = confirmed_only
+        self._stature = stature_m
+        self._g = g
+        self._metrics = metrics
+        self._states: dict[int, _TrackState] = {}
+        self._clock = ""
+
+    @property
+    def inputs(self) -> Mapping[str, str]:
+        """The keypoints and their tracks."""
+        return self._inputs
+
+    @property
+    def outputs(self) -> Mapping[str, str]:
+        """One ``events`` output."""
+        return self._outputs
+
+    def update(self, item: AnalysisInput) -> Mapping[str, Result]:
+        """Advance every tracked person by one observation; emit the flights that just landed."""
+        pose = item.predictions[self._keypoints]
+        tracks = item.predictions[self._tracks]
+        if not isinstance(pose, KeypointsResult) or not isinstance(tracks, TracksResult):
+            raise ContractViolation("flight_phases: inputs must be keypoints and tracks")
+        if pose.skeleton != COCO17.name:
+            raise ContractViolation(f"flight_phases: needs coco17, got {pose.skeleton!r}")
+        if tracks.source_output != self._keypoints or len(tracks) != len(pose.boxes):
+            raise ContractViolation("flight_phases: tracks do not describe the keypoints")
+        self._clock = item.observation.t.clock
+        t = item.observation.t.t_ns / 1e9
+        com, coverage = centre_of_mass(pose.points, pose.valid)
+        ankles_ok: NDArray[np.bool_] = np.all(pose.valid[:, _ANKLES], axis=1)
+        foot_y = pose.points[:, _ANKLES, 1].max(axis=1)
+        box_h = pose.boxes[:, 3] - pose.boxes[:, 1]
+        events: list[Event] = []
+        for i, track_id in enumerate(tracks.track_ids.tolist()):
+            if track_id < 0 or (self._confirmed_only and not tracks.confirmed[i]):
+                continue
+            state = self._states.setdefault(track_id, _TrackState(last_t=t))
+            if ankles_ok[i] and coverage[i] >= self._min_coverage and box_h[i] > 0:
+                sample = _Sample(
+                    t, float(foot_y[i]), float(com[i, 1]), float(box_h[i]), float(coverage[i])
+                )
+                event = self._step(track_id, state, sample)
+                if event is not None:
+                    events.append(event)
+        self._expire(t, final=item.final)
+        return {self._output: EventsResult(events=tuple(events))}
+
+    def _step(self, track_id: int, state: _TrackState, sample: _Sample) -> Event | None:
+        if state.flight is not None and sample.t - state.last_t > self._max_gap:
+            self._abandon(state, "gap")
+        state.last_t = sample.t
+        flight = state.flight
+        if flight is None:
+            self._grounded(state, sample)
+            return None
+        flight.samples.append(sample)
+        level = flight.ground - self._contact * flight.box_h
+        if sample.foot_y >= level:  # back on the ground
+            previous = flight.samples[-2]
+            landing_t, _ = _crossing(previous, sample, level)
+            state.flight = None
+            state.grounded = deque([sample])
+            return self._finish(track_id, flight, landing_t)
+        if sample.t - flight.takeoff_t > self._max_flight:
+            self._abandon(state, "too_long")
+        return None
+
+    def _grounded(self, state: _TrackState, sample: _Sample) -> None:
+        history = state.grounded
+        while history and sample.t - history[0].t > self._window:
+            history.popleft()
+        if len(history) >= 3 and sample.t - history[0].t >= self._window / 2:
+            ground = float(np.median([s.foot_y for s in history]))
+            box_h = float(np.median([s.box_h for s in history]))
+            if ground - sample.foot_y > self._takeoff * box_h:
+                self._take_off(state, sample, ground, box_h)
+                return
+        history.append(sample)
+
+    def _take_off(self, state: _TrackState, sample: _Sample, ground: float, box_h: float) -> None:
+        """Start a flight at the last contact-level crossing before ``sample``."""
+        level = ground - self._contact * box_h
+        path = [*state.grounded, sample]
+        start = len(path) - 1
+        while start > 0 and path[start - 1].foot_y < level:
+            start -= 1
+        if start == 0:  # already above contact level for the whole window: no clean take-off
+            self._metrics.count(
+                "analysis.flights.rejected", analyzer=self.analyzer_id, reason="no_takeoff"
+            )
+            state.grounded = deque([sample])
+            return
+        takeoff_t, com_y = _crossing(path[start - 1], path[start], level)
+        state.flight = _Flight(takeoff_t, com_y, ground, box_h, path[start:])
+        state.grounded = deque()
+
+    def _finish(self, track_id: int, flight: _Flight, landing_t: float) -> Event | None:
+        duration = landing_t - flight.takeoff_t
+        airborne = flight.samples[:-1]  # the landing sample is already on the ground
+        if duration < self._min_flight or len(airborne) < 5:
+            self._metrics.count(
+                "analysis.flights.rejected", analyzer=self.analyzer_id, reason="short"
+            )
+            return None
+        try:
+            fit = fit_ballistic([s.t for s in airborne], [s.com_y for s in airborne], g=self._g)
+        except ContractViolation:
+            self._metrics.count(
+                "analysis.flights.rejected", analyzer=self.analyzer_id, reason="not_ballistic"
+            )
+            return None
+        dt = float(np.median(np.diff([s.t for s in flight.samples])))
+        height = flight_time_height(duration, g=self._g)
+        com_rise = flight.com_takeoff_y - fit.apex_y
+        foot_rise = flight.ground - min(s.foot_y for s in airborne)
+        scale = fit.pixels_per_metre
+        values = {
+            "flight_time_s": duration,
+            "height_flight_time_m": height,
+            "gravity_px_per_m": scale,
+            "com_rise_px": com_rise,
+            "com_rise_gravity_m": com_rise / scale,
+            "foot_rise_px": foot_rise,
+            "foot_rise_gravity_m": foot_rise / scale,
+            "apex_after_takeoff_s": fit.apex_t - flight.takeoff_t,
+            "fit_residual_px": fit.residual_px,
+            "box_height_px": flight.box_h,
+            "coverage_min": min(s.coverage for s in airborne),
+        }
+        units = {
+            "flight_time_s": "s",
+            "height_flight_time_m": "m",
+            "gravity_px_per_m": "px/m",
+            "com_rise_px": "px",
+            "com_rise_gravity_m": "m",
+            "foot_rise_px": "px",
+            "foot_rise_gravity_m": "m",
+            "apex_after_takeoff_s": "s",
+            "fit_residual_px": "px",
+            "box_height_px": "px",
+            "coverage_min": "1",
+        }
+        if self._stature is not None:
+            values["scale_gravity_over_stature"] = scale / (flight.box_h / self._stature)
+            units["scale_gravity_over_stature"] = "1"
+        # One frame interval per end bounds the timing error of the contact crossings.
+        uncertainty = {
+            "flight_time_s": dt,
+            "height_flight_time_m": self._g * duration * dt / 4,
+        }
+        self._metrics.count("analysis.flights.detected", analyzer=self.analyzer_id)
+        return Event(
+            event_type=self._event_type,
+            track_id=track_id,
+            t_start=self._timestamp(flight.takeoff_t),
+            t_end=self._timestamp(landing_t),
+            values=values,
+            units=units,
+            uncertainty=uncertainty,
+        )
+
+    def _timestamp(self, t: float) -> Timestamp:
+        return Timestamp(round(t * 1e9), self._clock)
+
+    def _abandon(self, state: _TrackState, reason: str) -> None:
+        state.flight = None
+        state.grounded = deque()
+        self._metrics.count("analysis.flights.rejected", analyzer=self.analyzer_id, reason=reason)
+
+    def _expire(self, t: float, *, final: bool) -> None:
+        for track_id, state in list(self._states.items()):
+            unseen = t - state.last_t
+            if state.flight is not None and (final or unseen > self._max_gap):
+                self._abandon(state, "stream_end" if final else "lost")
+            if final or unseen > self._max_flight:
+                del self._states[track_id]
+
+
+ANALYZERS.add("flight_phases", FlightPhases)
