@@ -656,7 +656,7 @@ def check_analyzer_chain(model_outputs, analyzers) -> dict[str, str]   # assembl
 
 | analyzer | Reads → produces | Notes |
 |----------|------------------|-------|
-| `iou_tracker` | `keypoints` or `detections` → `tracks` | Constant-velocity box prediction over timestamps, greedy IoU matching, `min_hits` to confirm, `max_age_s` to drop. Identity swaps of crossing players with similar boxes are possible (FM-PE-10) |
+| `iou_tracker` | `keypoints` or `detections` → `tracks` | Constant-velocity box prediction over timestamps, greedy IoU matching, `min_hits` to confirm, `max_age_s` to drop, only boxes ≥ `new_track_score` start a track. Identity swaps of crossing players with similar boxes are possible (FM-PE-10) |
 
 ## 6. Testing
 Owned by [`ENGINEERING.md` §3](ENGINEERING.md#3-testing): test kinds, the contract suites, coverage gates, and
