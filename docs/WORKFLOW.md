@@ -55,8 +55,10 @@ or rewrite history on a branch someone else may have pulled.
   Required checks: `lint`, `test (ubuntu-latest)`, `test (windows-latest)`.
 - **GPU workflow** (`.github/workflows/gpu.yml`): on the self-hosted laptop runner, only by manual dispatch or the
   `gpu-test` label; never required for merging (setup: `ENVIRONMENT.md` §2.1).
-- **Merge**: squash merge into `dev` after green CI. The developer decides when a PR is merged; an agent merges only
-  when the developer has asked it to, or under a standing delegation recorded in `DECISIONS.md` (currently D-033).
+- **Merge**: squash merge into `dev` after green CI. An agent merges its own PR on green CI (D-046) **unless** the PR
+  changes a `core` contract or a structural principle, adds an ADR, takes a decision with no clear default, publishes a
+  release to `main`, or deletes data — those wait for the developer. Never force-push; to move work onto a new base,
+  start a new branch and cherry-pick.
 
 ## 6. Releases
 - Each milestone M*n* (n ≥ 1) ends with a release `v0.<n>.0`. M0 (documentation only) has no release (D-024).
@@ -83,3 +85,14 @@ Re-enable required approvals when collaborators join, and revisit the self-hoste
 ## 8. Incidents
 - Troubleshooting records: `docs/troubleshooting/YYYY-MM-DD-<slug>.md` with symptom, root cause, fix, prevention.
 - A production-style bug on a release goes through a `hotfix/*` branch.
+
+## 9. Conformance Reviews (D-047)
+Autonomous work is checked against the original design before drift accumulates.
+- **When**: at each milestone boundary; after about five PRs merged since the last review; before merging a PR that
+  changes a `core` contract or a layer.
+- **Checklist**: VISION philosophy and portfolio goals; P1–P6; DP-1 – DP-9; ER-1 – ER-6; documents vs. code (a failure
+  mode, contract, or rule described as built must exist in code, or be marked planned or accepted).
+- **Record**: `docs/reviews/YYYY-MM-DD.md` — scope (PRs and commits covered), what holds with evidence (file or test),
+  drift found with alternatives and a recommendation, and the issues opened for it.
+- **For the developer**: a short summary in their language plus a visual overview of the main architecture changes and
+  measured results since the last review (diagram and numbers, not prose only).
