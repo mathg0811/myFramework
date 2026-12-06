@@ -20,11 +20,14 @@ from visionarch.core import (
     ActionResult,
     ContractViolation,
     DetectionsResult,
+    Event,
+    EventsResult,
     KeypointsResult,
     RegressionResult,
     Result,
     TextResult,
     Timestamp,
+    TracksResult,
     result_from_dict,
 )
 
@@ -85,6 +88,31 @@ def _action(**overrides: object) -> ActionResult:
     }
     fields.update(overrides)
     return ActionResult(**fields)  # type: ignore[arg-type]
+
+
+def _tracks(**overrides: object) -> TracksResult:
+    fields: dict[str, object] = {
+        "source_output": "pose",
+        "track_ids": np.array([0, 4, -1], np.int64),
+        "hits": np.array([3, 1, 0], np.int64),
+        "confirmed": np.array([True, False, False]),
+    }
+    fields.update(overrides)
+    return TracksResult(**fields)  # type: ignore[arg-type]
+
+
+def _event(**overrides: object) -> Event:
+    fields: dict[str, object] = {
+        "event_type": "jump",
+        "track_id": 4,
+        "t_start": Timestamp(1_000_000_000, "cam0"),
+        "t_end": Timestamp(1_500_000_000, "cam0"),
+        "values": {"height": 0.52, "flight_time": 0.5},
+        "units": {"height": "m", "flight_time": "s"},
+        "uncertainty": {"height": 0.04},
+    }
+    fields.update(overrides)
+    return Event(**fields)  # type: ignore[arg-type]
 
 
 @dataclass(frozen=True)
@@ -148,6 +176,42 @@ CASES: dict[str, KindCase] = {
             lambda: _action(dt=0.0),
         ],
     ),
+    "tracks": KindCase(
+        valid=[
+            _tracks,
+            lambda: _tracks(track_ids=[], hits=[], confirmed=[]),
+        ],
+        invalid=[
+            lambda: _tracks(source_output=""),
+            lambda: _tracks(track_ids=np.array([0, 0, 1], np.int64)),
+            lambda: _tracks(track_ids=np.array([0, 1, -2], np.int64)),
+            lambda: _tracks(hits=np.array([1, 1], np.int64)),
+            lambda: _tracks(hits=np.array([1, -1, 0], np.int64)),
+            lambda: _tracks(confirmed=np.array([True, False, True])),
+            lambda: _tracks(track_ids=np.zeros((3, 1), np.int64)),
+        ],
+    ),
+    "events": KindCase(
+        valid=[
+            lambda: EventsResult(
+                events=(_event(), _event(track_id=-1, values={}, units={}, uncertainty={}))
+            ),
+            EventsResult,
+        ],
+        invalid=[
+            lambda: EventsResult(events=("jump",)),  # type: ignore[arg-type]
+            lambda: EventsResult(events=(_event(event_type=""),)),
+            lambda: EventsResult(events=(_event(track_id=-2),)),
+            lambda: EventsResult(events=(_event(t_end=Timestamp(0, "cam0")),)),
+            lambda: EventsResult(events=(_event(t_end=Timestamp(2_000_000_000, "sim")),)),
+            lambda: EventsResult(events=(_event(units={"height": "m"}),)),
+            lambda: EventsResult(events=(_event(uncertainty={"speed": 1.0}),)),
+            lambda: EventsResult(events=(_event(uncertainty={"height": -0.1}),)),
+            lambda: EventsResult(
+                events=(_event(values={"height": float("nan"), "flight_time": 0.5}),)
+            ),
+        ],
+    ),
 }
 
 
@@ -203,3 +267,10 @@ def test_result_from_dict_rejects_unknown_or_missing_kind() -> None:
 
 def test_action_horizon() -> None:
     assert _action().horizon == 4
+
+
+def test_event_duration_and_events_length() -> None:
+    event = _event()
+    assert event.duration_s == pytest.approx(0.5)
+    assert len(EventsResult(events=(event, event))) == 2
+    assert len(_tracks()) == 3

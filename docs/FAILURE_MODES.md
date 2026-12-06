@@ -52,7 +52,7 @@ Verdicts follow `VerdictLevel`: **PASS**, **FLAGGED** (usable but marked unrelia
 | FM-PE-07 | Temporal jitter / flicker | Keypoints jump between frames | Velocity / acceleration above physical bounds | `temporal_smoothness` | Add noise spikes to a keypoint track | M5 |
 | FM-PE-08 | Keypoints mixed across people | One skeleton built from two people | Strong overlap between person boxes; bone-length violation | `crop_overlap`, `bone_length_consistency` | Overlapping boxes with mixed keypoints | M5 |
 | FM-PE-09 | Unreliable small subject | Noisy keypoints on tiny persons | Person bbox height below threshold | `min_person_size` → FLAGGED | Downscale a fixture | M2 |
-| FM-PE-10 | Identity swap | Two people's IDs exchanged across frames | Track-to-detection cost spikes (needs tracking) | Accepted until tracking exists | Swap two tracks | Later |
+| FM-PE-10 | Identity swap | Two people's IDs exchanged across frames | Track-to-detection cost spikes | Box tracker `iou_tracker` with constant-velocity prediction (ADR-0002 S0); swap detection from cost spikes and appearance comes later in M7 | Swap two tracks | M7 |
 | FM-PE-11 | Overconfident miscalibration | High scores on wrong outputs | Score vs. accuracy on the eval set | Calibration report per model; thresholds set per model, never global | Evaluation, not unit test | M3 |
 
 ### Runtime (`RT`)
@@ -103,4 +103,4 @@ Every framework guardrail rule maps to at least one failure mode.
 reports the detection rate per failure mode, the false-alarm rate on clean frames, and the guard latency (D-044);
 the volleyball configuration's report is in `projects/volleyball_pose/reports/`.
 
-**Accepted without defense for now**: FM-PE-02 and FM-PE-10 (need tracking), FM-IN-05 (needs a reference distribution) — scheduled under *Later* in the roadmap.
+**Accepted without defense for now**: FM-PE-02 (gap filling on top of tracking), FM-PE-10 (tracking exists, swap detection does not yet), FM-IN-05 (needs a reference distribution) — scheduled under *Later* in the roadmap.

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import pytest
 
+from visionarch.analysis.tracking import IoUTracker
 from visionarch.core import (
     ActionResult,
+    AnalysisInput,
     ConfigError,
     ContractViolation,
     DetectionsResult,
+    Event,
+    EventsResult,
     FallbackAction,
     Image,
     InferenceError,
@@ -17,11 +21,13 @@ from visionarch.core import (
     Observation,
     ObservationSpec,
     Prediction,
+    Result,
     ResultRecord,
     SourceError,
     StreamSpec,
     Text,
     TextResult,
+    TracksResult,
     VerdictLevel,
 )
 from visionarch.guardrails.chain import GuardChain
@@ -305,3 +311,65 @@ def test_a_run_may_outlast_the_shutdown_grace_period(monkeypatch: pytest.MonkeyP
     summary = runner.run()
     assert summary.records == 10
     assert summary.wall_time_s > 0.05
+
+
+# ------------------------------------------------------------------ analyze stage (ADR-0002)
+
+
+class _CountingAnalyzer:
+    """Emits one event per observation count, and a closing event on the final observation."""
+
+    analyzer_id = "counting"
+
+    def __init__(self, *, reads: str = "det", kind: str = "detections") -> None:
+        self.inputs = {reads: kind}
+        self.outputs = {"events": "events"}
+        self.seen: list[tuple[int, bool]] = []
+
+    def update(self, item: AnalysisInput) -> Mapping[str, Result]:
+        self.seen.append((item.observation.obs_id, item.final))
+        t = item.observation.t
+        events = (Event(event_type="end", track_id=-1, t_start=t, t_end=t),) if item.final else ()
+        return {"events": EventsResult(events=events)}
+
+
+def test_analyzers_see_every_observation_and_close_on_the_last() -> None:
+    analyzer = _CountingAnalyzer()
+    tracker = IoUTracker(input="det", input_kind="detections")
+    runner, sink, _ = _runner(5, analyzers=[tracker, analyzer])
+    summary = runner.run()
+    assert [r.obs_id for r in sink.records] == list(range(5))
+    assert analyzer.seen == [(0, False), (1, False), (2, False), (3, False), (4, True)]
+    assert all(isinstance(r.predictions["tracks"], TracksResult) for r in sink.records)
+    assert [len(r.predictions["events"]) for r in sink.records] == [0, 0, 0, 0, 1]  # type: ignore[arg-type]
+    assert "analyze" in summary.stage_latency_s
+    assert "analyze" in sink.records[0].timings_s
+
+
+def test_no_analyzers_means_no_analyze_stage() -> None:
+    runner, _, _ = _runner(3)
+    assert "analyze" not in runner.run().stage_latency_s
+
+
+def test_analyzer_chain_is_checked_at_assembly() -> None:
+    with pytest.raises(ConfigError, match="nothing before it produces"):
+        _runner(1, analyzers=[_CountingAnalyzer(reads="pose", kind="keypoints")])
+    with pytest.raises(ConfigError, match="already exists"):
+        _runner(1, analyzers=[_CountingAnalyzer(), _CountingAnalyzer()])
+
+
+def test_an_undeclared_analyzer_output_is_fatal() -> None:
+    class Wrong(_CountingAnalyzer):
+        def update(self, item: AnalysisInput) -> Mapping[str, Result]:
+            return {"other": EventsResult()}
+
+    runner, _, _ = _runner(3, analyzers=[Wrong()])
+    with pytest.raises(ContractViolation, match="declared"):
+        runner.run()
+
+
+def test_analyzers_follow_one_source() -> None:
+    observations = [image_observation(0, source_id="a"), image_observation(1, source_id="b")]
+    runner, _, _ = _runner(source=ListSource(observations), analyzers=[_CountingAnalyzer()])
+    with pytest.raises(ContractViolation, match="one source"):
+        runner.run()

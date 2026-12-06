@@ -253,3 +253,19 @@ def test_with_source_swaps_only_the_source(tmp_path: Path) -> None:
     assert swapped.model == config.model and swapped.sinks == config.sinks
     with pytest.raises(ConfigError, match="source replaced"):
         with_source(config, {"num_frames": 2})
+
+
+def test_analyzers_are_assembled_and_their_outputs_reach_the_sinks(tmp_path: Path) -> None:
+    tracker = {"type": "iou_tracker", "input": "detections", "input_kind": "detections"}
+    config = parse_config(_config(tmp_path, analyzers=[tracker]))
+    runner = build_runner(config)
+    runner.run()
+    lines = (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()
+    first = json.loads(lines[0])
+    assert first["predictions"]["tracks"]["kind"] == "tracks"
+
+
+def test_an_analyzer_reading_a_missing_output_fails_at_assembly(tmp_path: Path) -> None:
+    config = parse_config(_config(tmp_path, analyzers=[{"type": "iou_tracker"}]))
+    with pytest.raises(ConfigError, match="nothing before it produces"):
+        build_runner(config)

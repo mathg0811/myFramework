@@ -36,27 +36,23 @@ source ──Q──▶ predict ──Q──▶ guard ──Q──▶ analyze 
 - The analyze stage sees only **accepted** results (after the guard): reasoning never runs on rejected outputs.
 - Its outputs are added to the same `ResultRecord` under named outputs, so every existing sink writes them.
 
-### 2.2 Contracts (`core/analysis.py`, new)
-```python
-class Analyzer(Protocol):
-    analyzer_id: str
-    consumes: frozenset[str]            # result kinds it reads (from the model or from earlier analyzers)
-    produces: Mapping[str, str]         # named output -> result kind, checked at assembly like a model's OutputSpec
-    def update(self, record: AnalysisInput) -> Mapping[str, Result]: ...   # one observation, in order
-    def flush(self) -> Mapping[str, Result]: ...                            # end of stream: close open events
-```
-- `AnalysisInput`: the observation's `obs_id`, `t`, accepted predictions, and the outputs of earlier analyzers in the chain.
+### 2.2 Contracts (`core/analysis.py`)
+An `Analyzer` declares `inputs` and `outputs` (named output → result kind, checked at assembly like a model's output
+spec) and implements `update(AnalysisInput) -> Mapping[str, Result]`; `AnalysisInput` carries the observation, the
+accepted predictions plus earlier analyzers' outputs, and `final` for the last observation of the stream (the stage
+holds each record back by one observation so open phases close inside the stream, instead of a separate `flush`).
+The exact contract is owned by `ARCHITECTURE.md` §5.13.
 - **State is explicit and per source**; analyzers are deterministic given the same input sequence (replayable, testable).
 - **Late emission is normal** (P3): an event is known only after it ends (landing ends a jump). Results carry the
   times *they describe* (`t_start`, `t_end`), independent of the observation that emitted them. A per-analyzer
   `max_delay_s` bounds the wait (live use) and is reported.
 - Analysis guards use the existing `Guardrail` / `Verdict` contract on analyzer outputs (e.g. a jump height outside
-  0.05 – 1.40 m is FLAGGED with reasons, never silently dropped — DP-4).
+  a plausible envelope is FLAGGED with reasons, never silently dropped — DP-4).
 
 ### 2.3 New standard result kinds (`core/results.py`)
 | kind | Fields | Purpose |
 |------|--------|---------|
-| `tracks` | `source_output`, `track_ids (N,)`, `ages (N,)`, `states (N,)` (tentative / confirmed / lost) | Identity for the N people (or objects) of one output in one frame |
+| `tracks` | `source_output`, `track_ids (N,)`, `hits (N,)`, `confirmed (N,)` | Identity for the N people (or objects) of one output in one frame |
 | `events` | `event_type`, `track_id`, `t_start`, `t_end`, `values: Mapping[str, float]`, `units`, `uncertainty` | A phase with a duration (jump, swing, contact) and its measurements |
 
 Measurements are fields of an event (F1 – F5 belong to a jump of one track); a standalone time series (F6) is a

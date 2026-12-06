@@ -365,6 +365,185 @@ class RegressionResult(Result):
         )
 
 
+@register_result_kind
+@dataclass(frozen=True, kw_only=True, eq=False)
+class TracksResult(Result):
+    """Identities of the N items of another output in the same record (ADR-0002).
+
+    Entry ``i`` belongs to item ``i`` of ``source_output`` (a person of a keypoints result, a box of
+    a detections result); the analyze stage checks that both have the same length.
+
+    Attributes:
+        source_output: Named output whose items the ids refer to.
+        track_ids: ``(N,)`` int64; ``-1`` marks an item the tracker does not follow. Ids ``>= 0``
+            are unique within the frame and stable across frames.
+        hits: ``(N,)`` int64, frames in which the track was matched so far (0 for untracked items).
+        confirmed: ``(N,)`` bool, the track has been seen often enough to be trusted.
+    """
+
+    kind: ClassVar[str] = "tracks"
+
+    source_output: str
+    track_ids: NDArray[np.int64]
+    hits: NDArray[np.int64]
+    confirmed: NDArray[np.bool_]
+
+    def __post_init__(self) -> None:
+        if not self.source_output:
+            raise ContractViolation("tracks: source_output must not be empty")
+        ids = _array(self.track_ids, np.int64, "tracks.track_ids")
+        hits = _array(self.hits, np.int64, "tracks.hits")
+        confirmed = _array(self.confirmed, np.bool_, "tracks.confirmed")
+        n = ids.shape[0] if ids.ndim == 1 else -1
+        _shape(ids, (None,), "tracks.track_ids")
+        _shape(hits, (n,), "tracks.hits")
+        _shape(confirmed, (n,), "tracks.confirmed")
+        if ids.size and ids.min() < -1:
+            raise ContractViolation("tracks.track_ids: ids must be >= -1")
+        followed = ids[ids >= 0]
+        if np.unique(followed).size != followed.size:
+            raise ContractViolation("tracks.track_ids: an id appears twice in one frame")
+        if hits.size and hits.min() < 0:
+            raise ContractViolation("tracks.hits: must be >= 0")
+        if np.any(confirmed & (ids < 0)):
+            raise ContractViolation("tracks.confirmed: an untracked item cannot be confirmed")
+        object.__setattr__(self, "track_ids", freeze_array(ids))
+        object.__setattr__(self, "hits", freeze_array(hits))
+        object.__setattr__(self, "confirmed", freeze_array(confirmed))
+
+    def __len__(self) -> int:
+        return int(self.track_ids.shape[0])
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to JSON-compatible data."""
+        return {
+            **self._header(),
+            "source_output": self.source_output,
+            "track_ids": self.track_ids.tolist(),
+            "hits": self.hits.tolist(),
+            "confirmed": self.confirmed.tolist(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        """Rebuild from :meth:`to_dict` output."""
+        cls._check_header(data)
+        return cls(
+            source_output=data["source_output"],
+            track_ids=np.asarray(data["track_ids"], np.int64).reshape(-1),
+            hits=np.asarray(data["hits"], np.int64).reshape(-1),
+            confirmed=np.asarray(data["confirmed"], np.bool_).reshape(-1),
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Event:
+    """A phase with a duration (a jump, a swing, a contact) and its measurements (ADR-0002).
+
+    Attributes:
+        event_type: What happened, e.g. ``"jump"``.
+        track_id: Track the event belongs to; ``-1`` for an event of no tracked item.
+        t_start: When the phase began (the time it describes, not when it was emitted, P3).
+        t_end: When it ended; same clock, not before ``t_start``.
+        values: Measurement name → finite value.
+        units: Measurement name → unit; every value needs one.
+        uncertainty: Measurement name → non-negative standard uncertainty, in the value's unit.
+            Optional per value; a missing entry means "not estimated", never "exact".
+    """
+
+    event_type: str
+    track_id: int
+    t_start: Timestamp
+    t_end: Timestamp
+    values: Mapping[str, float] = field(default_factory=dict)
+    units: Mapping[str, str] = field(default_factory=dict)
+    uncertainty: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.event_type:
+            raise ContractViolation("event: event_type must not be empty")
+        if self.track_id < -1:
+            raise ContractViolation("event: track_id must be >= -1")
+        if self.t_end.seconds_since(self.t_start) < 0:
+            raise ContractViolation("event: t_end is before t_start")
+        if set(self.values) != set(self.units):
+            raise ContractViolation("event: every value needs exactly one unit")
+        if not set(self.uncertainty) <= set(self.values):
+            raise ContractViolation("event: uncertainty given for a value that does not exist")
+        values = {k: float(v) for k, v in self.values.items()}
+        uncertainty = {k: float(v) for k, v in self.uncertainty.items()}
+        if not all(np.isfinite(v) for v in (*values.values(), *uncertainty.values())):
+            raise ContractViolation("event: values and uncertainties must be finite")
+        if any(u < 0 for u in uncertainty.values()):
+            raise ContractViolation("event: uncertainty must be >= 0")
+        object.__setattr__(self, "values", MappingProxyType(values))
+        object.__setattr__(self, "units", MappingProxyType(dict(self.units)))
+        object.__setattr__(self, "uncertainty", MappingProxyType(uncertainty))
+
+    @property
+    def duration_s(self) -> float:
+        """Seconds from start to end."""
+        return self.t_end.seconds_since(self.t_start)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to JSON-compatible data."""
+        return {
+            "event_type": self.event_type,
+            "track_id": self.track_id,
+            "t_start": _timestamp_to_dict(self.t_start),
+            "t_end": _timestamp_to_dict(self.t_end),
+            "values": dict(self.values),
+            "units": dict(self.units),
+            "uncertainty": dict(self.uncertainty),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        """Rebuild from :meth:`to_dict` output."""
+        return cls(
+            event_type=data["event_type"],
+            track_id=int(data["track_id"]),
+            t_start=_timestamp_from_dict(data["t_start"]),
+            t_end=_timestamp_from_dict(data["t_end"]),
+            values=data["values"],
+            units=data["units"],
+            uncertainty=data.get("uncertainty", {}),
+        )
+
+
+@register_result_kind
+@dataclass(frozen=True, kw_only=True, eq=False)
+class EventsResult(Result):
+    """Events completed at this observation (usually none). Events are emitted once, when known.
+
+    Attributes:
+        events: The completed events, in emission order.
+    """
+
+    kind: ClassVar[str] = "events"
+
+    events: tuple[Event, ...] = ()
+
+    def __post_init__(self) -> None:
+        events = tuple(self.events)
+        if not all(isinstance(e, Event) for e in events):
+            raise ContractViolation("events: every item must be an Event")
+        object.__setattr__(self, "events", events)
+
+    def __len__(self) -> int:
+        return len(self.events)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to JSON-compatible data."""
+        return {**self._header(), "events": [e.to_dict() for e in self.events]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        """Rebuild from :meth:`to_dict` output."""
+        cls._check_header(data)
+        return cls(events=tuple(Event.from_dict(e) for e in data["events"]))
+
+
 FinishReason = Literal["stop", "length", "timeout", "error"]
 
 

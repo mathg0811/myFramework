@@ -151,7 +151,7 @@ layers = [
     "visionarch.bench",
     "visionarch.pipeline",
     "visionarch.config",
-    "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry | visionarch.evaluation",
+    "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry | visionarch.evaluation | visionarch.analysis",
     "visionarch.ops",
     "visionarch.core",
 ]
@@ -170,6 +170,7 @@ source_modules = [
     "visionarch.guardrails",
     "visionarch.telemetry",
     "visionarch.evaluation",
+    "visionarch.analysis",
     "visionarch.ops",
     "visionarch.core",
 ]

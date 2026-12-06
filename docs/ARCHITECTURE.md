@@ -35,7 +35,7 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
                     │
   assembly       config/                     typed configs → components via registries
                     │
-  modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ telemetry/ │ evaluation/   (siblings: independent)
+  modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ analysis/ │ telemetry/ │ evaluation/   (siblings: independent)
                     │
   shared ops     ops/                        pure numpy operations shared by modules (boxes, NMS, affine)
                     │
@@ -54,10 +54,14 @@ contract in `pyproject.toml` (ER-2). The data engine and training packages ([ADR
 ## 3. Data Flow (Runtime View)
 
 ```
- ObservationSource ──Q──▶ predict ──Q──▶ guard ──Q──▶ sink(s)
-  (source thread)        (TaskModel.predict   (GuardChain: rules,    (ResultRecord →
-                          + fallback policy)   action shields)        JSON lines, ...)
+ ObservationSource ──Q──▶ predict ──Q──▶ guard ──Q──▶ [analyze ──Q──▶] sink(s)
+  (source thread)        (TaskModel.predict   (GuardChain: rules,   (Analyzer chain:   (ResultRecord →
+                          + fallback policy)   action shields)       tracks, events)    JSON lines, ...)
 ```
+
+- **Analyze stage** (optional, ADR-0002, §5.13): exists only when `analyzers` are configured. It runs the analyzer chain
+  on the accepted results of one source and adds their outputs to the record. It holds each packet back by one
+  observation, so the last one is analysed with `final=True` and open phases close inside the stream.
 
 - **Stages** (`pipeline/runner.py`, D-032): each runs in its own thread behind a `BoundedQueue`. Pre-processing,
   backend inference, and post-processing happen *inside* the task model, because only the model knows its own
@@ -135,6 +139,7 @@ myFramework/
 │   │   ├── model.py              #   TaskModel, pre/post-processor, ImageTransform, TASK_MODELS
 │   │   ├── io.py                 #   ObservationSource, ResultSink, ResultRecord, SOURCES / SINKS
 │   │   ├── guard.py              #   Guardrail, ActionShield, FallbackPolicy, Verdict, registries
+│   │   ├── analysis.py           #   Analyzer, AnalysisInput, ANALYZERS, chain checks (ADR-0002)
 │   │   ├── metrics.py            #   Metrics contract + no-op default
 │   │   ├── errors.py             #   error taxonomy
 │   │   └── registry.py           #   name → implementation registration / lookup
@@ -163,6 +168,8 @@ myFramework/
 │   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints), pose_temporal.py (D-043)
 │   │   ├── chain.py              #   GuardChain: rules + action shields
 │   │   └── fallback.py           #   DefaultFallbackPolicy
+│   ├── analysis/                 # analyzers: reasoning across frames after the guard (ADR-0002)
+│   │   └── tracking.py           #   iou_tracker: constant-velocity IoU tracking (FM-PE-10 limit)
 │   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
 │   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
 │   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
@@ -326,6 +333,8 @@ Standard kinds (struct-of-arrays: one numpy array per field, so post-processing 
 | `regression` (`RegressionResult`) | `values: Mapping[str, ndarray]`, `units: Mapping[str, str]` | at least one value; finite; every value has a unit |
 | `text` (`TextResult`) | `text`, `finish_reason`, `structured: Mapping \| None` | `finish_reason` in {stop, length, timeout, error} |
 | `action` (`ActionResult`) | `space: str`, `values (H,D)`, `t: Timestamp`, `dt: float` | H ≥ 1, D ≥ 1, finite values, dt > 0 (D vs. the `ActionSpace` is checked by the shield) |
+| `tracks` (`TracksResult`) | `source_output`, `track_ids (N,)` int64, `hits (N,)`, `confirmed (N,)` bool | aligned with the N items of `source_output` (checked by the tracker); ids ≥ −1 (−1 = untracked), unique per frame; an untracked item is never confirmed |
+| `events` (`EventsResult`) | `events: tuple[Event]`; `Event`: `event_type`, `track_id`, `t_start`, `t_end`, `values`, `units`, `uncertainty` | end not before start, same clock; every value has a unit; finite values; uncertainty ≥ 0 and only for existing values |
 | `segmentation` | planned | — |
 
 Skeletons (keypoint names, bones, left/right pairs) are registered in `SKELETONS` (`core/skeletons.py`);
@@ -614,6 +623,40 @@ class ModelManifest:  # schema_version 1
 - Weights' license and training-data terms live in `license` / `license_notes` (`DATA_POLICY.md`).
 
 ---
+
+### 5.13 Analysis — reasoning across frames (`core/analysis.py`, ADR-0002)
+
+```python
+@dataclass(frozen=True)
+class AnalysisInput:
+    observation: Observation
+    predictions: Mapping[str, Result]   # accepted model outputs + outputs of earlier analyzers
+    final: bool                         # last observation of the stream: close open phases
+
+class Analyzer(Protocol):
+    analyzer_id: str
+    inputs: Mapping[str, str]           # named output → kind it reads
+    outputs: Mapping[str, str]          # named output → kind it returns on every update
+    def update(self, item: AnalysisInput) -> Mapping[str, Result]: ...
+
+ANALYZERS: Registry[type[Analyzer]]
+def check_analyzer_chain(model_outputs, analyzers) -> dict[str, str]   # assembly (DP-2)
+```
+
+- **Chain**: analyzers run in config order; each sees the model's accepted outputs and every earlier analyzer's
+  outputs. Assembly fails when an input is missing or of another kind, or an output name is taken.
+- **Every update returns exactly the declared outputs** (an empty `events` result when nothing completed);
+  anything else is a `ContractViolation`.
+- **One source, in order**: an analyzer's state belongs to one source; a second source id in the same run is a
+  `ContractViolation` (multi-source analysis comes with multi-camera observations).
+- **Late emission** (P3): an event is emitted with the observation at which it becomes known and carries the times
+  it describes (`t_start`, `t_end`).
+- **Determinism**: the same input sequence gives the same outputs (replayable from JSON lines).
+- Analysis guardrails (plausibility of derived values) use the `Guardrail` contract on analyzer outputs — with S1.
+
+| analyzer | Reads → produces | Notes |
+|----------|------------------|-------|
+| `iou_tracker` | `keypoints` or `detections` → `tracks` | Constant-velocity box prediction over timestamps, greedy IoU matching, `min_hits` to confirm, `max_age_s` to drop. Identity swaps of crossing players with similar boxes are possible (FM-PE-10) |
 
 ## 6. Testing
 Owned by [`ENGINEERING.md` §3](ENGINEERING.md#3-testing): test kinds, the contract suites, coverage gates, and
