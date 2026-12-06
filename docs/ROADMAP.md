@@ -51,7 +51,7 @@ Scope
 - Detection adapter (YOLOX) and the top-down composite with pretrained RTMPose (#8)
 - Basic guardrails: confidence floor, geometry sanity, person cap, numeric sanity
 - Benchmark harness v1: per-stage latency (p50 / p99), throughput, VRAM, environment capture
-- Latency and memory targets (NFRs) set from the measured baseline
+- Latency and memory targets (NFRs) set from the measured baseline (D-045)
 
 Exit criteria
 - Pretrained pose runs on volleyball clips on CPU and CUDA with identical result schemas
@@ -103,6 +103,8 @@ Scope
 
 Exit criteria
 - Before/after benchmark report on the reference hardware
+- Latency and memory targets of D-045 met: predict p95 ≤ 200 ms and GPU memory ≤ 1.5 GiB for top-down pose with CUDA
+  at ≤ 10 persons per frame (baseline: [`projects/volleyball_pose/README.md`](../projects/volleyball_pose/README.md#results))
 
 ## Later (not yet scheduled)
 - Phase 2 optimization: CUDA streams, IOBinding zero-copy, kernel fusion, C++ hot paths

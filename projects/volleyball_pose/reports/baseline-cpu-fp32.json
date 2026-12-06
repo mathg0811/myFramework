@@ -1,0 +1,276 @@
+{
+  "config": {
+    "path": "projects/volleyball_pose/configs/bench_pose_cpu.yaml",
+    "queue_policy": "block",
+    "queue_size": 8,
+    "realtime": false,
+    "sha256": "24f6e7ab822c35586f5e278b4226dd6d47e6dee4409ddb39a9bbc524a65a0a30",
+    "source": "video_file"
+  },
+  "created_utc": "2026-12-01T14:40:49Z",
+  "environment": {
+    "cpu": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+    "cpu_count": 16,
+    "git": {
+      "commit": "bea099553339ccfc435723b858389da3ca233621",
+      "dirty": true
+    },
+    "gpus": [
+      {
+        "clocks.max.sm": "3105 MHz",
+        "clocks.mem": "405 MHz",
+        "clocks.sm": "210 MHz",
+        "driver_version": "595.79",
+        "memory.total": "6141 MiB",
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "power.limit": "[N/A]",
+        "pstate": "P8",
+        "temperature.gpu": "42"
+      }
+    ],
+    "machine": "AMD64",
+    "onnxruntime": {
+      "providers": [
+        "TensorrtExecutionProvider",
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "version": "1.32.0"
+    },
+    "os": "Windows-10-10.0.26200-SP0",
+    "packages": {
+      "numpy": "2.4.6",
+      "onnxruntime-gpu": "1.32.0",
+      "opencv-python-headless": "5.1.0.95",
+      "visionarch": "0.2.0.dev0"
+    },
+    "power_source": "ac",
+    "python": "3.11.18"
+  },
+  "kind": "visionarch.benchmark",
+  "label": "cpu-fp32",
+  "latency_s": {
+    "backend.infer.latency_s{backend=onnxruntime,device=cpu}": {
+      "max": 1.097738100001152,
+      "mean": 0.5054998029377937,
+      "n": 1770.0,
+      "p50": 0.5130721999994421,
+      "p95": 0.7200653400010196,
+      "p99": 0.8047532869994027
+    },
+    "model.detector_s{model=yolox-640x640}": {
+      "max": 1.0750821999972686,
+      "mean": 0.5267319445976745,
+      "n": 870.0,
+      "p50": 0.528697949999696,
+      "p95": 0.7504107150003619,
+      "p99": 0.859256612000061
+    },
+    "model.infer_s{model=yolox-640x640}": {
+      "max": 1.0008754000009503,
+      "mean": 0.4752307516092379,
+      "n": 870.0,
+      "p50": 0.4781206999996357,
+      "p95": 0.6990896900000735,
+      "p99": 0.8006560799999346
+    },
+    "model.pose_infer_s": {
+      "max": 1.0980361000001722,
+      "mean": 0.5353506506897163,
+      "n": 870.0,
+      "p50": 0.5442196500007412,
+      "p95": 0.7322485500015319,
+      "p99": 0.8086421800012241
+    },
+    "model.pose_preprocess_s": {
+      "max": 0.23772050000115996,
+      "mean": 0.06345839310347454,
+      "n": 870.0,
+      "p50": 0.06413545000032173,
+      "p95": 0.10559754500191047,
+      "p99": 0.13650456000123032
+    },
+    "model.postprocess_s{model=yolox-640x640}": {
+      "max": 0.10768580000149086,
+      "mean": 0.004834456666658402,
+      "n": 870.0,
+      "p50": 0.003133600001092418,
+      "p95": 0.005427750001581435,
+      "p99": 0.04465018499915455
+    },
+    "model.preprocess_s{model=yolox-640x640}": {
+      "max": 0.22987369999827933,
+      "mean": 0.045462251609180764,
+      "n": 870.0,
+      "p50": 0.04059219999908237,
+      "p95": 0.08276095000001076,
+      "p99": 0.11050610999893248
+    },
+    "pipeline.latency_s": {
+      "max": 14.795503599998483,
+      "mean": 11.270902602183908,
+      "n": 870.0,
+      "p50": 11.27040445000057,
+      "p95": 12.711086570000223,
+      "p99": 13.640926845999482
+    },
+    "stage.guard.latency_s": {
+      "max": 0.03858909999689786,
+      "mean": 0.0016032452873918082,
+      "n": 870.0,
+      "p50": 0.0014518499992846046,
+      "p95": 0.0022324050005408935,
+      "p99": 0.0031180820016379514
+    },
+    "stage.predict.latency_s": {
+      "max": 2.1021752000015113,
+      "mean": 1.1272610408044887,
+      "n": 870.0,
+      "p50": 1.1250763000007282,
+      "p95": 1.4304472649992017,
+      "p99": 1.6787255790006372
+    },
+    "stage.sink.latency_s": {
+      "max": 0.0769177000001946,
+      "mean": 0.0013384787356051089,
+      "n": 870.0,
+      "p50": 0.0009965500012185657,
+      "p95": 0.0013965300004201704,
+      "p99": 0.005966962001330055
+    },
+    "stage.source.latency_s": {
+      "max": 0.03699820000110776,
+      "mean": 0.005509475977054661,
+      "n": 870.0,
+      "p50": 0.005226499999480438,
+      "p95": 0.0071309900005871885,
+      "p99": 0.008352910999165021
+    }
+  },
+  "memory": {
+    "gpu": {
+      "clock_sm_mean_mhz": 210.0,
+      "memory_used_first_mib": 70.0,
+      "memory_used_peak_mib": 70.0,
+      "power_max_w": 5.48,
+      "power_mean_w": 3.6073336501901077,
+      "samples": 4208.0,
+      "utilization_mean_pct": 0.0
+    },
+    "peak_rss_bytes": 615886848
+  },
+  "model_ids": [
+    "top_down[yolox-640x640+rtmpose-192x256]"
+  ],
+  "options": {
+    "gpu_monitor": true,
+    "label": "cpu-fp32",
+    "observations": null,
+    "repeat": 3,
+    "warmup": 10
+  },
+  "repetitions": [
+    {
+      "counts": {
+        "guard.verdicts{level=flagged,rule=bone_length_consistency}": 257,
+        "guard.verdicts{level=flagged,rule=crop_overlap}": 352,
+        "guard.verdicts{level=flagged,rule=temporal_smoothness}": 42,
+        "guard.verdicts{level=pass,rule=bone_length_consistency}": 43,
+        "guard.verdicts{level=pass,rule=count_cap}": 600,
+        "guard.verdicts{level=pass,rule=crop_overlap}": 248,
+        "guard.verdicts{level=pass,rule=keypoint_confidence}": 300,
+        "guard.verdicts{level=pass,rule=lr_swap_check}": 300,
+        "guard.verdicts{level=pass,rule=temporal_smoothness}": 258
+      },
+      "dropped": 0,
+      "fallbacks": {},
+      "records": 300,
+      "throughput_fps": 0.8570541299679719,
+      "verdicts": {
+        "bone_length_consistency:flagged": 257,
+        "bone_length_consistency:pass": 43,
+        "count_cap:pass": 600,
+        "crop_overlap:flagged": 352,
+        "crop_overlap:pass": 248,
+        "geometry_sanity:pass": 300,
+        "keypoint_confidence:pass": 300,
+        "lr_swap_check:pass": 300,
+        "min_person_size:pass": 300,
+        "person_cap:pass": 300,
+        "temporal_smoothness:flagged": 42,
+        "temporal_smoothness:pass": 258
+      },
+      "wall_time_s": 349.60399099999995
+    },
+    {
+      "counts": {
+        "guard.verdicts{level=flagged,rule=bone_length_consistency}": 257,
+        "guard.verdicts{level=flagged,rule=crop_overlap}": 352,
+        "guard.verdicts{level=flagged,rule=temporal_smoothness}": 42,
+        "guard.verdicts{level=pass,rule=bone_length_consistency}": 43,
+        "guard.verdicts{level=pass,rule=count_cap}": 600,
+        "guard.verdicts{level=pass,rule=crop_overlap}": 248,
+        "guard.verdicts{level=pass,rule=keypoint_confidence}": 300,
+        "guard.verdicts{level=pass,rule=lr_swap_check}": 300,
+        "guard.verdicts{level=pass,rule=temporal_smoothness}": 258
+      },
+      "dropped": 0,
+      "fallbacks": {},
+      "records": 300,
+      "throughput_fps": 0.9008222882270904,
+      "verdicts": {
+        "bone_length_consistency:flagged": 257,
+        "bone_length_consistency:pass": 43,
+        "count_cap:pass": 600,
+        "crop_overlap:flagged": 352,
+        "crop_overlap:pass": 248,
+        "geometry_sanity:pass": 300,
+        "keypoint_confidence:pass": 300,
+        "lr_swap_check:pass": 300,
+        "min_person_size:pass": 300,
+        "person_cap:pass": 300,
+        "temporal_smoothness:flagged": 42,
+        "temporal_smoothness:pass": 258
+      },
+      "wall_time_s": 333.3313216000024
+    },
+    {
+      "counts": {
+        "guard.verdicts{level=flagged,rule=bone_length_consistency}": 257,
+        "guard.verdicts{level=flagged,rule=crop_overlap}": 352,
+        "guard.verdicts{level=flagged,rule=temporal_smoothness}": 42,
+        "guard.verdicts{level=pass,rule=bone_length_consistency}": 43,
+        "guard.verdicts{level=pass,rule=count_cap}": 600,
+        "guard.verdicts{level=pass,rule=crop_overlap}": 248,
+        "guard.verdicts{level=pass,rule=keypoint_confidence}": 300,
+        "guard.verdicts{level=pass,rule=lr_swap_check}": 300,
+        "guard.verdicts{level=pass,rule=temporal_smoothness}": 258
+      },
+      "dropped": 0,
+      "fallbacks": {},
+      "records": 300,
+      "throughput_fps": 0.9042800634883206,
+      "verdicts": {
+        "bone_length_consistency:flagged": 257,
+        "bone_length_consistency:pass": 43,
+        "count_cap:pass": 600,
+        "crop_overlap:flagged": 352,
+        "crop_overlap:pass": 248,
+        "geometry_sanity:pass": 300,
+        "keypoint_confidence:pass": 300,
+        "lr_swap_check:pass": 300,
+        "min_person_size:pass": 300,
+        "person_cap:pass": 300,
+        "temporal_smoothness:flagged": 42,
+        "temporal_smoothness:pass": 258
+      },
+      "wall_time_s": 331.5466598999992
+    }
+  ],
+  "schema_version": 1,
+  "throughput_fps": {
+    "max": 0.9042800634883206,
+    "mean": 0.887385493894461,
+    "min": 0.8570541299679719
+  }
+}
