@@ -49,7 +49,7 @@ def test_labels_round_trip_and_sort_by_frame() -> None:
         lambda: EventMark(event_type="spike", frame=0, player="p1", attack=0),
         lambda: EventMark(event_type="contact", frame=-1, player="p1", attack=0),
         lambda: EventMark(event_type="contact", frame=0, player="", attack=0),
-        lambda: EventMark(event_type="contact", frame=0, player="p", attack=0, point=(1, "x")),
+        lambda: EventMark(event_type="contact", frame=0, player="p", attack=0, point=(1, "x")),  # type: ignore[arg-type]
         lambda: EventMark(
             event_type="contact", frame=0, player="p", attack=0, point=(1, float("nan"))
         ),
