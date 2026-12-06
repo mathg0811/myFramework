@@ -106,7 +106,7 @@ Exit criteria
 - Latency and memory targets of D-045 met: predict p95 ≤ 200 ms and GPU memory ≤ 1.5 GiB for top-down pose with CUDA
   at ≤ 10 persons per frame (baseline: [`projects/volleyball_pose/README.md`](../projects/volleyball_pose/README.md#results))
 
-## M7 — Attack Metrics · `Proposed`
+## M7 — Attack Metrics · `Planned`
 **Goal**: per-attack measurements of volleyball players, derived across frames and checked by physics (D-048).
 
 Scope ([ADR-0002](adr/0002-analysis-stage-and-attack-metrics.md) §3)

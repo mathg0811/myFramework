@@ -1,6 +1,6 @@
 # ADR-0002: Analysis stage, tracking, and volleyball attack metrics
 
-- Status: **Proposed** (waits for the developer, D-046: it adds a pipeline stage and `core` contracts)
+- Status: **Accepted** by the developer, 2026-12-07 (adds a pipeline stage and `core` contracts, D-046)
 - Issue: #75 · Decision: D-048 · Principles: P1, P3, P4, DP-5, DP-6, VISION north star (perception → reasoning → action)
 
 ## 1. Context
@@ -181,5 +181,5 @@ Each stage ends with a report under `projects/volleyball_pose/reports/` (numbers
 - No jump mat or app reference: they are not repeatable → §2.4.2.
 
 Open:
-1. Accept the analyze stage and the `tracks` / `events` kinds as `core` contracts?
+1. ~~Accept the analyze stage and the `tracks` / `events` kinds as `core` contracts?~~ Accepted, 2026-12-07.
 2. New recordings at 60 fps or higher, side-on to the attack, camera on a tripod?
