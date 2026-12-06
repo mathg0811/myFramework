@@ -47,3 +47,16 @@ def test_summary_formatting() -> None:
 
     text = cli.format_summary(RunSummary())
     assert "verdicts      -" in text and "fallbacks     -" in text
+
+
+def test_cli_output_survives_a_console_without_the_character() -> None:
+    import io
+
+    from visionarch.cli import tolerant
+
+    raw = io.BytesIO()
+    stream = tolerant(io.TextIOWrapper(raw, encoding="cp949", newline="\n"))
+    print("visionarch 0.2 — run", file=stream)
+    stream.flush()
+    assert raw.getvalue() == b"visionarch 0.2 ? run\n"
+    tolerant(io.StringIO())  # streams without reconfigure are left alone

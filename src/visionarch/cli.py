@@ -269,12 +269,24 @@ def _progress(err: TextIO) -> Progress:
     return report
 
 
+def tolerant(stream: TextIO) -> TextIO:
+    """Let ``stream`` replace characters its encoding lacks instead of raising.
+
+    A console or pipe on a Korean-locale Windows encodes as cp949, which has no "—"; output must
+    never crash a finished run (D-001).
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if callable(reconfigure):
+        reconfigure(errors="replace")
+    return stream
+
+
 def main(
     argv: Sequence[str] | None = None, *, out: TextIO | None = None, err: TextIO | None = None
 ) -> int:
     """Run the CLI and return a process exit code."""
-    out = out or sys.stdout
-    err = err or sys.stderr
+    out = out or tolerant(sys.stdout)
+    err = err or tolerant(sys.stderr)
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "run":
