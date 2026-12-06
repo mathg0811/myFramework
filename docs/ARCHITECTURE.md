@@ -163,7 +163,8 @@ myFramework/
 │   │   └── sinks/                #   jsonl.py (+ read_records), video.py (overlay / skeleton-only rendering)
 │   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
 │   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
-│   │   └── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
+│   │   ├── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
+│   │   └── geometry.py           #   camera from court references with tolerances, gravity scale, flight-time height (ADR-0002 §2.4)
 │   ├── guardrails/
 │   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints), pose_temporal.py (D-043)
 │   │   ├── chain.py              #   GuardChain: rules + action shields
