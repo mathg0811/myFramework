@@ -45,7 +45,7 @@ The exact contract is owned by `ARCHITECTURE.md` §5.13.
 - **State is explicit and per source**; analyzers are deterministic given the same input sequence (replayable, testable).
 - **Late emission is normal** (P3): an event is known only after it ends (landing ends a jump). Results carry the
   times *they describe* (`t_start`, `t_end`), independent of the observation that emitted them. A per-analyzer
-  `max_delay_s` bounds the wait (live use) and is reported.
+  `max_delay_s` will bound the wait for live sources (not built yet: file runs need no bound).
 - Analysis guards use the existing `Guardrail` / `Verdict` contract on analyzer outputs (e.g. a jump height outside
   a plausible envelope is FLAGGED with reasons, never silently dropped — DP-4).
 
