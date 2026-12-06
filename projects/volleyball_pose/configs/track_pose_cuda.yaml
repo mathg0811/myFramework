@@ -23,5 +23,7 @@ analyzers:
   # Tuned on this clip (reports/tracking-s0.md); score thresholds belong to the detector (FM-PE-11).
   - {type: iou_tracker, input: pose, input_kind: keypoints, min_hits: 3, iou_threshold: 0.1,
      max_age_s: 2.0, velocity_smoothing: 0.1, new_track_score: 0.6}
+  # Jumps (reports/flights-s1.md); the stature prior is a cross-check only (ADR-0002 §2.4).
+  - {type: flight_phases, keypoints: pose, tracks: tracks, stature_m: 1.79}
 sinks:
   - {type: jsonl, path: outputs/track/rally_tracks.jsonl}

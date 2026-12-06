@@ -5,6 +5,7 @@ Production code never imports this package (import-linter contract in ``pyprojec
 
 from visionarch.testing.doubles import ListSource, MemorySink, ScriptedModel, image_observation
 from visionarch.testing.injection import (
+    STANDING_COCO17,
     mirror_left_right,
     pose_result,
     pose_track,
@@ -13,6 +14,7 @@ from visionarch.testing.injection import (
 )
 
 __all__ = [
+    "STANDING_COCO17",
     "ListSource",
     "MemorySink",
     "ScriptedModel",
