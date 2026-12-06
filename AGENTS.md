@@ -53,6 +53,7 @@ Every topic has **exactly one owner**. Other documents link to the owner; they n
 | Data licensing tiers, storage, manifests, publishing rules | `docs/DATA_POLICY.md` |
 | Project-specific scope, data sources, configs, results | `projects/<name>/README.md` and its `docs/` |
 | Incidents and fixes | `docs/troubleshooting/` |
+| Conformance reviews against the design (findings, drift) | `docs/reviews/` (process: `docs/WORKFLOW.md` §9) |
 | Change history | git log |
 | Agent conduct, session protocol, documentation rules | this file |
 
