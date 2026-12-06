@@ -39,6 +39,7 @@ packages/visionarch-train/      visionarch_train  — training; may import visio
 | data | `ingest` | Register media: hash, probe, tier, license → manifest entries | files → `ClipManifest` entries |
 | data | `pseudo_label` | Run a teacher pipeline config through `visionarch` | clips → `AnnotationSet` (source `teacher`) + verdicts |
 | data | `review_select` | Rank frames for human correction from guardrail verdicts and teacher uncertainty | annotations + verdicts → `ReviewQueue` |
+| data | `labeller` | Event and court-point labelling page for attack metrics (ADR-0002, #78); stdlib HTTP server, no tool dependency | clip → `EventLabels` JSON |
 | data | `annotation_io` | Adapter to the labelling tool (the only module that knows its format) | `ReviewQueue` ↔ tool tasks; tool export → `AnnotationSet` (source `human`) |
 | data | `curate` | Merge annotation sources, split by clip, freeze the eval set | manifests + annotation sets → `DatasetVersion` |
 | data | `export` | Write training formats (COCO keypoints JSON + frame images) | `DatasetVersion` → files |

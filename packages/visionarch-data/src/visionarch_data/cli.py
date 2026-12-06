@@ -13,6 +13,8 @@
                                  [--visible-threshold T] [--stride S]
     visionarch-data review-select --signals SIGNALS.json --name N --out QUEUE.json [--budget B]
                                   [--per-clip P] [--min-gap G]
+    visionarch-data label --clip FILE [--labels OUT.json] [--venue VENUE.yaml] [--port P]
+                          [--no-browser]
 
 Media paths must be under ``$VISIONARCH_DATA`` (DATA_POLICY §2). Exit codes: 0 success, 1 problems
 found by ``verify``, 2 configuration or input error.
@@ -23,6 +25,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
@@ -32,17 +35,20 @@ from visionarch.io.data_paths import DATA_ENV
 from visionarch_data.curate import SplitPolicy, curate
 from visionarch_data.export import export_coco
 from visionarch_data.ingest import Provenance, ingest, verify
+from visionarch_data.labeller import LabelSession, serve
 from visionarch_data.manifest_io import (
     load_annotations,
     load_dataset,
     load_manifest,
     load_signals,
+    load_venue_point_names,
     save_annotations,
     save_dataset,
     save_manifest,
     save_queue,
     save_signals,
 )
+from visionarch_data.media import probe_media
 from visionarch_data.pseudo_label import pseudo_label
 from visionarch_data.review_select import SelectionPolicy, review_select
 
@@ -104,6 +110,12 @@ def build_parser() -> argparse.ArgumentParser:
     pick.add_argument("--budget", type=int, default=200)
     pick.add_argument("--per-clip", type=int, default=50)
     pick.add_argument("--min-gap", type=int, default=5)
+    label = commands.add_parser("label", help="mark events and court points in a local web page")
+    label.add_argument("--clip", required=True, type=Path, help="video file under $VISIONARCH_DATA")
+    label.add_argument("--labels", type=Path, default=None, help="default: <clip>.labels.json")
+    label.add_argument("--venue", default=None, help="venue profile YAML (court point names)")
+    label.add_argument("--port", type=int, default=8765)
+    label.add_argument("--no-browser", action="store_true", help="do not open a browser")
     return parser
 
 
@@ -134,6 +146,8 @@ def main(
             return EXIT_OK
         if args.command == "curate":
             return _curate(args, out)
+        if args.command == "label":
+            return _label(args, root, out)
         if args.command == "pseudo-label":
             manifest = load_manifest(args.manifest)
             wanted = [c for c in args.clips.split(",") if c]
@@ -205,6 +219,40 @@ def _curate(args: argparse.Namespace, out: TextIO) -> int:
     for split, count in result.version.frames.items():
         clips = len(result.version.clips(split))
         print(f"{split:<6} {clips:>4} clips {count:>6} frames", file=out)
+    return EXIT_OK
+
+
+def _label(args: argparse.Namespace, root: Path, out: TextIO) -> int:
+    clip = args.clip.resolve()
+    try:
+        clip_name = clip.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        raise ConfigError(f"{clip} is not under the data root {root} (DATA_POLICY §2)") from None
+    venue, names = load_venue_point_names(args.venue) if args.venue else ("", ())
+    media = probe_media(clip)
+    session = LabelSession(
+        clip_path=clip,
+        clip_name=clip_name,
+        labels_path=args.labels or clip.with_name(clip.name + ".labels.json"),
+        fps=media.fps,
+        frames=media.frames,
+        width=media.width,
+        height=media.height,
+        venue=venue,
+        court_points=names,
+    )
+    session.load()  # fail now, not in the page, if existing labels belong to another clip
+    server = serve(session, port=args.port)
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"labelling {clip_name} at {url} -> {session.labels_path} (Ctrl+C to stop)", file=out)
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
     return EXIT_OK
 
 

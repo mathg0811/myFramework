@@ -124,6 +124,23 @@ def load_queue(path: str | Path) -> ReviewQueue:
         raise ConfigError(f"{path}: {exc}") from exc
 
 
+def load_venue_point_names(path: str | Path) -> tuple[str, tuple[str, ...]]:
+    """Venue profile name and its reference names, in file order (for the labelling tool).
+
+    Raises:
+        ConfigError: Unreadable file, no references, or a duplicate name.
+    """
+    file = Path(path)
+    data = _read_yaml(file)
+    references = data.get("references")
+    if not isinstance(references, list) or not references:
+        raise ConfigError(f"{file}: a venue profile needs a non-empty 'references' list")
+    names = tuple(str(r.get("name", "")) for r in references if isinstance(r, dict))
+    if len(names) != len(references) or not all(names) or len(set(names)) != len(names):
+        raise ConfigError(f"{file}: every reference needs a unique name")
+    return str(data.get("name", file.stem)), names
+
+
 def _read_json(file: Path) -> dict[str, Any]:
     try:
         data = json.loads(file.read_text(encoding="utf-8"))

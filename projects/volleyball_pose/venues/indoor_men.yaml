@@ -1,0 +1,21 @@
+# Venue profile: nominal court geometry with tolerances (ADR-0002 §2.4). Priors, never absolute truth.
+# Frame: origin at the corner of side A's end line and its left sideline (seen from behind side A's
+# end line); x along the sideline toward side B (0 – 18 m), y along the end line (0 – 9 m), z up.
+# The net is the plane x = 9. Copy and edit for another venue (women's net 2.24 m: antennas 3.04 m;
+# antennas 10 m apart in some amateur setups: put them at y = -0.5 and y = 9.5).
+name: indoor-men
+references:
+  - {name: corner_a_left,     world: [0.0, 0.0, 0.0],  tolerance_m: 0.02}
+  - {name: corner_a_right,    world: [0.0, 9.0, 0.0],  tolerance_m: 0.02}
+  - {name: attack_a_left,     world: [6.0, 0.0, 0.0],  tolerance_m: 0.02}
+  - {name: attack_a_right,    world: [6.0, 9.0, 0.0],  tolerance_m: 0.02}
+  - {name: centre_left,       world: [9.0, 0.0, 0.0],  tolerance_m: 0.02}
+  - {name: centre_right,      world: [9.0, 9.0, 0.0],  tolerance_m: 0.02}
+  - {name: attack_b_left,     world: [12.0, 0.0, 0.0], tolerance_m: 0.02}
+  - {name: attack_b_right,    world: [12.0, 9.0, 0.0], tolerance_m: 0.02}
+  - {name: corner_b_left,     world: [18.0, 0.0, 0.0], tolerance_m: 0.02}
+  - {name: corner_b_right,    world: [18.0, 9.0, 0.0], tolerance_m: 0.02}
+  - {name: net_top_left,      world: [9.0, 0.0, 2.43], tolerance_m: 0.05}
+  - {name: net_top_right,     world: [9.0, 9.0, 2.43], tolerance_m: 0.05}
+  - {name: antenna_top_left,  world: [9.0, 0.0, 3.23], tolerance_m: 0.07}
+  - {name: antenna_top_right, world: [9.0, 9.0, 3.23], tolerance_m: 0.07}

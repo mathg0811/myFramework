@@ -10,15 +10,20 @@ from visionarch_data.contracts.annotations import (
 )
 from visionarch_data.contracts.clips import ClipEntry, ClipManifest, Consent, MediaInfo, Tier
 from visionarch_data.contracts.datasets import SPLITS, DatasetVersion, Split
+from visionarch_data.contracts.events import EVENT_TYPES, CourtPoint, EventLabels, EventMark
 from visionarch_data.contracts.review import FrameSignals, ReviewItem, ReviewQueue
 
 __all__ = [
+    "EVENT_TYPES",
     "SPLITS",
     "AnnotationSet",
     "ClipEntry",
     "ClipManifest",
     "Consent",
+    "CourtPoint",
     "DatasetVersion",
+    "EventLabels",
+    "EventMark",
     "FrameAnnotation",
     "FrameSignals",
     "MediaInfo",
