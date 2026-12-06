@@ -66,9 +66,13 @@ Measurements are fields of an event (F1 – F5 belong to a jump of one track); a
 A pixel ratio (body length in pixels / body height) is rejected as the primary scale (developer review, 2026-12-07):
 perspective changes it with depth, a crouched or airborne body is not "standing height", and wide-angle lenses bend it.
 Three sources that do not depend on body proportions, used together:
-1. **Camera calibration from the court (per camera setup, once)**: the court lines (9 × 18 m, attack lines at 3 m)
-   and the net (2.43 m / 2.24 m) are known world geometry. Clicking about six of these points in one frame gives the
-   camera pose and focal length (PnP), and lens distortion for wide-angle cameras. A player's floor contact then has a
+1. **Camera calibration from the court (per camera setup, once)**: court lines, the antennas, and the net top are
+   *nominal* world geometry — each with a prior and a tolerance, never an absolute truth (developer, 2026-12-07):
+   court 9 × 18 m with attack lines at 3 m (tight); antenna spacing 9.0 m (10 m in some Korean amateur setups — a
+   per-camera setting); net top 2.43 m / 2.24 m with installation error of a few centimetres (loose). Clicking the
+   visible points in one frame and solving for camera pose, focal length, and lens distortion **jointly and robustly**
+   (PnP with per-point weights from the tolerances) yields reprojection residuals per reference: a reference that
+   disagrees with the others is reported, down-weighted, and named — not silently trusted. A player's floor contact then has a
    3D position, and every vertical distance at that position has an exact metric scale — perspective is modelled, not
    ignored. The camera is fixed, so this costs one labelled frame per setup.
 2. **Gravity as the ruler (calibration-free)**: while airborne, any body point's vertical image motion is a parabola
@@ -79,6 +83,23 @@ Three sources that do not depend on body proportions, used together:
    only as a weak prior and a plausibility check, never as the scale itself.
 
 The agreement of (1), (2), and the CoM rise is reported with every jump and is the `flight_trajectory` evidence (VB-05).
+Of all references only two are exact: **gravity** and **time** (the frame clock). Everything else is a prior with a stated tolerance.
+
+### 2.4.2 Validation without a metric ground truth
+Jump mats and phone apps vary from attempt to attempt and cannot be aligned with the footage, so there is no external
+metric reference (developer, 2026-12-07). Validation therefore rests on:
+- **Synthetic exact tests**: a simulated body point on a ballistic path, projected through a known virtual camera
+  (perspective, depth changes, lens distortion, keypoint noise), checks the geometry code against exact answers —
+  algorithm error is measured apart from model error.
+- **Agreement of independent estimates**: gravity fit vs. flight time vs. court-calibrated CoM rise; the spread is the
+  stated uncertainty.
+- **Self-consistency**: a player's 3D standing height and bone lengths constant across frames and jumps; repeated jumps
+  of one player within a plausible spread.
+- **Plausibility ranges, as signals not truth**: typical jump rise of about 0.30 – 0.70 m (men) and 0.10 – 0.40 m
+  (women); outside a wider envelope the result is FLAGGED with reasons, never clipped.
+- **Timing against labels**: take-off, contact, and landing frames from the labelling tool are the one hand-made ground
+  truth — exact to a frame, and enough to validate F5 and the flight time behind F1 / F2.
+- Later, footage with published reference measurements (developer-sourced) as an extra, optional check.
 
 ### 2.4.1 Learned 3D, in stages (the path to a world model)
 2D pixel motion cannot measure a swing toward the camera; the system has to estimate the body in 3D. Without a new
@@ -156,7 +177,9 @@ Each stage ends with a report under `projects/volleyball_pose/reports/` (numbers
 - Labels: a simple tool now; semi-automatic labelling later → §3 (S0, S4).
 - 3D: needed eventually for the model to learn properly → §2.4.1.
 
+- References: net height and antenna spacing vary by venue; combine several references with tolerances → §2.4.
+- No jump mat or app reference: they are not repeatable → §2.4.2.
+
 Open:
 1. Accept the analyze stage and the `tracks` / `events` kinds as `core` contracts?
-2. An independent jump-height reference (jump mat or phone jump app) for a few jumps, to validate F1 / F2 in metres?
-3. New recordings at 60 fps or higher, side-on to the attack, camera on a tripod?
+2. New recordings at 60 fps or higher, side-on to the attack, camera on a tripod?
