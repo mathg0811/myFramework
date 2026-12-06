@@ -119,3 +119,27 @@ def test_declared_inputs_and_outputs() -> None:
     tracker = IoUTracker()
     assert dict(tracker.inputs) == {"pose": "keypoints"}
     assert dict(tracker.outputs) == {"tracks": "tracks"}
+
+
+def test_weak_boxes_continue_tracks_but_never_start_them() -> None:
+    tracker = _tracker(new_track_score=0.6)
+
+    def frame(t: float, boxes: list[list[float]], scores: list[float]) -> AnalysisInput:
+        item = _frame(t, boxes)
+        det = item.predictions["det"]
+        assert isinstance(det, DetectionsResult)
+        weak = DetectionsResult(
+            stream="cam0",
+            boxes=det.boxes,
+            scores=np.asarray(scores, np.float32),
+            class_ids=det.class_ids,
+        )
+        return AnalysisInput(observation=item.observation, predictions={"det": weak})
+
+    first = _tracks(tracker, frame(0.0, [[0, 0, 10, 20], [50, 0, 60, 20]], [0.9, 0.4]))
+    assert first.track_ids.tolist() == [0, -1]
+    # The confident track continues even when its box turns weak.
+    second = _tracks(tracker, frame(0.1, [[1, 0, 11, 20], [50, 0, 60, 20]], [0.4, 0.4]))
+    assert second.track_ids.tolist() == [0, -1]
+    with pytest.raises(ConfigError):
+        _tracker(new_track_score=1.5)

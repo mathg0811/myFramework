@@ -1,0 +1,27 @@
+# Tracking on the tier-A rally (ADR-0002 S0, #83): top-down pose with CUDA, then the IoU tracker.
+# Needs `uv sync --extra gpu` and the models (`uv run visionarch models fetch yolox-s rtmpose-m`).
+#   uv run visionarch run projects/volleyball_pose/configs/track_pose_cuda.yaml
+# The clip lives under $VISIONARCH_DATA, never in git (docs/DATA_POLICY.md).
+version: 1
+source: {type: video_file, path: "data://volleyball_pose/A/bench/clip.mp4"}
+model:
+  type: top_down_pose
+  backend: {type: onnxruntime, model_uri: "models://rtmpose-m", device: cuda}
+  detector:
+    type: yolox
+    classes: [0, 32]
+    score_threshold: 0.3
+    backend: {type: onnxruntime, model_uri: "models://yolox-s", device: cuda}
+  person_guards:
+    - {type: geometry_sanity}
+    - {type: min_person_size, min_height: 48}
+    - {type: person_cap, max_persons: 14}
+guardrails:
+  - {type: count_cap, max_count: 50}
+  - {type: keypoint_confidence, threshold: 0.3}
+analyzers:
+  # Tuned on this clip (reports/tracking-s0.md); score thresholds belong to the detector (FM-PE-11).
+  - {type: iou_tracker, input: pose, input_kind: keypoints, min_hits: 3, iou_threshold: 0.1,
+     max_age_s: 2.0, velocity_smoothing: 0.1, new_track_score: 0.6}
+sinks:
+  - {type: jsonl, path: outputs/track/rally_tracks.jsonl}

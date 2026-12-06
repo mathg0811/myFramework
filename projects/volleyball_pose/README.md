@@ -50,6 +50,11 @@ What the numbers say:
 - **Machine state matters**: the same code once measured 4.02 frames/s in a slower laptop state. Compare runs only
   from one session, and repeat a run before trusting a difference.
 
+### Tracking (M7 S0, #85)
+Identity stability of `iou_tracker` on the same rally: [`reports/tracking-s0.md`](reports/tracking-s0.md). Letting only
+confident boxes start tracks cut ids from 410 to 148 (about 11 people on screen); crossings at the net still break
+identities (FM-PE-10).
+
 ## Data
 Governed by [`docs/DATA_POLICY.md`](../../docs/DATA_POLICY.md). How to collect clips: [`docs/data-collection.md`](docs/data-collection.md).
 

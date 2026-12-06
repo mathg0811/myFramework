@@ -5,6 +5,11 @@ boxes are matched greedily by intersection over union. The prediction is what ma
 (an approach run, a jump) still overlap; the time step comes from timestamps, never from frame
 counts (P3), so dropped frames do not break tracks.
 
+Only confident boxes start a track (``new_track_score``); a low-score box may continue an existing
+track but never starts one. On real footage most spurious tracks come from detections that flicker
+around the score threshold (partly occluded players at the net, people off court) — the
+ByteTrack idea, without its second matching pass.
+
 Known limit (FM-PE-10): two players crossing with similar boxes can swap identities. Appearance
 features (ReID) or a global assignment are later upgrades behind the same ``Analyzer`` contract.
 """
@@ -54,6 +59,8 @@ class IoUTracker:
         velocity_smoothing: Weight of the newest velocity estimate, in ``(0, 1]``.
         class_id: Track only detections of this class (``detections`` input only); others get
             id ``-1``.
+        new_track_score: Minimum box score to start a track; weaker boxes only continue tracks
+            (and get id ``-1`` otherwise). ``0`` starts a track for every box.
         analyzer_id: Name in verdicts and errors.
         metrics: Injected metrics sink.
     """
@@ -69,6 +76,7 @@ class IoUTracker:
         max_age_s: float = 0.5,
         velocity_smoothing: float = 0.5,
         class_id: int | None = None,
+        new_track_score: float = 0.0,
         analyzer_id: str = "iou_tracker",
         metrics: Metrics = NULL_METRICS,
     ) -> None:
@@ -78,6 +86,8 @@ class IoUTracker:
             raise ConfigError("iou_tracker: iou_threshold must lie in (0, 1)")
         if min_hits < 1 or max_age_s <= 0 or not 0.0 < velocity_smoothing <= 1.0:
             raise ConfigError("iou_tracker: need min_hits >= 1, max_age_s > 0, smoothing in (0, 1]")
+        if not 0.0 <= new_track_score <= 1.0:
+            raise ConfigError("iou_tracker: new_track_score must lie in [0, 1]")
         if class_id is not None and input_kind != "detections":
             raise ConfigError("iou_tracker: class_id applies to a detections input only")
         self.analyzer_id = analyzer_id
@@ -90,6 +100,7 @@ class IoUTracker:
         self._max_age_s = max_age_s
         self._alpha = velocity_smoothing
         self._class_id = class_id
+        self._new_track_score = new_track_score
         self._metrics = metrics
         self._tracks: list[_Track] = []
         self._next_id = 0
@@ -113,6 +124,7 @@ class IoUTracker:
         eligible = np.ones(len(boxes), np.bool_)
         if self._class_id is not None and isinstance(result, DetectionsResult):
             eligible = result.class_ids == self._class_id
+        scores = result.scores if isinstance(result, DetectionsResult) else result.box_scores
         t = item.observation.t
         self._expire(t)
         ids = np.full(len(boxes), -1, np.int64)
@@ -136,7 +148,7 @@ class IoUTracker:
                 matched_tracks.add(row)
                 ids[col], hits[col] = track.track_id, track.hits
         for index in candidates.tolist():
-            if ids[index] < 0:
+            if ids[index] < 0 and scores[index] >= self._new_track_score:
                 track = _Track(track_id=self._next_id, box=boxes[index], velocity=np.zeros(4), t=t)
                 self._next_id += 1
                 self._tracks.append(track)
