@@ -12,6 +12,10 @@ occluded by the net and blockers, and rare in generic pose datasets — so pretr
 measurable ways. Physics gives strong checks: bone lengths are constant, joints have limits, and an airborne
 body's centre of mass follows a ballistic trajectory.
 
+Then derive per-attack measurements from the poses (D-048): jump height (centre of mass and feet), hand contact
+point, arm-swing speed, take-off → contact time, and the ball trajectory — design and stages in
+[ADR-0002](../../docs/adr/0002-analysis-stage-and-attack-metrics.md), milestone M7.
+
 ## Pipeline
 Video → person detection (YOLOX) → crops → pose (RTMPose, top-down, D-011) → guardrails → results.
 
