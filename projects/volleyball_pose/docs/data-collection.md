@@ -76,7 +76,26 @@ Generic fields come from `DATA_POLICY.md` §3; the volleyball-specific ones are 
   contact_time_s: 2.85        # approximate time of ball contact within the clip
 ```
 
-## 5. Checklist before adding a clip
+## 5. Labelling events and court points (ADR-0002, M7)
+The attack metrics are validated against hand-labelled event frames — the one human ground truth (ADR-0002 §2.4.2):
+
+```bash
+uv run visionarch-data label --clip $VISIONARCH_DATA/volleyball_pose/A/<clip>.mp4     --venue projects/volleyball_pose/venues/indoor_men.yaml
+```
+
+The page opens in the browser (served on `127.0.0.1`, nothing leaves the machine) and saves to
+`<clip>.labels.json` next to the clip, under the data root.
+- **Events**: step to the frame (`←`/`→`, `Shift` for 10), optionally click the hitting hand, press `1` take-off,
+  `2` contact, `3` landing. Use one player label per person (`p1`, `p2`, ...) and one attack number per attack
+  (`N` for the next).
+  - *Take-off*: the first frame with both feet off the floor. *Landing*: the first frame a foot touches the floor.
+    *Contact*: the frame where hand and ball touch.
+- **Court points**: once per camera setup, click the visible references of the venue profile (court corners,
+  attack-line ends, net top and antenna tops). A different venue (women's net, antennas 10 m apart) gets a copy of
+  the profile with its own geometry and tolerances.
+- The browser must decode the clip; for an HEVC file it cannot play, label an H.264 copy with the same frame count.
+
+## 6. Checklist before adding a clip
 - [ ] Tier and license determined; consent recorded for tier A
 - [ ] Stored under `$VISIONARCH_DATA` (Linux filesystem), not in the repository
 - [ ] `sha256` computed from the stored file

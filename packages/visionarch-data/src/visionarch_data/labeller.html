@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>visionarch — event labelling</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2f7fd8; --muted: #888; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; display: grid;
+         grid-template-columns: 1fr 340px; height: 100vh; }
+  #stage { position: relative; background: #000; overflow: hidden; }
+  video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  canvas { cursor: crosshair; }
+  aside { padding: 10px 12px; overflow-y: auto; border-left: 1px solid #8884; }
+  h2 { font-size: 13px; margin: 14px 0 6px; text-transform: uppercase; color: var(--muted); }
+  .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+  button { font: inherit; padding: 3px 8px; }
+  button.on { outline: 2px solid var(--accent); }
+  input[type=text], input[type=number] { width: 70px; font: inherit; }
+  #frame { font: 600 18px ui-monospace, monospace; }
+  #status { min-height: 1.4em; color: var(--muted); }
+  #status.err { color: #d33; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 2px 4px; border-bottom: 1px solid #8883; }
+  tr:hover { background: #8882; cursor: pointer; }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid #8886; border-radius: 3px; padding: 0 3px; }
+  #scrub { width: 100%; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" src="/video" preload="auto" muted playsinline></video>
+  <canvas id="overlay"></canvas>
+</div>
+<aside>
+  <div class="row"><span id="frame">—</span><span id="time" style="color:var(--muted)"></span></div>
+  <input id="scrub" type="range" min="0" value="0">
+  <div class="row">
+    <button data-step="-10">−10</button><button data-step="-1">−1</button>
+    <button id="play">▶</button>
+    <button data-step="1">+1</button><button data-step="10">+10</button>
+    <input id="goto" type="number" min="0" placeholder="frame">
+  </div>
+  <div id="status"></div>
+
+  <h2>Mode</h2>
+  <div class="row"><button id="mode-event" class="on">Events</button><button id="mode-court">Court points</button></div>
+
+  <div id="event-panel">
+    <h2>Event</h2>
+    <div class="row">player <input id="player" type="text" value="p1">
+      attack <input id="attack" type="number" min="0" value="0"></div>
+    <div class="row" id="event-buttons"></div>
+    <div class="row" style="color:var(--muted)">Click the video first to attach a point (e.g. the hitting hand).</div>
+  </div>
+
+  <div id="court-panel" hidden>
+    <h2>Court point</h2>
+    <div class="row"><select id="court-name"></select></div>
+    <div class="row" style="color:var(--muted)">Click its position on the video; the next name is selected.</div>
+  </div>
+
+  <h2>Labels <button id="save" title="Ctrl+S">Save</button></h2>
+  <table id="marks"></table>
+
+  <h2>Keys</h2>
+  <div style="color:var(--muted)">
+    <kbd>←</kbd>/<kbd>→</kbd> ±1 frame · <kbd>Shift</kbd> ±10 · <kbd>Space</kbd> play/pause ·
+    <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> take-off / contact / landing · <kbd>N</kbd> next attack ·
+    <kbd>Ctrl+S</kbd> save
+  </div>
+</aside>
+<script>
+"use strict";
+const video = document.getElementById("video");
+const canvas = document.getElementById("overlay");
+const ctx = canvas.getContext("2d");
+const $ = (id) => document.getElementById(id);
+let info = null, labels = null, frame = 0, mode = "event", pending = null, dirty = false;
+
+function status(text, error = false) {
+  $("status").textContent = text;
+  $("status").className = error ? "err" : "";
+}
+
+// ---- frames: seek to the middle of a frame so rounding never lands on its neighbour
+function frameAt(time) { return Math.min(info.frames - 1, Math.max(0, Math.floor(time * info.fps + 1e-3))); }
+function seek(f) {
+  frame = Math.min(info.frames - 1, Math.max(0, f));
+  video.currentTime = (frame + 0.5) / info.fps;
+  show();
+}
+function show() {
+  $("frame").textContent = "frame " + frame;
+  $("time").textContent = (frame / info.fps).toFixed(3) + " s";
+  $("scrub").value = frame;
+  draw();
+}
+if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
+  const onFrame = (_, meta) => {
+    if (!video.paused) { frame = frameAt(meta.mediaTime); show(); }
+    video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
+video.addEventListener("pause", () => seek(frameAt(video.currentTime)));
+video.addEventListener("error", () => status(
+  "The browser cannot play this clip (codec?). Make an H.264 copy and label that.", true));
+
+// ---- geometry: canvas pixels <-> frame pixels (object-fit: contain)
+function layout() {
+  const r = canvas.getBoundingClientRect();
+  canvas.width = r.width * devicePixelRatio; canvas.height = r.height * devicePixelRatio;
+  const s = Math.min(canvas.width / info.width, canvas.height / info.height);
+  return { s, ox: (canvas.width - info.width * s) / 2, oy: (canvas.height - info.height * s) / 2 };
+}
+function toFrame(ev) {
+  const g = layout(), r = canvas.getBoundingClientRect();
+  const x = ((ev.clientX - r.left) * devicePixelRatio - g.ox) / g.s;
+  const y = ((ev.clientY - r.top) * devicePixelRatio - g.oy) / g.s;
+  if (x < 0 || y < 0 || x > info.width || y > info.height) return null;
+  return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+}
+const COLORS = { takeoff: "#3c3", contact: "#f33", landing: "#39f", court: "#fc0", pending: "#fff" };
+function dot(g, p, color, text) {
+  const x = g.ox + p[0] * g.s, y = g.oy + p[1] * g.s;
+  ctx.strokeStyle = color; ctx.lineWidth = 2 * devicePixelRatio;
+  ctx.beginPath(); ctx.arc(x, y, 7 * devicePixelRatio, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = color; ctx.font = `${12 * devicePixelRatio}px system-ui`;
+  ctx.fillText(text, x + 10 * devicePixelRatio, y - 8 * devicePixelRatio);
+}
+function draw() {
+  if (!info) return;
+  const g = layout();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const c of labels.court_points) dot(g, c.point, COLORS.court, c.name);
+  for (const e of labels.events)
+    if (e.point && Math.abs(e.frame - frame) <= 2)
+      dot(g, e.point, COLORS[e.event_type], `${e.player}#${e.attack} ${e.event_type}`);
+  if (pending) dot(g, pending, COLORS.pending, "point");
+}
+
+// ---- labels
+function sortMarks() {
+  labels.events.sort((a, b) => a.frame - b.frame || a.player.localeCompare(b.player));
+}
+function addEvent(type) {
+  const player = $("player").value.trim() || "p1", attack = +$("attack").value || 0;
+  labels.events = labels.events.filter(
+    (e) => !(e.player === player && e.attack === attack && e.event_type === type));
+  labels.events.push({ event_type: type, frame, player, attack, point: pending });
+  pending = null; sortMarks(); changed();
+  status(`${type} of ${player} attack ${attack} at frame ${frame}`);
+}
+function setCourtPoint(point) {
+  const name = $("court-name").value;
+  labels.court_points = labels.court_points.filter((c) => c.name !== name);
+  labels.court_points.push({ name, frame, point });
+  const sel = $("court-name");
+  if (sel.selectedIndex < sel.options.length - 1) sel.selectedIndex += 1;
+  changed(); status(`${name} set`);
+}
+function changed() { dirty = true; render(); draw(); }
+function render() {
+  const rows = [];
+  labels.events.forEach((e, i) => rows.push(
+    `<tr data-frame="${e.frame}"><td>${e.frame}</td><td>${e.player}#${e.attack}</td>` +
+    `<td style="color:${COLORS[e.event_type]}">${e.event_type}</td><td>${e.point ? "•" : ""}</td>` +
+    `<td><button data-del-event="${i}">✕</button></td></tr>`));
+  labels.court_points.forEach((c, i) => rows.push(
+    `<tr data-frame="${c.frame}"><td>${c.frame}</td><td colspan="3" style="color:${COLORS.court}">${c.name}</td>` +
+    `<td><button data-del-court="${i}">✕</button></td></tr>`));
+  $("marks").innerHTML = rows.join("") || "<tr><td>no labels yet</td></tr>";
+}
+$("marks").addEventListener("click", (ev) => {
+  const t = ev.target;
+  if (t.dataset.delEvent !== undefined) { labels.events.splice(+t.dataset.delEvent, 1); changed(); return; }
+  if (t.dataset.delCourt !== undefined) { labels.court_points.splice(+t.dataset.delCourt, 1); changed(); return; }
+  const row = t.closest("tr");
+  if (row && row.dataset.frame !== undefined) seek(+row.dataset.frame);
+});
+async function save() {
+  const r = await fetch("/api/labels", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(labels) });
+  const body = await r.json();
+  if (r.ok) { dirty = false; status(`saved ${body.events} events → ${body.saved}`); }
+  else status("not saved: " + body.error, true);
+}
+
+// ---- input
+canvas.addEventListener("click", (ev) => {
+  const p = toFrame(ev);
+  if (!p) return;
+  if (mode === "court") setCourtPoint(p); else { pending = p; draw(); }
+});
+document.querySelectorAll("[data-step]").forEach((b) =>
+  b.addEventListener("click", () => { video.pause(); seek(frame + +b.dataset.step); }));
+$("play").addEventListener("click", () => (video.paused ? video.play() : video.pause()));
+$("goto").addEventListener("change", () => seek(+$("goto").value));
+$("scrub").addEventListener("input", () => { video.pause(); seek(+$("scrub").value); });
+$("save").addEventListener("click", save);
+function setMode(m) {
+  mode = m; pending = null;
+  $("mode-event").classList.toggle("on", m === "event");
+  $("mode-court").classList.toggle("on", m === "court");
+  $("event-panel").hidden = m !== "event"; $("court-panel").hidden = m !== "court"; draw();
+}
+$("mode-event").addEventListener("click", () => setMode("event"));
+$("mode-court").addEventListener("click", () => setMode("court"));
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey && ev.key.toLowerCase() === "s") { ev.preventDefault(); save(); return; }
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  const step = ev.shiftKey ? 10 : 1;
+  if (ev.key === "ArrowRight") { video.pause(); seek(frame + step); }
+  else if (ev.key === "ArrowLeft") { video.pause(); seek(frame - step); }
+  else if (ev.key === " ") { ev.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (ev.key.toLowerCase() === "n") $("attack").value = (+$("attack").value || 0) + 1;
+  else if (mode === "event" && info.event_types[+ev.key - 1]) addEvent(info.event_types[+ev.key - 1]);
+  else return;
+  ev.preventDefault();
+});
+window.addEventListener("resize", draw);
+window.addEventListener("beforeunload", (ev) => { if (dirty) ev.preventDefault(); });
+
+// ---- start
+(async () => {
+  info = await (await fetch("/api/info")).json();
+  const r = await fetch("/api/labels");
+  labels = await r.json();
+  if (!r.ok) { status(labels.error, true); return; }
+  $("scrub").max = info.frames - 1;
+  info.event_types.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i + 1} ${t}`; b.style.color = COLORS[t];
+    b.addEventListener("click", () => addEvent(t));
+    $("event-buttons").appendChild(b);
+  });
+  for (const name of info.court_point_names) $("court-name").add(new Option(name, name));
+  $("mode-court").disabled = !info.court_point_names.length;
+  document.title = `label — ${info.clip}`;
+  render(); seek(0);
+  status(`${info.clip}: ${info.frames} frames at ${info.fps.toFixed(2)} fps, ${info.width}×${info.height}`);
+})();
+</script>
+</body>
+</html>
