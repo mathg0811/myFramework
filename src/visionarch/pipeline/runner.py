@@ -1,6 +1,8 @@
 """Runner: assembles and runs the threaded pipeline (`docs/ARCHITECTURE.md` §3).
 
-    source ──Q──▶ predict ──Q──▶ guard ──Q──▶ sink
+    source ──Q──▶ predict ──Q──▶ guard ──Q──▶ [analyze ──Q──▶] sink
+
+The analyze stage exists only when analyzers are configured (ADR-0002).
 
 Each stage runs in its own thread behind a bounded queue. The runner checks everything it can at
 assembly (DP-2), times every stage itself, turns inference failures into fallback actions with
@@ -18,6 +20,12 @@ from typing import Final
 
 import numpy as np
 
+from visionarch.core.analysis import (
+    AnalysisInput,
+    Analyzer,
+    check_analyzer_chain,
+    check_analyzer_outputs,
+)
 from visionarch.core.errors import (
     ConfigError,
     ContractViolation,
@@ -108,6 +116,8 @@ class Runner:
         sinks: Result sinks.
         fallback: Reaction to inference failures.
         fallback_model: Model to switch to on ``SWITCH_BACKEND`` (same outputs, e.g. FP32 on CPU).
+        analyzers: Analyzer chain run on accepted results, in order (ADR-0002). Holds each record
+            back by one observation, so the last one can be marked ``final``.
         options: Queue and stage options.
         metrics: Metrics sink, also used for stage timings and queue depths.
 
@@ -124,6 +134,7 @@ class Runner:
         sinks: Sequence[ResultSink],
         fallback: FallbackPolicy,
         fallback_model: TaskModel | None = None,
+        analyzers: Sequence[Analyzer] = (),
         options: RunnerOptions | None = None,
         metrics: Metrics = NULL_METRICS,
     ) -> None:
@@ -135,11 +146,13 @@ class Runner:
             fallback_model.input_spec.check_provided(source.info.streams)
         if not sinks:
             raise ConfigError("a pipeline needs at least one sink")
+        check_analyzer_chain(model.output_spec, analyzers)
         self._source = source
         self._model = model
         self._fallback_model = fallback_model
         self._guard = guard
         self._sinks = tuple(sinks)
+        self._analyzers = tuple(analyzers)
         self._fallback = fallback
         self._options = options or RunnerOptions()
         self._metrics = metrics
@@ -166,13 +179,21 @@ class Runner:
             name, opts.queue_size, self._stop, policy=opts.policy, metrics=self._metrics
         )
         to_predict, to_guard, to_sink = make("predict"), make("guard"), make("sink")
-        queues = (to_predict, to_guard, to_sink)
+        queues = [to_predict, to_guard, to_sink]
         stages = [
             ("source", lambda: self._source_stage(to_predict, max_observations)),
             ("predict", lambda: self._predict_stage(to_predict, to_guard)),
-            ("guard", lambda: self._guard_stage(to_guard, to_sink)),
-            ("sink", lambda: self._sink_stage(to_sink)),
         ]
+        if self._analyzers:
+            to_analyze = make("analyze")
+            queues.append(to_analyze)
+            stages += [
+                ("guard", lambda: self._guard_stage(to_guard, to_analyze)),
+                ("analyze", lambda: self._analyze_stage(to_analyze, to_sink)),
+            ]
+        else:
+            stages.append(("guard", lambda: self._guard_stage(to_guard, to_sink)))
+        stages.append(("sink", lambda: self._sink_stage(to_sink)))
         start = time.perf_counter()
         self._source.open()
         try:
@@ -280,6 +301,47 @@ class Runner:
                 past.append(HistoryEntry(obs_id=obs.obs_id, t=obs.t, prediction=accepted))
             self._timed("guard", item, began)
             out.put(item)
+
+    def _analyze_stage(self, inp: BoundedQueue[Packet], out: BoundedQueue[Packet]) -> None:
+        # One packet is held back until the next arrives, so the last one can be analysed with
+        # ``final=True`` (open phases are closed) and still reach the sinks in its own record.
+        held: Packet | None = None
+        source_id: str | None = None
+        while True:
+            item = inp.get()
+            if item is None:
+                return
+            if isinstance(item, EndOfStream):
+                if held is not None:
+                    self._analyze(held, final=True)
+                    out.put(held)
+                out.put_end()
+                return
+            if source_id is None:
+                source_id = item.observation.source_id
+            elif item.observation.source_id != source_id:
+                raise ContractViolation(
+                    f"analyzers follow one source; got {item.observation.source_id!r} "
+                    f"after {source_id!r}"
+                )
+            if held is not None:
+                self._analyze(held, final=False)
+                out.put(held)
+            held = item
+
+    def _analyze(self, packet: Packet, *, final: bool) -> None:
+        began = time.perf_counter()
+        for analyzer in self._analyzers:
+            produced = analyzer.update(
+                AnalysisInput(
+                    observation=packet.observation,
+                    predictions=dict(packet.predictions),
+                    final=final,
+                )
+            )
+            check_analyzer_outputs(analyzer, produced)
+            packet.predictions.update(produced)
+        self._timed("analyze", packet, began)
 
     def _sink_stage(self, inp: BoundedQueue[Packet]) -> None:
         while True:

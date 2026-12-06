@@ -37,6 +37,7 @@ def build_runner(
             sinks=sinks,
             fallback=components.fallback,
             fallback_model=components.fallback_model,
+            analyzers=components.analyzers,
             options=RunnerOptions(
                 queue_size=settings.queue_size,
                 policy=QueuePolicy(settings.policy),

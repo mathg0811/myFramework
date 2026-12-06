@@ -20,6 +20,7 @@ from pydantic import ConfigDict, TypeAdapter, ValidationError
 
 from visionarch.config.loader import format_validation_error
 from visionarch.config.schema import ComponentConfig, ModelSection, PipelineConfig, RunnerSection
+from visionarch.core.analysis import ANALYZERS, Analyzer
 from visionarch.core.backend import BACKENDS, BackendConfig, InferenceBackend
 from visionarch.core.errors import ConfigError
 from visionarch.core.guard import (
@@ -50,6 +51,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.guardrails.rules.pose_temporal",
     "visionarch.runtime.onnxruntime_backend",
     "visionarch.guardrails.fallback",
+    "visionarch.analysis.tracking",
 )
 """Modules whose import registers the built-in components. Optional dependencies may be missing."""
 
@@ -229,6 +231,7 @@ class Components:
     shields: dict[str, ActionShield] = field(default_factory=dict)
     fallback: FallbackPolicy
     sinks: list[ResultSink] = field(default_factory=list)
+    analyzers: list[Analyzer] = field(default_factory=list)
     runner: RunnerSection = field(default_factory=RunnerSection)
 
 
@@ -273,6 +276,10 @@ def build_components(config: PipelineConfig, *, metrics: Metrics = NULL_METRICS)
         fallback=_component(FALLBACK_POLICIES, config.fallback, "fallback", metrics=metrics),
         sinks=[
             _component(SINKS, s, f"sinks[{i}]", metrics=metrics) for i, s in enumerate(config.sinks)
+        ],
+        analyzers=[
+            _component(ANALYZERS, a, f"analyzers[{i}]", metrics=metrics)
+            for i, a in enumerate(config.analyzers)
         ],
         runner=config.runner,
     )

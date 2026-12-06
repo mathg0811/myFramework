@@ -4,6 +4,13 @@ Depends on nothing but the standard library and numpy (ER-2, `docs/ENGINEERING.m
 The most used names are re-exported here; each lives in the module that owns its contract.
 """
 
+from visionarch.core.analysis import (
+    ANALYZERS,
+    AnalysisInput,
+    Analyzer,
+    check_analyzer_chain,
+    check_analyzer_outputs,
+)
 from visionarch.core.backend import BACKENDS, BackendCapabilities, BackendConfig, InferenceBackend
 from visionarch.core.errors import (
     BackendUnavailable,
@@ -64,11 +71,14 @@ from visionarch.core.results import (
     ActionResult,
     ActionSpace,
     DetectionsResult,
+    Event,
+    EventsResult,
     KeypointsResult,
     Prediction,
     RegressionResult,
     Result,
     TextResult,
+    TracksResult,
     register_result_kind,
     result_from_dict,
 )
@@ -77,6 +87,7 @@ from visionarch.core.types import Device, Precision, TensorLike, TensorSpec, Tim
 
 __all__ = [
     "ACTION_SHIELDS",
+    "ANALYZERS",
     "BACKENDS",
     "COCO17",
     "FALLBACK_POLICIES",
@@ -90,6 +101,8 @@ __all__ = [
     "ActionResult",
     "ActionShield",
     "ActionSpace",
+    "AnalysisInput",
+    "Analyzer",
     "BackendCapabilities",
     "BackendConfig",
     "BackendUnavailable",
@@ -98,6 +111,8 @@ __all__ = [
     "ContractViolation",
     "DetectionsResult",
     "Device",
+    "Event",
+    "EventsResult",
     "FallbackAction",
     "FallbackPolicy",
     "GuardContext",
@@ -137,10 +152,13 @@ __all__ = [
     "Text",
     "TextResult",
     "Timestamp",
+    "TracksResult",
     "Verdict",
     "VerdictLevel",
     "VerdictSource",
     "VisionArchError",
+    "check_analyzer_chain",
+    "check_analyzer_outputs",
     "ensure_finite",
     "freeze_array",
     "register_result_kind",

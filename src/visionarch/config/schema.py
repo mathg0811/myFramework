@@ -70,5 +70,6 @@ class PipelineConfig(BaseModel):
     guardrails: list[ComponentConfig] = Field(default_factory=list)
     shields: dict[str, ComponentConfig] = Field(default_factory=dict)
     fallback: ComponentConfig = ComponentConfig(type="default")
+    analyzers: list[ComponentConfig] = Field(default_factory=list)
     sinks: list[ComponentConfig] = Field(min_length=1)
     runner: RunnerSection = RunnerSection()
