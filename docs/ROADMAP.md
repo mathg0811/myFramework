@@ -117,7 +117,7 @@ Scope ([ADR-0002](adr/0002-analysis-stage-and-attack-metrics.md) §3)
 - S4: learned event model on keypoint sequences with physics pseudo-labels; semi-automatic labelling
 
 Exit criteria
-- Per-stage report on tier-A clips: values with uncertainty, agreement with hand-labelled event frames,
+- Per-stage report on the developer's clips: values with uncertainty, agreement with hand-labelled event frames,
   and flight-time vs. centre-of-mass jump-height agreement
 
 ## Later (not yet scheduled)
