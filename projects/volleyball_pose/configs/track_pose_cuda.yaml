@@ -1,4 +1,4 @@
-# Tracking on the tier-A rally (ADR-0002 S0, #83): top-down pose with CUDA, then the IoU tracker.
+# Tracking on the tier-B rally (ADR-0002 S0, #83): top-down pose with CUDA, then the IoU tracker.
 # Needs `uv sync --extra gpu` and the models (`uv run visionarch models fetch yolox-s rtmpose-m`).
 #   uv run visionarch run projects/volleyball_pose/configs/track_pose_cuda.yaml
 # The clip lives under $VISIONARCH_DATA, never in git (docs/DATA_POLICY.md).

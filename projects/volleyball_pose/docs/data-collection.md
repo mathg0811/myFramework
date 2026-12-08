@@ -17,13 +17,16 @@ Diversity matters more than volume:
 ## 2. Track A — Self-recorded footage (tier A)
 
 ### Camera settings
+Preferences for better precision, never requirements: the analysis must handle handheld footage, any frame rate,
+and any viewpoint (D-050).
+
 | Setting | Recommended | Why |
 |---------|-------------|-----|
 | Frame rate | ≥ 60 fps; a 120/240 fps subset if the phone supports it | Arm swing lasts only a few frames at 30 fps |
 | Shutter speed | 1/1000 s or faster (pro/manual mode), with good lighting | Limits motion blur on the hitting arm |
 | Resolution | 1080p minimum, 4K if available | Can always be downsampled later |
-| Stabilization | Tripod; turn electronic stabilization off | EIS crops and warps the image |
-| Format | Keep the original file; do not re-encode | Re-encoding adds artefacts and changes hashes |
+| Stabilization | Tripod if available; turn electronic stabilization off | EIS crops and warps the image; camera motion is estimated, but a still camera is more precise |
+| Format | Keep the original file; working copies are made by the normalization adapter (D-052) | The original stays the hashed reference |
 
 ### Angles
 1. **Side view** — perpendicular to the net at the attack line, 5–8 m away, camera at about 1.5 m height.

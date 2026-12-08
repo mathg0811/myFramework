@@ -83,7 +83,7 @@ class CourtPoint:
 
     Attributes:
         name: Reference name, e.g. ``"antenna_left_top"`` (vocabulary of the venue profile).
-        frame: Frame it was clicked on (the camera is fixed, so one frame serves the whole clip).
+        frame: Frame it was clicked on (a moving camera needs points on several frames, D-050).
         point: Image position in pixels.
     """
 

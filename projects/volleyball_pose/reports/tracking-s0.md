@@ -1,4 +1,4 @@
-# Tracking on the tier-A rally (ADR-0002 S0, #85)
+# Tracking on the tier-B rally (ADR-0002 S0, #85)
 
 **Setup**: `configs/track_pose_cuda.yaml` on the 1080p60 rally clip (4,192 frames, 69.8 s), YOLOX-s → RTMPose-m on CUDA,
 `iou_tracker` on the `pose` output. Reference laptop, commit of #80. Poses recorded once; tracker settings compared by

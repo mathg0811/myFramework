@@ -22,7 +22,8 @@ Every one of them is a function of **a person over time**, not of one frame. The
 - results are in pixels; nothing converts to metres;
 - `flight_trajectory` (VB-05) is blocked on the same take-off / landing detection that F1, F2, and F5 need.
 
-What the footage looks like (tier-A clips, 2026-12-06): a fixed camera at about chest height, roughly along the net,
+What the footage looks like (the developer's clips, tier B per D-051): a camera at about chest height, roughly along the net
+(the rally clip is handheld and pans),
 1080p at 60 fps (rally) and 30 fps with a wide-angle lens (drill). The ball is about 20 px wide at 1080p.
 
 ## 2. Decision
@@ -70,7 +71,8 @@ Three sources that do not depend on body proportions, used together:
    (PnP with per-point weights from the tolerances) yields reprojection residuals per reference: a reference that
    disagrees with the others is reported, down-weighted, and named — not silently trusted. A player's floor contact then has a
    3D position, and every vertical distance at that position has an exact metric scale — perspective is modelled, not
-   ignored. The camera is fixed, so this costs one labelled frame per setup.
+   ignored. The camera may move and the frame rate may vary (D-050): the calibration is carried from labelled frames
+   to the others by tracked camera motion, and camera motion is removed before any gravity fit (#93).
 2. **Gravity as the ruler (calibration-free)**: while airborne, any body point's vertical image motion is a parabola
    whose acceleration is *g*. The fitted acceleration in pixels/s² gives pixels per metre **at that player's depth**,
    and the flight time *T* gives the rise *h = g·T²/8*. Both use many frames of the flight, so one bad keypoint does not
@@ -178,4 +180,5 @@ Each stage ends with a report under `projects/volleyball_pose/reports/` (numbers
 
 Open:
 1. ~~Accept the analyze stage and the `tracks` / `events` kinds as `core` contracts?~~ Accepted, 2026-12-07.
-2. New recordings at 60 fps or higher, side-on to the attack, camera on a tripod?
+2. ~~New recordings at 60 fps or higher, side-on to the attack, camera on a tripod?~~ No: none of these may be
+   assumed (D-050, 2026-12-08); they remain preferences for precision.

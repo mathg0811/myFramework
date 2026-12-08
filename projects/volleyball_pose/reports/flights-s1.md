@@ -1,4 +1,4 @@
-# Flight phases on the tier-A rally (ADR-0002 S1, #89)
+# Flight phases on the tier-B rally (ADR-0002 S1, #89)
 
 **Setup**: the poses and tracks recorded for [`tracking-s0.md`](tracking-s0.md) (1080p60 rally, 4,192 frames,
 YOLOX-s → RTMPose-m, `iou_tracker` with the project settings), replayed through `flight_phases` with its defaults
