@@ -143,7 +143,11 @@ def test_keypoint_jitter_does_not_end_the_flight_early() -> None:
     errors = []
     for seed in range(10):
         noise = np.random.default_rng(seed).normal(0.0, 0.01 * STATURE_PX, 200)
-        events = _run(FlightPhases(), lambda t, n=noise: rise(t) + float(n[round(t * FPS)]))
+
+        def jittered(t: float, n: np.ndarray = noise) -> float:
+            return rise(t) + float(n[round(t * FPS)])
+
+        events = _run(FlightPhases(), jittered)
         errors += [e.values["flight_time_s"] - expected for e in events]
     assert len(errors) == 10
     assert abs(float(np.median(errors))) < 1.5 / FPS
