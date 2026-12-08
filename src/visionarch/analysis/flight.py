@@ -3,8 +3,17 @@
 A person is airborne while both ankles are above the ground. The ground is the image row of the
 lower ankle over the recent grounded past of the same track (a median, so a single bad frame does
 not move it). Two thresholds, as fractions of the person's box height, give hysteresis:
-``takeoff_rise`` confirms a flight, and the crossings of the lower ``contact_rise`` timestamp
-take-off and landing, interpolated between frames.
+``takeoff_rise`` confirms a flight, and the crossing of the lower ``contact_rise`` timestamps the
+take-off, interpolated between frames.
+
+Landing is found from motion, not from the take-off row: a player who jumps toward or away from
+the camera lands on another image row (perspective), so the foot either passes the take-off row
+early or never reaches it. Instead, once the foot has come down at least half of its rise, the
+landing is *detected* when its downward speed (measured over at least ``speed_span_s``, against
+keypoint jitter) stays below ``landing_stop_ratio`` of the fastest descent for
+``landing_confirm`` frames — the impact stops the foot. The landing row is the median foot row of
+those frames, and the landing is *timed* like the take-off: where the descending foot crosses
+``contact_rise`` above that row.
 
 Each completed flight becomes one ``flight`` event with measurements that rest on gravity and time,
 the only exact references in monocular video (ADR-0002 §2.4):
@@ -17,12 +26,13 @@ The two heights are independent estimates; their agreement is the plausibility c
 
 Known limits, to be measured against labelled events (#78):
 
-- The ankle leaves the ground before the toes do, so ``contact_rise`` is crossed after the true
-  take-off and before the true landing only if the threshold is small; ``flight_time_s`` carries
-  a bias of about one frame per end, reflected in its uncertainty.
-- Moving in depth moves the ground row (perspective); an approach run toward or away from the
-  camera can look like a small rise. ``min_flight_s`` and the ballistic fit (downward acceleration
-  of the CoM) reject most such cases; the court calibration removes them (later stage).
+- ``contact_rise`` is crossed after the true take-off, and landing is resolved to a frame:
+  ``flight_time_s`` carries about one frame of error per end, reflected in its uncertainty.
+- People land with bent knees, so the flight is not symmetric and ``g T² / 8`` over-estimates
+  the CoM rise (SportsPose 3D: +5 cm at the median, #95).
+- Moving in depth before take-off moves the ground row (perspective); an approach run toward or
+  away from the camera can look like a small rise. ``min_flight_s`` and the ballistic fit
+  (downward acceleration of the CoM) reject most such cases.
 - Needs the COCO17 skeleton (ankles and the CoM segment model).
 """
 
@@ -64,6 +74,9 @@ class _Flight:
     ground: float
     box_h: float
     samples: list[_Sample]
+    apex_y: float = float("inf")
+    peak_descent: float = 0.0  # fastest downward foot speed after the apex, px/s
+    stopped: int = 0  # consecutive frames with the foot stopped
 
 
 @dataclass(slots=True)
@@ -91,8 +104,12 @@ class FlightPhases:
         ground_window_s: Grounded past from which the ground row is taken.
         takeoff_rise: Foot rise above the ground, as a fraction of the box height, that confirms
             a flight.
-        contact_rise: Foot rise below which the person is on the ground; its crossings time
-            take-off and landing. Must be below ``takeoff_rise``.
+        contact_rise: Foot rise below which the person is on the ground; its crossing times the
+            take-off. Must be below ``takeoff_rise``.
+        landing_stop_ratio: The foot has stopped when its downward speed is below this fraction
+            of the fastest descent so far.
+        landing_confirm: Consecutive stopped frames that confirm a landing.
+        speed_span_s: Shortest time over which the foot speed is measured.
         min_flight_s: Shorter flights are rejected (steps, jitter).
         max_flight_s: Longer "flights" are abandoned (no human jump lasts this long).
         max_gap_s: Longest stretch without usable ankles inside a flight before it is abandoned.
@@ -115,6 +132,9 @@ class FlightPhases:
         ground_window_s: float = 0.3,
         takeoff_rise: float = 0.06,
         contact_rise: float = 0.02,
+        landing_stop_ratio: float = 0.3,
+        landing_confirm: int = 2,
+        speed_span_s: float = 0.03,
         min_flight_s: float = 0.2,
         max_flight_s: float = 1.2,
         max_gap_s: float = 0.1,
@@ -127,6 +147,10 @@ class FlightPhases:
     ) -> None:
         if not 0.0 < contact_rise < takeoff_rise < 1.0:
             raise ConfigError("flight_phases: need 0 < contact_rise < takeoff_rise < 1")
+        if not 0.0 < landing_stop_ratio < 1.0:
+            raise ConfigError("flight_phases: landing_stop_ratio must lie in (0, 1)")
+        if landing_confirm < 1 or speed_span_s < 0:
+            raise ConfigError("flight_phases: need landing_confirm >= 1 and speed_span_s >= 0")
         if not 0.0 < min_flight_s < max_flight_s:
             raise ConfigError("flight_phases: need 0 < min_flight_s < max_flight_s")
         if ground_window_s <= 0 or max_gap_s <= 0 or not 0.0 <= min_coverage <= 1.0:
@@ -143,6 +167,9 @@ class FlightPhases:
         self._window = ground_window_s
         self._takeoff = takeoff_rise
         self._contact = contact_rise
+        self._stop_ratio = landing_stop_ratio
+        self._confirm = landing_confirm
+        self._span = speed_span_s
         self._min_flight = min_flight_s
         self._max_flight = max_flight_s
         self._max_gap = max_gap_s
@@ -204,16 +231,47 @@ class FlightPhases:
             self._grounded(state, sample)
             return None
         flight.samples.append(sample)
-        level = flight.ground - self._contact * flight.box_h
-        if sample.foot_y >= level:  # back on the ground
-            previous = flight.samples[-2]
-            landing_t, _ = _crossing(previous, sample, level)
-            state.flight = None
-            state.grounded = deque([sample])
-            return self._finish(track_id, flight, landing_t)
+        flight.apex_y = min(flight.apex_y, sample.foot_y)
+        speed = self._foot_speed(flight.samples)
+        descended = sample.foot_y - flight.apex_y >= 0.5 * (flight.ground - flight.apex_y)
+        if descended and flight.peak_descent > 0 and speed < self._stop_ratio * flight.peak_descent:
+            flight.stopped += 1
+            if flight.stopped >= self._confirm:
+                return self._land(track_id, state, flight)
+        else:
+            flight.stopped = 0
+            if descended:
+                flight.peak_descent = max(flight.peak_descent, speed)
         if sample.t - flight.takeoff_t > self._max_flight:
             self._abandon(state, "too_long")
         return None
+
+    def _foot_speed(self, samples: list[_Sample]) -> float:
+        """Downward foot speed (px/s) over the last ``speed_span_s`` (at least one frame)."""
+        if len(samples) < 2:
+            return 0.0
+        last = samples[-1]
+        for earlier in reversed(samples[:-1]):
+            if last.t - earlier.t >= self._span:
+                break
+        return (last.foot_y - earlier.foot_y) / max(last.t - earlier.t, 1e-9)
+
+    def _land(self, track_id: int, state: _TrackState, flight: _Flight) -> Event | None:
+        """Close a flight whose foot has stopped: time the landing at the landing row."""
+        settled = flight.samples[-self._confirm :]
+        row = float(np.median([s.foot_y for s in settled]))
+        level = row - self._contact * flight.box_h
+        k = len(flight.samples) - 1
+        while k > 0 and flight.samples[k - 1].foot_y >= level:
+            k -= 1
+        state.flight = None
+        state.grounded = deque(flight.samples[k:])
+        if k == 0:
+            self._abandon(state, "no_landing")
+            return None
+        landing_t, _ = _crossing(flight.samples[k - 1], flight.samples[k], level)
+        flight.samples = flight.samples[: k + 1]  # airborne samples, then the first on the ground
+        return self._finish(track_id, flight, landing_t)
 
     def _grounded(self, state: _TrackState, sample: _Sample) -> None:
         history = state.grounded

@@ -96,24 +96,57 @@ def test_a_ballistic_jump_is_measured_from_gravity_and_time() -> None:
     takeoff = 0.5 + 0.5 / FPS  # between frames: the crossings are interpolated
     analyzer = FlightPhases(stature_m=1.8)
     (event,) = _run(analyzer, ballistic(height, takeoff))
-    # The contact level (2 % of the box) is crossed above the true take-off: the measured flight
-    # is the part of the parabola above that level.
+    # Take-off and landing are both timed where the foot crosses the contact level (2 % of the
+    # box) above the ground: the measured flight is the part of the parabola above that level.
     contact_m = 0.02 * STATURE_PX / PPM
     expected_t = 2 * math.sqrt(2 * (height - contact_m) / G)
+    above_contact = expected_t
     v = event.values
     assert event.event_type == "flight" and event.track_id == 0
     assert v["flight_time_s"] == pytest.approx(expected_t, abs=2e-3)
     assert event.duration_s == pytest.approx(v["flight_time_s"], abs=1e-6)
-    assert v["height_flight_time_m"] == pytest.approx(G * expected_t**2 / 8, abs=5e-3)
+    assert v["height_flight_time_m"] == pytest.approx(G * v["flight_time_s"] ** 2 / 8)
     assert v["gravity_px_per_m"] == pytest.approx(PPM, rel=1e-6)
     assert v["com_rise_gravity_m"] == pytest.approx(height - contact_m, abs=2e-3)
     assert v["foot_rise_gravity_m"] == pytest.approx(height, abs=2e-3)
-    assert v["apex_after_takeoff_s"] == pytest.approx(expected_t / 2, abs=2e-3)
+    assert v["apex_after_takeoff_s"] == pytest.approx(above_contact / 2, abs=2e-3)
     assert v["scale_gravity_over_stature"] == pytest.approx(1.0, rel=1e-3)
     assert v["fit_residual_px"] < 1e-3
     assert event.units["gravity_px_per_m"] == "px/m"
     assert event.uncertainty["flight_time_s"] == pytest.approx(1 / FPS)
     assert event.t_start.clock == "cam0"
+
+
+@pytest.mark.parametrize("drift_px", [-25.0, 25.0])
+def test_landing_at_another_depth_is_found_from_the_stopping_foot(drift_px: float) -> None:
+    # Jumping toward (+) or away from (-) the camera: the landing row differs from the take-off
+    # row by 25 px (14 % of the box). A fixed contact row would land early or never.
+    height, takeoff = 0.5, 0.5
+    flight = 2 * math.sqrt(2 * G * height) / G
+    rise = ballistic(height, takeoff)
+
+    def drifting(t: float) -> float:
+        progress = min(max((t - takeoff) / flight, 0.0), 1.0)
+        return rise(t) - drift_px * progress
+
+    (event,) = _run(FlightPhases(), drifting)
+    assert event.values["flight_time_s"] == pytest.approx(flight, abs=2.5 / FPS)
+
+
+def test_keypoint_jitter_does_not_end_the_flight_early() -> None:
+    # 1 % of the box of row jitter per frame, as a pose model shows: a one-frame speed would look
+    # like a stopped foot long before the landing.
+    height, takeoff = 0.5, 0.5
+    contact_m = 0.02 * STATURE_PX / PPM
+    expected = 2 * math.sqrt(2 * (height - contact_m) / G)
+    rise = ballistic(height, takeoff)
+    errors = []
+    for seed in range(10):
+        noise = np.random.default_rng(seed).normal(0.0, 0.01 * STATURE_PX, 200)
+        events = _run(FlightPhases(), lambda t, n=noise: rise(t) + float(n[round(t * FPS)]))
+        errors += [e.values["flight_time_s"] - expected for e in events]
+    assert len(errors) == 10
+    assert abs(float(np.median(errors))) < 1.5 / FPS
 
 
 def test_two_jumps_give_two_events() -> None:
