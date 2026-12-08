@@ -55,8 +55,10 @@ Identity stability of `iou_tracker` on the same rally: [`reports/tracking-s0.md`
 confident boxes start tracks cut ids from 410 to 148 (about 11 people on screen); crossings at the net still break
 identities (FM-PE-10).
 
-Jumps on the same rally: [`reports/flights-s1.md`](reports/flights-s1.md). `flight_phases` found 24 flights; for the 19
-that pass both plausibility checks, flight-time height and gravity-scaled CoM rise agree within 3.2 cm (median).
+Jumps on the same rally: [`reports/flights-s1.md`](reports/flights-s1.md). `flight_phases` found 30 flights; for the 23
+that pass both plausibility checks, flight-time height and gravity-scaled CoM rise agree within 3.1 cm (median).
+Against SportsPose 3D ground truth ([`reports/flights-sportspose.md`](reports/flights-sportspose.md)): 96 – 98 % of jumps
+found, heights within about 4 cm at the median.
 
 ## Data
 Governed by [`docs/DATA_POLICY.md`](../../docs/DATA_POLICY.md). How to collect clips: [`docs/data-collection.md`](docs/data-collection.md).
