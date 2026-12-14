@@ -40,7 +40,7 @@ Every topic has **exactly one owner**. Other documents link to the owner; they n
 | Topic | Owner |
 |-------|-------|
 | Vision, philosophy, portfolio goals, framework-vs-project concept | `docs/VISION.md` |
-| Quick start for users | `README.md` |
+| Front page: what the framework is, its commitments in brief, overview diagrams, headline results (each linking to its owner), quick start | `README.md` |
 | Released changes per version | `CHANGELOG.md` |
 | Milestones, their scope and exit criteria, current milestone | `docs/ROADMAP.md` |
 | Tasks, task status, in-flight progress, handoff notes | GitHub Issues (each assigned to a milestone) |
