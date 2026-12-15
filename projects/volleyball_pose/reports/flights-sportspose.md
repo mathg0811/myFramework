@@ -13,8 +13,8 @@ calibrated cameras per session; 130 `jump` and 132 `volley` sequences. Only aggr
 3. `flight_phases` (defaults, stature prior 1.79 m) on each view; events matched to ground truth by time overlap.
 
 The 2D keypoints are exact projections, so this measures the method — thresholds, landing detection, gravity fit,
-perspective — not the pose model. The same run on real RTMPose keypoints needs the videos (their archive arrived
-truncated).
+perspective — not the pose model. The same run on real RTMPose keypoints:
+[`flights-sportspose-rtmpose.md`](flights-sportspose-rtmpose.md).
 
 ## Ground truth itself
 Over the 132 flights in 3D, `g T² / 8` exceeds the CoM rise by **5.1 cm** at the median (8.4 cm p90). People land
