@@ -170,9 +170,9 @@ From the first project, [volleyball pose](projects/volleyball_pose/README.md):
 
 - **Guardrails catch injected failures**: 96 – 100 % of keypoint spikes, stretched limbs, left/right swaps, and mixed
   people, at 4.75 % false alarms and 0.46 ms per frame ([report](projects/volleyball_pose/reports/failures-video_pose.md)).
-- **Jump height from gravity and time alone**: within 3.1 cm of 3D ground truth at the median, with the real pose model
-  on 777 camera views of recorded jumps, 98 % of them found, with no camera calibration, court, or body-height prior
-  ([report](projects/volleyball_pose/reports/flights-sportspose-rtmpose.md)).
+- **Jump height in world coordinates**: the centre-of-mass apex above the floor within 5.1 cm of 3D ground truth at
+  the median (2.7 cm on exact keypoints), with the real pose model on 777 camera views of recorded jumps, 98 % of them
+  found ([report](projects/volleyball_pose/reports/flights-sportspose-rtmpose.md)).
 - **FP16 changes nothing that matters**: 99.96 % of detections agree with FP32 ([report](projects/volleyball_pose/reports/fp16-vs-fp32.md)).
 - **An honest baseline**: 6.96 frames/s for top-down pose at 8.6 people per frame on a laptop GPU; the bottleneck is
   CPU pre-processing, which is the next target ([report](projects/volleyball_pose/reports/baseline.md)).

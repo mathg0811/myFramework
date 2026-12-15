@@ -8,9 +8,9 @@ The developer fixed the first derived features of the volleyball project (D-048)
 
 | # | Feature | Unit |
 |---|---------|------|
-| F1 | Jump height from the centre of mass (CoM) | m |
+| F1 | Jump height: the CoM apex above the floor, in world coordinates (D-054) | m |
 | F2 | Jump height from the feet | m |
-| F3 | Hand contact point (height of the hitting hand at contact) | m |
+| F3 | Hand contact point (height of the hitting hand at contact; approximate, D-054) | m |
 | F4 | Arm-swing speed (peak hitting-wrist speed) | m/s |
 | F5 | Time from take-off to contact | s |
 | F6 | Ball trajectory | px track, later m |

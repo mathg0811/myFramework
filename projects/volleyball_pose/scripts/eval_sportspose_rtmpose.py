@@ -39,14 +39,20 @@ import numpy as np
 from numpy.typing import NDArray
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import eval_sportspose_flights as flights
 from eval_sportspose_flights import (
     _PIXEL,
+    HEIGHTS_HEADER,
+    error_row,
     fmt,
     gt_flights,
+    heights_line,
     load_pickle,
     match,
     project,
     summarize,
+    undistort,
+    world_camera,
 )
 
 from visionarch.analysis.flight import FlightPhases
@@ -56,7 +62,7 @@ from visionarch.core import AnalysisInput, Event, KeypointsResult, TracksResult
 from visionarch.core.model import TaskModel
 from visionarch.core.observation import Image, Observation
 from visionarch.core.types import Timestamp
-from visionarch.ops.geometry import G
+from visionarch.ops.geometry import Camera, G
 from visionarch.telemetry.memory import InMemoryMetrics
 
 JOINT_GROUPS = {
@@ -71,18 +77,6 @@ _ROTATE = {1: cv2.ROTATE_90_CLOCKWISE, 2: cv2.ROTATE_180, 3: cv2.ROTATE_90_COUNT
 
 
 # --- geometry -------------------------------------------------------------------------------
-
-
-def turn_points(
-    points: NDArray[np.float64], turns: int, width: int, height: int
-) -> NDArray[np.float64]:
-    """Image points after ``turns`` x 90° clockwise rotation of a ``width`` x ``height`` frame."""
-    x, y = points[..., 0], points[..., 1]
-    w, h = width, height
-    for _ in range(turns % 4):  # clockwise: (x, y) -> (h - 1 - y, x); the frame becomes h x w
-        x, y = h - 1 - y, x
-        w, h = h, w
-    return np.stack([x, y], axis=-1)
 
 
 def box_iou(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -169,9 +163,10 @@ def run_flights(
     found: NDArray[np.bool_],
     t_ns: NDArray[np.int64],
     score_threshold: float,
+    camera: Camera | None = None,
 ) -> list[Event]:
     """``flight_phases`` over the subject's keypoints; frames without the subject are skipped."""
-    analyzer = FlightPhases(stature_m=1.79)
+    analyzer = FlightPhases(stature_m=1.79, camera=camera, ankle_height_m=flights.ANKLE_HEIGHT_M)
     events: list[Event] = []
     last = int(np.flatnonzero(found)[-1]) if found.any() else -1
     for f in range(len(points)):
@@ -278,14 +273,15 @@ def camera_jobs(item: dict[str, Any], cache_root: Path, batch: int) -> list[dict
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         cap.release()
-        raw = project(joints, cam, 0) - 10_000.0
         jobs.append(
             {
                 "camera": c,
                 "video": video,
                 "frames": np.asarray(item["timing"]["video_index"][c], np.int64),
                 "turns": turns,
-                "ref": turn_points(raw, turns, width, height),
+                "ref": project(joints, cam, turns, (width, height)),
+                "cam": cam,
+                "size": (width, height),
                 "batch": batch,
                 "cache_file": cache_root
                 / session.parent.name
@@ -312,7 +308,9 @@ def main() -> None:
     parser.add_argument("--gt-contact-m", type=float, default=0.03)
     parser.add_argument("--limit", type=int, default=0, help="sequences per motion (0 = all)")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--ankle-height-m", type=float, default=flights.ANKLE_HEIGHT_M)
     args = parser.parse_args()
+    flights.ANKLE_HEIGHT_M = args.ankle_height_m
 
     items = sequences(args.root, args.motions, args.limit)
     jobs = [j for item in items for j in camera_jobs(item, args.cache, args.batch)]
@@ -345,24 +343,22 @@ def main() -> None:
             coverage[motion].append(float(kp["found"].mean()))
             errors[motion].append(keypoint_errors(kp["points"], kp["found"], job["ref"]))
             t_ns = (times_ms[job["camera"]] - times_ms[0, 0]) * 1_000_000
+            ideal = undistort(
+                kp["points"].astype(np.float64), job["cam"], job["turns"], job["size"]
+            )
+            camera = world_camera(job["cam"], job["turns"], job["size"])
             events = run_flights(
-                kp["points"], kp["scores"], kp["found"], t_ns, args.score_threshold
+                ideal.astype(np.float32),
+                kp["scores"],
+                kp["found"],
+                t_ns,
+                args.score_threshold,
+                camera,
             )
             pairs, false = match(gt, events)
             gt_counts[motion] += len(gt)
             false_counts[motion] += false
-            for flight, e in pairs:
-                v = e.values
-                ratio = v["scale_gravity_over_stature"]
-                rows[motion].append(
-                    {
-                        "dT_ms": 1e3 * (v["flight_time_s"] - flight["T"]),
-                        "dh_T_cm": 100 * (v["height_flight_time_m"] - flight["com_rise"]),
-                        "dh_com_cm": 100 * (v["com_rise_gravity_m"] - flight["com_rise"]),
-                        "scale_ratio": ratio,
-                        "plausible": float(abs(ratio - 1) <= 0.3 and v["fit_residual_px"] <= 5),
-                    }
-                )
+            rows[motion] += [error_row(f, dict(e.values)) for f, e in pairs]
 
     print(f"\n{len(items)} sequences; G = {G}\n")
     print("Keypoint distance to the projected 3D joints (fraction of box height), p50 / p90:\n")
@@ -392,6 +388,10 @@ def main() -> None:
             f"| {fmt(s['T_ms'])} | {fmt(s['h_flight_time_cm'])} | {fmt(s['h_com_gravity_cm'])} "
             f"| {s['plausible_share']:.0%} |"
         )
+    print("\n" + HEIGHTS_HEADER.format(label="motion"))
+    for motion in sorted(gt_counts):
+        if report[motion]["flights"]["detected"]:
+            print(heights_line(motion, report[motion]["flights"]))
     if args.out:
         args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
 

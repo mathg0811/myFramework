@@ -45,7 +45,7 @@ from visionarch.analysis.flight import FlightPhases
 from visionarch.core import AnalysisInput, Event, KeypointsResult, TracksResult
 from visionarch.core.observation import Image, Observation
 from visionarch.core.types import Timestamp
-from visionarch.ops.geometry import G
+from visionarch.ops.geometry import Camera, G
 from visionarch.ops.kinematics import centre_of_mass
 
 _NUMPY_ONLY = {
@@ -73,6 +73,25 @@ def load_pickle(path: Path) -> Any:
         return _NumpyUnpickler(file).load()
 
 
+HAND_EXTENSION = 0.37  # FlightPhases default: wrist to palm centre, fraction of the forearm
+
+
+def error_row(flight: dict[str, float], v: dict[str, float]) -> dict[str, float]:
+    """Errors of one matched flight event (measured minus ground truth)."""
+    ratio = v["scale_gravity_over_stature"]
+    return {
+        "d_apex_cm": 100 * (v["com_apex_height_m"] - flight["com_apex"]),
+        "d_wrist_cm": 100 * (v["wrist_peak_height_m"] - flight["wrist_peak"]),
+        "d_hand_cm": 100 * (v["hand_peak_height_m"] - flight["hand_peak"]),
+        "d_apex_gravity_cm": 100 * (v["com_apex_height_gravity_m"] - flight["com_apex"]),
+        "dT_ms": 1e3 * (v["flight_time_s"] - flight["T"]),
+        "dh_T_cm": 100 * (v["height_flight_time_m"] - flight["com_rise"]),
+        "dh_com_cm": 100 * (v["com_rise_gravity_m"] - flight["com_rise"]),
+        "scale_ratio": ratio,
+        "plausible": float(abs(ratio - 1) <= 0.3 and v["fit_residual_px"] <= 5),
+    }
+
+
 def _PIXEL(t: Timestamp) -> Image:  # noqa: N802
     return Image(t=t, pixels=np.zeros((2, 2, 3), np.uint8))
 
@@ -89,6 +108,10 @@ def gt_flights(
     floor = float(np.median(foot))  # most frames are on the ground
     com, _ = centre_of_mass(joints[:, :, [0, 2]], np.ones(joints.shape[:2], bool))
     com_h = -com[:, 1]
+    side = np.argmax(height[:, 9:11], axis=1)  # the higher wrist, as the analyzer picks it
+    rows = np.arange(len(side))
+    wrist_h = height[rows, 9 + side]
+    hand_h = wrist_h + HAND_EXTENSION * (wrist_h - height[rows, 7 + side])
     airborne = foot > floor + contact_m
     flights = []
     i = 0
@@ -117,6 +140,10 @@ def gt_flights(
                         "T": t1 - t0,
                         "com_rise": rise,
                         "foot_rise": float(foot[i : j + 1].max() - floor),
+                        # heights above the floor (world z = 0), D-054
+                        "com_apex": float(com_h[i : j + 1].max()),
+                        "wrist_peak": float(wrist_h[i : j + 1].max()),
+                        "hand_peak": float(hand_h[i : j + 1].max()),
                     }
                 )
         i = j + 1
@@ -126,24 +153,78 @@ def gt_flights(
 # --- projection -----------------------------------------------------------------------------
 
 
-def project(
-    joints: NDArray[np.float64], cam: dict[str, Any], quarter_turns: int
+ANKLE_HEIGHT_M = 0.1  # FlightPhases default; --ankle-height-m overrides
+SIZE = (1920, 1200)  # nominal frame size; only the frame of the image coordinates depends on it
+_TURN = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])  # camera frame, 90° cw
+_Z_UP = np.diag([1.0, -1.0, -1.0])  # SportsPose world (z down) <-> z up
+
+
+def turn_points(
+    points: NDArray[np.float64], turns: int, width: int, height: int
 ) -> NDArray[np.float64]:
-    """(F, 17, 2) image points of the camera, turned upright like the published videos."""
+    """Image points after ``turns`` x 90° clockwise rotation of a ``width`` x ``height`` frame."""
+    x, y = points[..., 0], points[..., 1]
+    w, h = width, height
+    for _ in range(turns % 4):  # clockwise: (x, y) -> (h - 1 - y, x); the frame becomes h x w
+        x, y = h - 1 - y, x
+        w, h = h, w
+    return np.stack([x, y], axis=-1)
+
+
+def project(
+    joints: NDArray[np.float64],
+    cam: dict[str, Any],
+    turns: int,
+    size: tuple[int, int] = SIZE,
+    *,
+    distort: bool = True,
+) -> NDArray[np.float64]:
+    """(F, 17, 2) image points of the camera, turned upright like the frames fed to the model."""
     rvec = cv2.Rodrigues(cam["R"])[0]
-    pts, _ = cv2.projectPoints(joints.reshape(-1, 3), rvec, cam["T"], cam["A"], cam["k"])
-    x, y = pts[:, 0, 0], pts[:, 0, 1]
-    for _ in range(quarter_turns % 4):  # 90° clockwise: (x, y) -> (-y, x)
-        x, y = -y, x
-    image = np.asarray(np.stack([x, y], axis=-1), np.float64).reshape(joints.shape[0], 17, 2)
-    return image + 10_000.0  # keep coordinates positive
+    k = cam["k"] if distort else np.zeros(5)
+    pts, _ = cv2.projectPoints(joints.reshape(-1, 3), rvec, cam["T"], cam["A"], k)
+    raw = np.asarray(pts[:, 0], np.float64).reshape(joints.shape[0], -1, 2)
+    return turn_points(raw, turns, *size)
+
+
+def undistort(
+    points: NDArray[np.float64], cam: dict[str, Any], turns: int, size: tuple[int, int]
+) -> NDArray[np.float64]:
+    """Turned image points without the lens distortion (ideal pinhole, same image frame)."""
+    turned = size if turns % 2 == 0 else (size[1], size[0])
+    raw = turn_points(points, 4 - turns % 4, *turned)
+    flat = raw.reshape(-1, 1, 2).astype(np.float64)
+    ideal = cv2.undistortPoints(flat, cam["A"], cam["k"], P=cam["A"]).reshape(raw.shape)
+    return turn_points(np.asarray(ideal, np.float64), turns, *size)
+
+
+def world_camera(cam: dict[str, Any], turns: int, size: tuple[int, int] = SIZE) -> Camera:
+    """The calibrated camera for undistorted, turned image points, in a z-up world (metres)."""
+    a = np.asarray(cam["A"], np.float64)
+    turn = np.linalg.matrix_power(_TURN, turns % 4)
+    centre = turn_points(np.array([a[0, 2], a[1, 2]]), turns, *size)
+    rotation = turn @ np.asarray(cam["R"], np.float64) @ _Z_UP
+    translation = turn @ np.asarray(cam["T"], np.float64).reshape(3)
+    width, height = size if turns % 2 == 0 else (size[1], size[0])
+    return Camera(
+        focal_px=float((a[0, 0] + a[1, 1]) / 2),
+        center=(float(centre[0]), float(centre[1])),
+        k1=0.0,
+        rotation=rotation,
+        translation=translation,
+        size=(width, height),
+    )
 
 
 def run_camera(
-    points: NDArray[np.float64], t_ns: NDArray[np.int64], noise: float, rng: np.random.Generator
+    points: NDArray[np.float64],
+    t_ns: NDArray[np.int64],
+    noise: float,
+    rng: np.random.Generator,
+    camera: Camera | None = None,
 ) -> list[Event]:
-    """Run ``flight_phases`` over one camera's 2D track."""
-    analyzer = FlightPhases(stature_m=1.79)
+    """Run ``flight_phases`` over one camera's 2D track (undistorted points with ``camera``)."""
+    analyzer = FlightPhases(stature_m=1.79, camera=camera, ankle_height_m=ANKLE_HEIGHT_M)
     events: list[Event] = []
     for f in range(len(points)):
         p = points[f]
@@ -202,6 +283,20 @@ def match(
     return pairs, len(events) - len(used)
 
 
+HEIGHTS_HEADER = (
+    "| {label} | CoM apex above floor, world (cm) | wrist peak, world (cm) | hand peak, world (cm) "
+    "| CoM apex, gravity scale only (cm) |\n|---|---:|---:|---:|---:|"
+)
+
+
+def heights_line(label: str, s: dict[str, Any]) -> str:
+    """One row of the floor-referenced heights table (D-054)."""
+    return (
+        f"| {label} | {fmt(s['apex_cm'])} | {fmt(s['wrist_cm'])} | {fmt(s['hand_cm'])} "
+        f"| {fmt(s['apex_gravity_cm'])} |"
+    )
+
+
 def fmt(d: dict[str, float]) -> str:
     """Bias / p50 / p90 of one error statistic."""
     return f"{d['bias']:+.1f} / {d['p50']:.1f} / {d['p90']:.1f}"
@@ -228,6 +323,10 @@ def summarize(rows: list[dict[str, float]], gt_count: int, false_count: int) -> 
         "detected": len(rows),
         "recall": len(rows) / max(gt_count, 1),
         "false_flights": false_count,
+        "apex_cm": stats("d_apex_cm"),
+        "apex_gravity_cm": stats("d_apex_gravity_cm"),
+        "wrist_cm": stats("d_wrist_cm"),
+        "hand_cm": stats("d_hand_cm"),
         "T_ms": stats("dT_ms"),
         "h_flight_time_cm": stats("dh_T_cm"),
         "h_com_gravity_cm": stats("dh_com_cm"),
@@ -245,7 +344,9 @@ def main() -> None:
     parser.add_argument("--noise", nargs="*", type=float, default=[0.0, 0.005, 0.01])
     parser.add_argument("--gt-contact-m", type=float, default=0.03)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--ankle-height-m", type=float, default=ANKLE_HEIGHT_M)
     args = parser.parse_args()
+    globals()["ANKLE_HEIGHT_M"] = args.ankle_height_m
     rng = np.random.default_rng(0)
     rows: dict[tuple[str, float], list[dict[str, float]]] = defaultdict(list)
     gt_counts: dict[tuple[str, float], int] = defaultdict(int)
@@ -264,30 +365,16 @@ def main() -> None:
                 gt_physics += [G * f["T"] ** 2 / 8 - f["com_rise"] for f in gt]
                 for c, cam in enumerate(calib["calibration"]):
                     turns = int(calib["numtimesrot90clockwise"][c])
-                    points = project(joints, cam, turns)
+                    points = project(joints, cam, turns, distort=False)
+                    camera = world_camera(cam, turns)
                     t_ns = (times_ms[c] - times_ms[0, 0]) * 1_000_000
                     for noise in args.noise:
                         key = (motion, noise)
-                        events = run_camera(points, t_ns, noise, rng)
+                        events = run_camera(points, t_ns, noise, rng, camera)
                         pairs, false = match(gt, events)
                         gt_counts[key] += len(gt)
                         false_counts[key] += false
-                        for flight, e in pairs:
-                            v = e.values
-                            ratio = v["scale_gravity_over_stature"]
-                            rows[key].append(
-                                {
-                                    "dT_ms": 1e3 * (v["flight_time_s"] - flight["T"]),
-                                    "dh_T_cm": 100
-                                    * (v["height_flight_time_m"] - flight["com_rise"]),
-                                    "dh_com_cm": 100
-                                    * (v["com_rise_gravity_m"] - flight["com_rise"]),
-                                    "scale_ratio": ratio,
-                                    "plausible": float(
-                                        abs(ratio - 1) <= 0.3 and v["fit_residual_px"] <= 5
-                                    ),
-                                }
-                            )
+                        rows[key] += [error_row(f, dict(e.values)) for f, e in pairs]
     physics = np.array(gt_physics) * 100
     print(
         f"sessions {len(sessions)}; 3D ground truth: g T²/8 - CoM rise = "
@@ -309,6 +396,9 @@ def main() -> None:
             f"| {fmt(s['T_ms'])} | {fmt(s['h_flight_time_cm'])} | {fmt(s['h_com_gravity_cm'])} "
             f"| {s['plausible_share']:.0%} |"
         )
+    print("\n" + HEIGHTS_HEADER.format(label="motion @ noise"))
+    for name, s in report.items():
+        print(heights_line(name, s))
     if args.out:
         args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
 

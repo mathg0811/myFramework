@@ -16,7 +16,8 @@ from visionarch.core import (
     KeypointsResult,
     TracksResult,
 )
-from visionarch.ops.geometry import G
+from visionarch.ops.geometry import Camera, G
+from visionarch.ops.kinematics import centre_of_mass
 from visionarch.telemetry.memory import InMemoryMetrics
 from visionarch.testing import STANDING_COCO17, image_observation
 
@@ -115,6 +116,120 @@ def test_a_ballistic_jump_is_measured_from_gravity_and_time() -> None:
     assert event.units["gravity_px_per_m"] == "px/m"
     assert event.uncertainty["flight_time_s"] == pytest.approx(1 / FPS)
     assert event.t_start.clock == "cam0"
+
+
+def _standing_rows() -> tuple[float, float, float]:
+    """Rows above the ground of the standing CoM, the higher wrist, and its hand (pixels)."""
+    points = standing(STATURE_PX, x=500.0, foot_y=GROUND_Y)
+    com, _ = centre_of_mass(points[None], np.ones((1, 17), bool))
+    side = 9 + int(np.argmin(points[9:11, 1]))
+    wrist, elbow = points[side, 1], points[side - 2, 1]
+    hand = wrist + 0.37 * (wrist - elbow)
+    return GROUND_Y - float(com[0, 1]), GROUND_Y - float(wrist), GROUND_Y - float(hand)
+
+
+@pytest.mark.parametrize("contact_rise", [0.02, 0.04])
+def test_the_jump_height_is_the_com_apex_above_the_floor(contact_rise: float) -> None:
+    # D-054: the apex of the fitted CoM curve above the floor, independent of when the take-off
+    # and landing are detected (a higher contact level detects them later and earlier).
+    height, ankle = 0.5, 0.1
+    com_px, wrist_px, hand_px = _standing_rows()
+    analyzer = FlightPhases(contact_rise=contact_rise, ankle_height_m=ankle)
+    (event,) = _run(analyzer, ballistic(height, 0.5 + 0.3 / FPS))
+    v = event.values
+    assert v["com_apex_height_gravity_m"] == pytest.approx(com_px / PPM + height + ankle, abs=2e-3)
+    assert v["com_apex_above_ground_px"] == pytest.approx(com_px + height * PPM, abs=0.2)
+    assert v["apex_t_s"] == pytest.approx(0.5 + 0.3 / FPS + math.sqrt(2 * height / G), abs=2e-3)
+    # Sampled at frames, not at the apex: within the rise of one frame around the apex.
+    assert v["wrist_peak_height_gravity_m"] == pytest.approx(
+        wrist_px / PPM + height + ankle, abs=3e-3
+    )
+    assert v["hand_peak_height_gravity_m"] == pytest.approx(
+        hand_px / PPM + height + ankle, abs=3e-3
+    )
+    assert event.units["com_apex_height_gravity_m"] == "m"
+    assert "com_apex_height_m" not in v  # world heights need a calibrated camera
+    # The rise from the detected take-off still depends on the contact level (auxiliary).
+    contact_m = contact_rise * STATURE_PX / PPM
+    assert v["com_rise_gravity_m"] == pytest.approx(height - contact_m, abs=2e-3)
+
+
+def _court_camera() -> Camera:
+    """A camera 8 m in front of the player, 2.5 m up, tilted 10 degrees down (world z up)."""
+    tilt = math.radians(10.0)
+    forward = np.array([0.0, math.cos(tilt), -math.sin(tilt)])
+    down = np.array([0.0, -math.sin(tilt), -math.cos(tilt)])
+    right = np.cross(down, forward)
+    rotation = np.stack([right, down, forward])
+    position = np.array([0.0, -8.0, 2.5])
+    return Camera(
+        focal_px=1400.0,
+        center=(960.0, 540.0),
+        k1=0.0,
+        rotation=rotation,
+        translation=-rotation @ position,
+        size=(1920, 1080),
+    )
+
+
+def _world_body(stature_m: float, ankle_m: float) -> np.ndarray:
+    """(17, 3) world joints of the standing template, facing the camera, ankles at the origin."""
+    template = STANDING_COCO17
+    x = (template[:, 0] - 0.5) * stature_m
+    z = (0.98 - template[:, 1]) * stature_m + ankle_m
+    return np.stack([x, np.zeros(17), z], axis=-1)
+
+
+@pytest.mark.parametrize("velocity", [(0.0, 0.0), (1.0, 0.0), (0.3, -1.5)])
+def test_world_heights_from_a_calibrated_camera(velocity: tuple[float, float]) -> None:
+    # D-054: with a calibrated camera the apex is placed above the floor position interpolated
+    # between take-off and landing; moving sideways or toward the camera does not bias it.
+    camera = _court_camera()
+    height, ankle, takeoff = 0.5, 0.1, 0.5 + 0.4 / FPS
+    body = _world_body(1.8, ankle)
+    com, _ = centre_of_mass(body[None][:, :, [0, 2]], np.ones((1, 17), bool))
+    side = 9 + int(np.argmax(body[9:11, 2]))
+    hand = body[side, 2] + 0.37 * (body[side, 2] - body[side - 2, 2])
+    v0 = math.sqrt(2 * G * height)
+    flight = 2 * v0 / G
+    analyzer = FlightPhases(camera=camera, ankle_height_m=ankle)
+    events: list[Event] = []
+    for i in range(round(2.0 * FPS)):
+        s = float(np.clip(i / FPS - takeoff, 0.0, flight))
+        rise = v0 * s - G * s * s / 2
+        shift = np.array([velocity[0] * s, velocity[1] * s, rise])
+        image = camera.project(body + shift)
+        lo, hi = image.min(axis=0), image.max(axis=0)
+        pose = KeypointsResult(
+            stream="cam0",
+            skeleton="coco17",
+            boxes=np.asarray([[lo[0], lo[1], hi[0], hi[1]]], np.float32),
+            box_scores=np.ones(1, np.float32),
+            points=image[None].astype(np.float32),
+            point_scores=np.ones((1, 17), np.float32),
+            valid=np.ones((1, 17), bool),
+        )
+        tracks = TracksResult(
+            source_output="pose",
+            track_ids=np.asarray([0]),
+            hits=np.asarray([10]),
+            confirmed=np.asarray([True]),
+        )
+        item = AnalysisInput(
+            observation=image_observation(i, fps=FPS, height=2, width=2),
+            predictions={"pose": pose, "tracks": tracks},
+        )
+        out = analyzer.update(item)["flights"]
+        assert isinstance(out, EventsResult)
+        events.extend(out.events)
+    (event,) = events
+    v = event.values
+    assert v["com_apex_height_m"] == pytest.approx(com[0, 1] + height, abs=0.01)
+    # Sampled at frames: within the rise of one frame around the apex.
+    assert v["wrist_peak_height_m"] == pytest.approx(body[side, 2] + height, abs=0.01)
+    assert v["hand_peak_height_m"] == pytest.approx(hand + height, abs=0.01)
+    assert v["takeoff_to_landing_m"] == pytest.approx(math.hypot(*velocity) * flight, abs=0.05)
+    assert event.units["com_apex_height_m"] == "m"
 
 
 @pytest.mark.parametrize("drift_px", [-25.0, 25.0])
@@ -252,6 +367,8 @@ def test_tracks_of_another_output_are_a_contract_violation() -> None:
         {"min_flight_s": 2.0},
         {"ground_window_s": 0.0},
         {"stature_m": 0.0},
+        {"ankle_height_m": -0.1},
+        {"hand_extension": -1.0},
     ],
 )
 def test_invalid_settings_are_config_errors(kwargs: dict[str, float]) -> None:

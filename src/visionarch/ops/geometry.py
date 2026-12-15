@@ -132,6 +132,30 @@ class Camera:
         points: F64 = origin + directions * scale[:, None]
         return points
 
+    def on_vertical(self, image: ArrayLike, ground: ArrayLike) -> F64:
+        """World points ``(N, 3)`` seen at image positions above floor positions ``(N, 2)``.
+
+        Each ray is intersected with the vertical line through its ``(x, y)`` floor position (the
+        point of the ray horizontally closest to it): the height of something whose floor position
+        is known, e.g. a jumping player above the line between take-off and landing.
+
+        Raises:
+            ContractViolation: A ray is vertical, or the point lies behind the camera.
+        """
+        rays = np.column_stack([self.undistort(image), np.ones(len(np.atleast_2d(image)))])
+        directions = rays @ self.rotation
+        origin = self.position
+        horizontal = directions[:, :2]
+        norm2 = np.sum(horizontal * horizontal, axis=1)
+        if np.any(norm2 < 1e-12):
+            raise ContractViolation("on_vertical: a ray is vertical")
+        target = np.asarray(ground, np.float64).reshape(-1, 2) - origin[:2]
+        scale = np.sum(target * horizontal, axis=1) / norm2
+        if np.any(scale <= 0):
+            raise ContractViolation("on_vertical: the point lies behind the camera")
+        points: F64 = origin + directions * scale[:, None]
+        return points
+
     def metres_per_pixel_vertical(self, world: ArrayLike) -> F64:
         """Metres per image pixel for vertical motion at each world point ``(N, 3)``.
 
