@@ -63,6 +63,8 @@ found. With the real pose model on the videos and the dataset's camera calibrati
 above the floor, D-054) within 5.1 cm at the median, hand reach within about 10 cm. Arm swings of standing serves
 ([`reports/swing-sportspose.md`](reports/swing-sportspose.md)): 93 % found, hand reach within 10.8 cm at the median;
 one view sees about 80 % of the wrist speed, so single-view peak speed is an indicator (27 % median error).
+The shared 3D encoder (D-055, [`reports/lift-sportspose.md`](reports/lift-sportspose.md)) reconstructs unseen people
+within 67 mm (MPJPE, RTMPose input) and halves the serve's peak wrist speed error (14 % median, no bias).
 
 ## Data
 Governed by [`docs/DATA_POLICY.md`](../../docs/DATA_POLICY.md). How to collect clips: [`docs/data-collection.md`](docs/data-collection.md).

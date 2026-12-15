@@ -154,12 +154,17 @@ def main() -> None:
     parser.add_argument("--motions", nargs="*", default=["volley"])
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--speed-span-s", type=float, default=SPAN_S)
+    parser.add_argument("--sessions", nargs="*", default=None, help="e.g. S18 S19 (default: all)")
     args = parser.parse_args()
     globals()["SPAN_S"] = args.speed_span_s
     rows: dict[str, list[dict[str, float]]] = defaultdict(list)
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     gt_speeds: list[float] = []
-    sessions = sorted(p for p in (args.root / "data/indoors").glob("S*"))
+    sessions = sorted(
+        p
+        for p in (args.root / "data/indoors").glob("S*")
+        if args.sessions is None or p.name in args.sessions
+    )
     for session in sessions:
         calib = load_pickle(session / "calib.pkl")
         for motion in args.motions:

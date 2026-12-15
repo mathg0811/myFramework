@@ -143,6 +143,8 @@ markers = [
 [tool.coverage.run]
 source = ["visionarch", "visionarch_data", "visionarch_train"]
 branch = true
+# PyTorch modules run only in the training image (D-018); their numpy parts are in lift_data.
+omit = ["*/visionarch_train/lift_model.py", "*/visionarch_train/lift_train.py"]
 
 [tool.coverage.report]
 show_missing = true
