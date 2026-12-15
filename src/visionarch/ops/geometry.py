@@ -15,8 +15,9 @@ radial distortion term — enough for phone cameras, few enough parameters for ~
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -78,6 +79,40 @@ class Camera:
     rotation: F64
     translation: F64
     size: tuple[int, int]
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON-ready form (lists and floats)."""
+        return {
+            "focal_px": float(self.focal_px),
+            "center": [float(c) for c in self.center],
+            "k1": float(self.k1),
+            "rotation": np.asarray(self.rotation, np.float64).tolist(),
+            "translation": np.asarray(self.translation, np.float64).reshape(3).tolist(),
+            "size": [int(s) for s in self.size],
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Camera:
+        """Rebuild from :meth:`to_dict` output.
+
+        Raises:
+            ContractViolation: Missing fields, or a rotation that is not a rotation.
+        """
+        try:
+            rotation = np.asarray(data["rotation"], np.float64).reshape(3, 3)
+            camera = cls(
+                focal_px=float(data["focal_px"]),
+                center=(float(data["center"][0]), float(data["center"][1])),
+                k1=float(data["k1"]),
+                rotation=rotation,
+                translation=np.asarray(data["translation"], np.float64).reshape(3),
+                size=(int(data["size"][0]), int(data["size"][1])),
+            )
+        except (KeyError, TypeError, ValueError, IndexError) as error:
+            raise ContractViolation(f"camera: invalid description ({error})") from None
+        if camera.focal_px <= 0 or not np.allclose(rotation @ rotation.T, np.eye(3), atol=1e-6):
+            raise ContractViolation("camera: focal length must be positive, rotation orthonormal")
+        return camera
 
     def to_camera(self, world: ArrayLike) -> F64:
         """World points ``(N, 3)`` in camera coordinates."""

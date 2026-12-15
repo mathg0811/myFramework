@@ -98,6 +98,18 @@ The page opens in the browser (served on `127.0.0.1`, nothing leaves the machine
   the profile with its own geometry and tolerances.
 - The browser must decode the clip; for an HEVC file it cannot play, label an H.264 copy with the same frame count.
 
+Then solve the camera from the court points (at least 6, including the net or antenna tops):
+
+```bash
+uv run visionarch-data calibrate --labels $VISIONARCH_DATA/volleyball_pose/A/<clip>.mp4.labels.json \
+    --venue projects/volleyball_pose/venues/indoor_men.yaml
+```
+
+It prints every reference's residual and marks the ones that disagree with the others (`OUTLIER`: a net set up at
+the wrong height, a mis-clicked corner) — fix the click or the venue profile and run it again. The result,
+`<clip>.mp4.camera.json`, is what `flight_phases` reads as `camera_file` to measure heights above the floor in metres
+(D-054).
+
 ## 6. Checklist before adding a clip
 - [ ] Tier and license determined; consent recorded for tier A
 - [ ] Stored under `$VISIONARCH_DATA` (Linux filesystem), not in the repository

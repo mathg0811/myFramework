@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 
@@ -115,6 +117,18 @@ def test_a_point_above_a_known_floor_position_is_recovered() -> None:
     # A floor position 20 cm off along the line of sight moves the height by the ray's slope.
     off = camera.on_vertical(camera.project(above[:1]), above[:1, :2] + [0.2, 0.0])
     assert abs(off[0, 2] - 1.35) < 0.1
+
+
+def test_camera_file_round_trip() -> None:
+    camera = rally_camera()
+    again = Camera.from_dict(json.loads(json.dumps(camera.to_dict())))
+    points = np.array([[8.0, 3.0, 1.35], [0.0, 0.0, 0.0]])
+    assert np.allclose(again.project(points), camera.project(points))
+    bad = {**camera.to_dict(), "rotation": (2 * np.eye(3)).tolist()}
+    with pytest.raises(ContractViolation):
+        Camera.from_dict(bad)
+    with pytest.raises(ContractViolation):
+        Camera.from_dict({"focal_px": 1.0})
 
 
 def test_projection_rejects_points_behind_the_camera() -> None:

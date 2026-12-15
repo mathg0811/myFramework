@@ -53,9 +53,11 @@ Known limits, to be measured against labelled events (#78):
 
 from __future__ import annotations
 
+import json
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from types import MappingProxyType
 
 import numpy as np
@@ -118,6 +120,15 @@ class _TrackState:
     last_t: float = 0.0
 
 
+def _load_camera(path: str) -> Camera:
+    """Read a camera JSON file (``Camera.to_dict``)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return Camera.from_dict(data.get("camera", data))
+    except (OSError, ValueError, ContractViolation) as error:
+        raise ConfigError(f"flight_phases: cannot read camera_file {path!r}: {error}") from None
+
+
 def _crossing(a: _Sample, b: _Sample, level: float) -> tuple[float, float]:
     """Time and CoM row where the foot row passes ``level`` between samples ``a`` and ``b``."""
     span = b.foot_y - a.foot_y
@@ -161,6 +172,8 @@ class FlightPhases:
             turns heights above the ground row into heights above the floor.
         camera: Calibrated camera of the keypoints' image (world z up, metres); enables the
             world-coordinate heights. Without it only the gravity-scaled heights are reported.
+        camera_file: The same camera as a JSON file (``Camera.to_dict``, as written by
+            ``visionarch-data calibrate``); for configs. Not together with ``camera``.
         hand_extension: Wrist-to-hand-contact distance as a fraction of the forearm
             (elbow-to-wrist) length; 0.37 reaches the palm centre (segment proportions of
             Winter, *Biomechanics and Motor Control of Human Movement*).
@@ -191,6 +204,7 @@ class FlightPhases:
         ankle_height_m: float = 0.1,
         hand_extension: float = 0.37,
         camera: Camera | None = None,
+        camera_file: str | None = None,
         g: float = G,
         analyzer_id: str = "flight_phases",
         metrics: Metrics = NULL_METRICS,
@@ -209,6 +223,10 @@ class FlightPhases:
             raise ConfigError("flight_phases: stature_m and g must be positive")
         if ankle_height_m < 0 or hand_extension < 0:
             raise ConfigError("flight_phases: ankle_height_m and hand_extension must be >= 0")
+        if camera is not None and camera_file is not None:
+            raise ConfigError("flight_phases: give camera or camera_file, not both")
+        if camera_file is not None:
+            camera = _load_camera(camera_file)
         self.analyzer_id = analyzer_id
         self._keypoints = keypoints
         self._tracks = tracks
