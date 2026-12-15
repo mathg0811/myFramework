@@ -191,6 +191,31 @@ class Camera:
         points: F64 = origin + directions * scale[:, None]
         return points
 
+    def on_facing_plane(self, image: ArrayLike, ground: ArrayLike) -> F64:
+        """World points ``(N, 3)`` where rays meet the vertical plane through a floor position.
+
+        The plane passes through the ``(x, y)`` floor position and faces the camera (its normal is
+        the horizontal direction from the camera): a person's body plane when only their feet are
+        located. Motion along the line of sight is lost, as in any single view.
+
+        Raises:
+            ContractViolation: A ray is parallel to the plane or meets it behind the camera.
+        """
+        rays = np.column_stack([self.undistort(image), np.ones(len(np.atleast_2d(image)))])
+        directions = rays @ self.rotation
+        origin = self.position
+        ground_xy = np.asarray(ground, np.float64).reshape(-1, 2)
+        normal = ground_xy - origin[:2]
+        normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+        facing = np.sum(directions[:, :2] * normal, axis=1)
+        if np.any(np.abs(facing) < 1e-12):
+            raise ContractViolation("on_facing_plane: a ray is parallel to the plane")
+        scale = np.sum((ground_xy - origin[:2]) * normal, axis=1) / facing
+        if np.any(scale <= 0):
+            raise ContractViolation("on_facing_plane: the plane lies behind the camera")
+        points: F64 = origin + directions * scale[:, None]
+        return points
+
     def metres_per_pixel_vertical(self, world: ArrayLike) -> F64:
         """Metres per image pixel for vertical motion at each world point ``(N, 3)``.
 

@@ -53,6 +53,7 @@ BUILTIN_PLUGINS: tuple[str, ...] = (
     "visionarch.guardrails.fallback",
     "visionarch.analysis.tracking",
     "visionarch.analysis.flight",
+    "visionarch.analysis.swing",
 )
 """Modules whose import registers the built-in components. Optional dependencies may be missing."""
 
