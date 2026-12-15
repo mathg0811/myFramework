@@ -15,6 +15,8 @@
                                   [--per-clip P] [--min-gap G]
     visionarch-data label --clip FILE [--labels OUT.json] [--venue VENUE.yaml] [--port P]
                           [--no-browser]
+    visionarch-data calibrate --labels CLIP.labels.json --venue VENUE.yaml [--out CAMERA.json]
+                              [--click-px C]
 
 Media paths must be under ``$VISIONARCH_DATA`` (DATA_POLICY §2). Exit codes: 0 success, 1 problems
 found by ``verify``, 2 configuration or input error.
@@ -23,6 +25,7 @@ found by ``verify``, 2 configuration or input error.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import webbrowser
@@ -32,6 +35,8 @@ from typing import TextIO
 
 from visionarch.core.errors import ConfigError, ContractViolation
 from visionarch.io.data_paths import DATA_ENV
+from visionarch_data.calibrate import calibrate_from_labels
+from visionarch_data.contracts.events import EventLabels
 from visionarch_data.curate import SplitPolicy, curate
 from visionarch_data.export import export_coco
 from visionarch_data.ingest import Provenance, ingest, verify
@@ -41,6 +46,7 @@ from visionarch_data.manifest_io import (
     load_dataset,
     load_manifest,
     load_signals,
+    load_venue,
     load_venue_point_names,
     save_annotations,
     save_dataset,
@@ -116,6 +122,14 @@ def build_parser() -> argparse.ArgumentParser:
     label.add_argument("--venue", default=None, help="venue profile YAML (court point names)")
     label.add_argument("--port", type=int, default=8765)
     label.add_argument("--no-browser", action="store_true", help="do not open a browser")
+
+    cal = commands.add_parser(
+        "calibrate", help="camera from labelled court points (writes flight_phases camera_file)"
+    )
+    cal.add_argument("--labels", required=True, type=Path, help="<clip>.labels.json")
+    cal.add_argument("--venue", required=True, type=Path, help="venue profile YAML")
+    cal.add_argument("--out", type=Path, default=None, help="default: <clip>.camera.json")
+    cal.add_argument("--click-px", type=float, default=2.0, help="expected click error")
     return parser
 
 
@@ -148,6 +162,8 @@ def main(
             return _curate(args, out)
         if args.command == "label":
             return _label(args, root, out)
+        if args.command == "calibrate":
+            return _calibrate(args, out)
         if args.command == "pseudo-label":
             manifest = load_manifest(args.manifest)
             wanted = [c for c in args.clips.split(",") if c]
@@ -253,6 +269,31 @@ def _label(args: argparse.Namespace, root: Path, out: TextIO) -> int:
         pass
     finally:
         server.server_close()
+    return EXIT_OK
+
+
+def _calibrate(args: argparse.Namespace, out: TextIO) -> int:
+    labels = EventLabels.from_dict(json.loads(args.labels.read_text(encoding="utf-8")))
+    venue, references = load_venue(args.venue)
+    result = calibrate_from_labels(labels, references, click_px=args.click_px)
+    target = args.out or args.labels.with_name(
+        args.labels.name.removesuffix(".labels.json") + ".camera.json"
+    )
+    report = result.to_dict(clip=labels.clip, venue=venue)
+    target.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    for ref in report["references"]:
+        mark = "  OUTLIER" if ref["outlier"] else ""
+        print(
+            f"{ref['name']:<20} {ref['residual_px']:6.2f} px  "
+            f"({ref['normalized']:.1f} x expected){mark}",
+            file=out,
+        )
+    camera = result.calibration.camera
+    print(
+        f"rms {report['rms_px']:.2f} px, focal {camera.focal_px:.0f} px, camera at "
+        f"{', '.join(f'{v:.2f}' for v in camera.position)} m -> {target}",
+        file=out,
+    )
     return EXIT_OK
 
 

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -230,6 +232,19 @@ def test_world_heights_from_a_calibrated_camera(velocity: tuple[float, float]) -
     assert v["hand_peak_height_m"] == pytest.approx(hand + height, abs=0.01)
     assert v["takeoff_to_landing_m"] == pytest.approx(math.hypot(*velocity) * flight, abs=0.05)
     assert event.units["com_apex_height_m"] == "m"
+
+
+def test_the_camera_can_come_from_a_file(tmp_path: Path) -> None:
+    camera = _court_camera()
+    file = tmp_path / "clip.camera.json"
+    file.write_text(json.dumps({"clip": "c", "camera": camera.to_dict()}), encoding="utf-8")
+    loaded = FlightPhases(camera_file=str(file))
+    assert loaded._camera is not None
+    assert np.allclose(loaded._camera.project([[0.0, 0.0, 1.0]]), camera.project([[0.0, 0.0, 1.0]]))
+    with pytest.raises(ConfigError):
+        FlightPhases(camera=camera, camera_file=str(file))
+    with pytest.raises(ConfigError):
+        FlightPhases(camera_file=str(tmp_path / "missing.json"))
 
 
 @pytest.mark.parametrize("drift_px", [-25.0, 25.0])

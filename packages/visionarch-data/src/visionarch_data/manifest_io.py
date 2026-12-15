@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 
 from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch_data.calibrate import VenueReference
 from visionarch_data.contracts import (
     AnnotationSet,
     ClipManifest,
@@ -139,6 +140,35 @@ def load_venue_point_names(path: str | Path) -> tuple[str, tuple[str, ...]]:
     if len(names) != len(references) or not all(names) or len(set(names)) != len(names):
         raise ConfigError(f"{file}: every reference needs a unique name")
     return str(data.get("name", file.stem)), names
+
+
+def load_venue(path: str | Path) -> tuple[str, tuple[VenueReference, ...]]:
+    """Venue profile name and its references with world positions and tolerances.
+
+    Raises:
+        ConfigError: Unreadable file, or a reference without a name, a 3D position, or a
+            non-negative tolerance.
+    """
+    file = Path(path)
+    name, names = load_venue_point_names(file)
+    references = []
+    for raw in _read_yaml(file)["references"]:
+        try:
+            world = tuple(float(v) for v in raw["world"])
+            tolerance = float(raw.get("tolerance_m", 0.02))
+        except (KeyError, TypeError, ValueError):
+            raise ConfigError(
+                f"{file}: reference {raw.get('name')!r} needs world: [x, y, z]"
+            ) from None
+        if len(world) != 3 or tolerance < 0:
+            raise ConfigError(f"{file}: reference {raw['name']!r}: 3D world, tolerance >= 0")
+        references.append(
+            VenueReference(
+                name=str(raw["name"]), world=(world[0], world[1], world[2]), tolerance_m=tolerance
+            )
+        )
+    assert tuple(r.name for r in references) == names
+    return name, tuple(references)
 
 
 def _read_json(file: Path) -> dict[str, Any]:
