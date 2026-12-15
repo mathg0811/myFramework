@@ -72,6 +72,22 @@ uv run visionarch-data export --dataset <dataset.yaml> --manifest <clips.yaml> -
   --out "$VISIONARCH_DATA"/volleyball_pose/exports/volleyball-pose-1   # COCO keypoints + frames
 ```
 
+### 3.1 Training image (D-018)
+`docker/train.Dockerfile` pins the training stack (PyTorch with CUDA); `packages/visionarch-train` declares no PyTorch
+dependency, so the lock and CI never pull it. The repository is mounted at `/work` and the data root at `/data`
+(read-only) at run time — nothing is copied into the image, so tier-B data never enters an image layer.
+
+```bash
+docker build -t visionarch-train:dev -f docker/train.Dockerfile docker
+docker run --rm --gpus all --shm-size=2g -v "$PWD:/work" -v "$VISIONARCH_DATA:/data:ro" visionarch-train:dev \
+  python -m visionarch_train.lift_train train --data /data/derived/sportspose_lift --out /work/outputs/train/lift
+```
+
+The lifting data (a few hundred MB, held in memory) is built on the host by
+`projects/volleyball_pose/scripts/build_sportspose_lift.py`; small in-memory sets may stay on the Windows data root,
+large image datasets follow §5 rule 1. Docker Desktop not starting after an unclean shutdown:
+[troubleshooting/2026-12-16-docker-desktop-stale-socket.md](troubleshooting/2026-12-16-docker-desktop-stale-socket.md).
+
 ## 4. Model Store
 Model files never go into git (`ARCHITECTURE.md` §5.12). They live in `VISIONARCH_MODELS`
 (default `~/.cache/visionarch/models`; on Windows `%USERPROFILE%\.cache\visionarch\models`).

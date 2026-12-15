@@ -204,7 +204,7 @@ myFramework/
 │       └── reports/              #   evaluation and benchmark reports
 ├── packages/                     # workspace packages outside the inference stack (ADR-0001, D-042)
 │   ├── visionarch-data/          #   data engine: contracts/, manifest_io, media, ingest, pseudo_label, review_select, curate, export, labeller (event / court-point labelling page), calibrate (camera from court points); annotation_io (planned)
-│   └── visionarch-train/         #   training (planned): recipe, trainer, export_model, evaluate
+│   └── visionarch-train/         #   training: lift_data / lift_model / lift_train (shared 3D encoder, D-055); recipe, trainer, export_model, evaluate (planned)
 ├── tests/                        # layout and suites: ENGINEERING.md §3
 │   ├── contract/                 # ★ shared contract suites
 │   ├── unit/

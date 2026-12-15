@@ -1,0 +1,21 @@
+[project]
+name = "visionarch-train"
+version = "0.1.0.dev0"
+description = "Training for visionarch models (ADR-0001): the shared 3D encoder and its heads (D-055)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11,<3.15"  # the training stack has no wheels beyond 3.14
+dependencies = [
+    "visionarch",
+    "numpy>=1.26",
+]
+
+# PyTorch is not declared here: it lives only in the training image (D-018,
+# docker/train.Dockerfile), so the inference install, the lock, and CI never pull it.
+
+[tool.uv.sources]
+visionarch = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
