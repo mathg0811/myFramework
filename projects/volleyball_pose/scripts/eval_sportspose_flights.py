@@ -19,8 +19,8 @@ calibrated cameras. For every sequence:
    flights by time overlap.
 
 No video is needed. The 2D keypoints are exact projections, so this measures the method (timing
-thresholds, gravity fit, perspective), not the pose model. A run with real RTMPose keypoints needs
-the videos.
+thresholds, gravity fit, perspective), not the pose model. The same comparison on real pose-model
+keypoints is ``eval_sportspose_rtmpose.py`` (#99).
 
 SportsPose is licensed for academic use only (cite Ingwersen et al., CVSports 2023). Only aggregate
 metrics may be published.
