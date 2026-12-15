@@ -112,7 +112,7 @@ Exit criteria
 Scope ([ADR-0002](adr/0002-analysis-stage-and-attack-metrics.md) §3)
 - S0: analyze stage, `Analyzer` contract, `tracks` / `events` result kinds, multi-person tracker (FM-PE-10), labelling tool
 - S1: camera calibration from the court; jump events; jump height by gravity fit, flight time, and centre of mass; `flight_trajectory` guard (VB-05)
-- S2: hand contact point, arm-swing speed, take-off → contact time; 3D from bone lengths, then 2D → 3D lifting
+- S2: hand contact point, arm-swing speed, take-off → contact time; 3D from the shared keypoint-sequence encoder, metrics as its heads (D-055)
 - S3: ball trajectory from the detector's ball class; contact refined by the ball
 - S4: learned event model on keypoint sequences with physics pseudo-labels; semi-automatic labelling
 
