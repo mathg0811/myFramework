@@ -107,6 +107,16 @@ def test_floor_back_projection_round_trip() -> None:
         camera.on_plane([[960.0, 1079.0]], z=50.0)  # a downward ray never meets a plane above
 
 
+def test_a_point_above_a_known_floor_position_is_recovered() -> None:
+    camera = rally_camera()
+    above = np.array([[8.0, 3.0, 1.35], [12.0, 6.0, 3.1]])  # a CoM apex, a hand at contact
+    found = camera.on_vertical(camera.project(above), above[:, :2])
+    assert np.allclose(found, above, atol=1e-6)
+    # A floor position 20 cm off along the line of sight moves the height by the ray's slope.
+    off = camera.on_vertical(camera.project(above[:1]), above[:1, :2] + [0.2, 0.0])
+    assert abs(off[0, 2] - 1.35) < 0.1
+
+
 def test_projection_rejects_points_behind_the_camera() -> None:
     with pytest.raises(ContractViolation):
         rally_camera().project([[-20.0, 2.0, 1.4]])

@@ -57,10 +57,10 @@ identities (FM-PE-10).
 
 Jumps on the same rally: [`reports/flights-s1.md`](reports/flights-s1.md). `flight_phases` found 30 flights; for the 23
 that pass both plausibility checks, flight-time height and gravity-scaled CoM rise agree within 3.1 cm (median).
-Against SportsPose 3D ground truth ([`reports/flights-sportspose.md`](reports/flights-sportspose.md)): 96 – 98 % of jumps
-found, heights within about 4 cm at the median. With the real pose model on the videos
-([`reports/flights-sportspose-rtmpose.md`](reports/flights-sportspose-rtmpose.md)): 98 % found, flight-time height within
-3.1 cm, but flights timed 49 ms short and the gravity-scaled CoM rise biased by −5.4 cm.
+Against SportsPose 3D ground truth ([`reports/flights-sportspose.md`](reports/flights-sportspose.md)): 97 – 98 % of jumps
+found. With the real pose model on the videos and the dataset's camera calibration
+([`reports/flights-sportspose-rtmpose.md`](reports/flights-sportspose-rtmpose.md)): 98 % found, jump height (CoM apex
+above the floor, D-054) within 5.1 cm at the median, hand reach within about 10 cm.
 
 ## Data
 Governed by [`docs/DATA_POLICY.md`](../../docs/DATA_POLICY.md). How to collect clips: [`docs/data-collection.md`](docs/data-collection.md).

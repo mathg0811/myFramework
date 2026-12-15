@@ -7,10 +7,11 @@ calibrated cameras per session; 130 `jump` and 132 `volley` sequences. Only aggr
 **Method** (`scripts/eval_sportspose_flights.py`, CPU only, about 30 min):
 1. *Ground truth from 3D*: flights where the lower ankle is more than 3 cm above its median height; jump height =
    rise of the 3D centre of mass (same segment model) from take-off to apex; flight time between the crossings.
-2. *2D input*: the 3D joints projected through each camera with its lens distortion, turned upright as the videos
-   are; seven views of every flight. Optional Gaussian noise per keypoint and frame, as a fraction of the box height
+2. *2D input*: the 3D joints projected through each camera (ideal pinhole: the lens distortion is what a real run
+   removes first), turned upright as the videos are; seven views of every flight. Optional Gaussian noise per keypoint and frame, as a fraction of the box height
    (0.5 – 1 % is the jitter of a pose model like RTMPose on a clean view).
-3. `flight_phases` (defaults, stature prior 1.79 m) on each view; events matched to ground truth by time overlap.
+3. `flight_phases` (defaults, stature prior 1.79 m, the session's calibrated camera) on each view; events matched to
+   ground truth by time overlap. Heights above the floor (D-054) against the highest 3D CoM, wrist, and hand.
 
 The 2D keypoints are exact projections, so this measures the method — thresholds, landing detection, gravity fit,
 perspective — not the pose model. The same run on real RTMPose keypoints:
@@ -26,22 +27,33 @@ Errors are measured minus ground truth: bias = signed median; p50 / p90 of the a
 
 | motion | noise (box fraction) | GT flights | recall | false | T bias / p50 / p90 (ms) | gT²/8 bias / p50 / p90 (cm) | CoM gravity bias / p50 / p90 (cm) | plausible |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| jump | 0.000 | 917 | 96% | 1 | -19.1 / 22.7 / 68.1 | +2.7 / 4.0 / 8.9 | -0.1 / 4.2 / 11.5 | 88% |
-| jump | 0.005 | 917 | 97% | 1 | -24.0 / 26.3 / 79.1 | +1.9 / 4.0 / 9.5 | -0.8 / 4.4 / 11.6 | 89% |
-| jump | 0.010 | 917 | 98% | 2 | -33.6 / 35.9 / 101.5 | +0.3 / 3.8 / 11.1 | -2.2 / 4.7 / 13.4 | 85% |
-| volley | 0.000 | 7 | 14% | 8 | -42.9 / 42.9 / 42.9 | -9.0 / 9.0 / 9.0 | -6.4 / 6.4 / 6.4 | 100% |
-| volley | 0.005 | 7 | 14% | 11 | -29.1 / 29.1 / 29.1 | -8.3 / 8.3 / 8.3 | -4.5 / 4.5 / 4.5 | 100% |
+| jump | 0.000 | 917 | 97% | 2 | -13.7 / 20.9 / 63.3 | +3.4 / 4.4 / 9.7 | +0.7 / 4.4 / 11.6 | 86% |
+| jump | 0.005 | 917 | 97% | 2 | -19.1 / 24.0 / 73.7 | +2.7 / 4.2 / 10.2 | +0.0 / 4.7 / 11.7 | 86% |
+| jump | 0.010 | 917 | 98% | 4 | -27.3 / 32.5 / 99.4 | +1.1 / 4.1 / 11.6 | -1.2 / 4.7 / 13.1 | 82% |
+| volley | 0.000 | 7 | 14% | 7 | -23.9 / 23.9 / 23.9 | -8.0 / 8.0 / 8.0 | -5.2 / 5.2 / 5.2 | 100% |
+| volley | 0.005 | 7 | 14% | 10 | -23.5 / 23.5 / 23.5 | -8.0 / 8.0 / 8.0 | -4.3 / 4.3 / 4.3 | 100% |
+
+Heights above the floor (D-054), `jump`, bias / p50 / p90 in cm:
+
+| noise | CoM apex, world | wrist peak, world | hand peak, world | CoM apex, gravity scale only |
+|---:|---:|---:|---:|---:|
+| 0.000 | +1.8 / 2.3 / 6.7 | +4.4 / 6.0 / 20.7 | +3.8 / 6.3 / 22.2 | +5.9 / 9.8 / 20.8 |
+| 0.005 | +1.8 / 2.3 / 6.5 | +5.0 / 6.5 / 21.4 | +4.9 / 6.7 / 23.5 | +5.8 / 9.8 / 20.7 |
+| 0.010 | +1.7 / 2.4 / 6.4 | +5.9 / 7.0 / 21.7 | +6.0 / 7.5 / 24.6 | +6.1 / 10.2 / 21.3 |
 
 What the numbers say:
-- **Jumps are found.** 96 – 98 % of the 917 view-flights, with at most 2 false flights in the same sequences.
-- **Gravity gives an unbiased metric height.** The CoM rise scaled by gravity alone (no camera, no court, no
-  stature) is within 4.2 – 4.7 cm of the 3D rise at the median, with a bias under 2.5 cm at every noise level.
-- **Flight time gives the height to about 4 cm.** Timing at the contact level slightly shortens T (−19 to −34 ms),
+- **Jumps are found.** 97 – 98 % of the 917 view-flights, with at most 4 false flights in the same sequences.
+- **The jump height (F1, D-054) is within 2.3 – 2.4 cm** at the median: the CoM apex above the floor in world
+  coordinates, almost unaffected by keypoint jitter. The same apex from the gravity scale alone is off by about 10 cm.
+- **Hand reach (F3) is approximate**: 6 – 7.5 cm at the median, long tails (p90 21 – 25 cm).
+- **Gravity gives an unbiased rise from take-off** (auxiliary since D-054). The CoM rise scaled by gravity alone (no
+  camera, no court, no stature) is within 4.4 – 4.7 cm of the 3D rise at the median, with a bias under 1.5 cm.
+- **Flight time gives the height to about 4 cm.** Timing at the contact level slightly shortens T (−14 to −27 ms),
   which roughly cancels the landing-posture over-estimate above.
-- **Noise costs little.** 1 % of box jitter adds about 13 ms of timing spread (p50) and under 1 cm of height spread.
-- **`volley` has almost no jumps** (one flight, seen by seven cameras, in 132 sequences); its 8 – 14 false
+- **Noise costs little.** 1 % of box jitter adds about 12 ms of timing spread (p50) and under 1 cm of height spread.
+- **`volley` has almost no jumps** (one flight, seen by seven cameras, in 132 sequences); its 7 – 15 false
   flights out of 924 views are small hops.
-- **The plausibility check holds**: 85 – 89 % of true jumps pass it.
+- **The plausibility check holds**: 82 – 86 % of true jumps pass it.
 
 ## What this evaluation changed
 The first run used a fixed take-off row for the landing as well:
