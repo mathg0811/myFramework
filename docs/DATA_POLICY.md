@@ -11,7 +11,8 @@ project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-co
 
 - A source's tier is fixed by its license, recorded in its manifest entry. When in doubt, it is tier B.
 - Academic-only licenses (e.g. SportsPose) are tier B with extra terms; those terms are copied into the manifest entry's `license_notes`.
-- Weights trained on any tier-B data are not published unless every contributing license allows it.
+- Tier-B data may train models for non-commercial use (D-056); weights trained on any tier-B data are not published
+  unless every contributing license allows it.
 - Third-party pretrained weights: their license and training-data terms are recorded in the model manifest
   (`license`, `license_notes`; `ARCHITECTURE.md` §5.12) and shown by `visionarch models list`.
 - Obtaining data must respect the source platform's terms of service.

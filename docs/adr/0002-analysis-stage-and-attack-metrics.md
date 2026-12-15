@@ -109,12 +109,20 @@ image model, in increasing cost:
 - **World-grounded human mesh recovery** (e.g. WHAM / GVHMR-class): 3D body, global trajectory, and foot contact in a
   gravity-aligned frame. Heavier, offline first; body-model licences (SMPL) restrict redistribution — checked before use.
 
-Learning **without a dedicated image head**: the learned parts are small models on *keypoint sequences* (3D lifting,
-event / phase classification for take-off, contact, landing, foot-contact probability). Physics supplies the training
-signal where labels are scarce — ballistic flight (constant *g*), constant bone lengths, no foot sliding while in
-contact — as losses or as pseudo-labels, weighted by their measured reliability. Measurements (F1 – F5) stay
-analytic functions of the 3D kinematics, so they are explainable and testable; only the hard perception steps are
-learned (P5: each learned part is a model artifact behind a contract, swappable by config).
+Learning **without a dedicated image head**, as **one model with a shared encoder and metric heads** (D-055): the
+encoder runs on *keypoint sequences* (later also ball detections) and reconstructs the 3D body and world state; the
+heads read it and produce the metrics — F1 – F5, take-off / contact / landing events, foot-contact probability, and
+later ball speed (F6). Physics supplies the training signal where labels are scarce — ballistic flight (constant
+*g*), constant bone lengths, no foot sliding while in contact — as losses or as pseudo-labels, weighted by their
+measured reliability.
+- **Staged training**: the encoder is trained first (3D reconstruction alone); heads are added one at a time on it,
+  frozen or lightly tuned, so one task cannot starve or shortcut another (jointly trained multi-head models often
+  fail on task imbalance).
+- **Each head is its own output contract** (P5): a head that does not learn is replaced by a single-purpose model
+  without touching the others.
+- **Analytic formulas stay**: computed on the encoder's 3D, they are the pseudo-labels of the heads and a cross-check
+  of every head's output (a disagreement is FLAGGED), so the metrics remain explainable and testable.
+- **Training data**: tier-B datasets (SportsPose 3D) may train it for non-commercial use; weights stay private (D-056).
 
 ### 2.5 Framework vs. project
 | Framework (`src/visionarch`) — sport-agnostic | Project (`projects/volleyball_pose`) — volleyball |
