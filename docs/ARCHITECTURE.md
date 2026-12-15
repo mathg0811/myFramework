@@ -172,7 +172,8 @@ myFramework/
 │   │   └── fallback.py           #   DefaultFallbackPolicy
 │   ├── analysis/                 # analyzers: reasoning across frames after the guard (ADR-0002)
 │   │   ├── tracking.py           #   iou_tracker: constant-velocity IoU tracking (FM-PE-10 limit)
-│   │   └── flight.py             #   flight_phases: take-off / landing, world and gravity-fit heights (ADR-0002 S1, D-054)
+│   │   ├── flight.py             #   flight_phases: take-off / landing, world and gravity-fit heights (ADR-0002 S1, D-054)
+│   │   └── swing.py              #   arm_swing: overhand swings, peak wrist speed and hand reach in metres (ADR-0002 S2)
 │   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
 │   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
 │   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
@@ -661,6 +662,7 @@ def check_analyzer_chain(model_outputs, analyzers) -> dict[str, str]   # assembl
 |----------|------------------|-------|
 | `iou_tracker` | `keypoints` or `detections` → `tracks` | Constant-velocity box prediction over timestamps, greedy IoU matching, `min_hits` to confirm, `max_age_s` to drop, only boxes ≥ `new_track_score` start a track. Identity swaps of crossing players with similar boxes are possible (FM-PE-10) |
 | `flight_phases` | `keypoints` (COCO17) + `tracks` → `events` (`flight`) | Per confirmed track: ground row = median lower-ankle row of the recent grounded past; a rise above `takeoff_rise` × box height confirms a flight, the crossing of `contact_rise` times take-off; landing is the first frame whose downward foot speed drops below `landing_stop_ratio` of the fastest descent (independent of the take-off row, so jumps that move in depth still land). Values: with a calibrated `camera` (or `camera_file`, written by `visionarch-data calibrate`), the CoM apex, wrist peak, and hand peak above the floor in world metres (D-054; apex ray met with the vertical line above the floor position interpolated between the planted feet, `Camera.on_vertical`); the same from the gravity scale alone (`*_gravity_m`); auxiliary flight time and `g T² / 8` (with ±1-frame uncertainty), gravity scale from a parabola fit of the CoM (`ops/kinematics.py`), CoM and foot rise in px and gravity metres, fit residual, optional scale vs. a stature prior. Rejects short, overlong, and non-ballistic flights |
+| `arm_swing` | `keypoints` (COCO17) + `tracks` → `events` (`swing`) | Needs a calibrated `camera` / `camera_file`. Per confirmed track and arm: floor position = median ankle midpoint back-projected at `ankle_height_m`; shoulder, elbow, wrist placed on the vertical plane through it facing the camera (`Camera.on_facing_plane`); wrist speed over at least `speed_span_s`. A swing is a stretch faster than `min_speed_mps` with the wrist above the shoulder at some point. Values: peak wrist speed (F4) and its time, highest hand (wrist + `hand_extension` forearm) and wrist above the floor while fast (F3 proxy until the ball times the contact). One view loses motion along the line of sight |
 
 ## 6. Testing
 Owned by [`ENGINEERING.md` §3](ENGINEERING.md#3-testing): test kinds, the contract suites, coverage gates, and

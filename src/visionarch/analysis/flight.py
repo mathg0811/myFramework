@@ -120,7 +120,7 @@ class _TrackState:
     last_t: float = 0.0
 
 
-def _load_camera(path: str) -> Camera:
+def load_camera(path: str) -> Camera:
     """Read a camera JSON file (``Camera.to_dict``)."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -226,7 +226,7 @@ class FlightPhases:
         if camera is not None and camera_file is not None:
             raise ConfigError("flight_phases: give camera or camera_file, not both")
         if camera_file is not None:
-            camera = _load_camera(camera_file)
+            camera = load_camera(camera_file)
         self.analyzer_id = analyzer_id
         self._keypoints = keypoints
         self._tracks = tracks

@@ -60,7 +60,9 @@ that pass both plausibility checks, flight-time height and gravity-scaled CoM ri
 Against SportsPose 3D ground truth ([`reports/flights-sportspose.md`](reports/flights-sportspose.md)): 97 – 98 % of jumps
 found. With the real pose model on the videos and the dataset's camera calibration
 ([`reports/flights-sportspose-rtmpose.md`](reports/flights-sportspose-rtmpose.md)): 98 % found, jump height (CoM apex
-above the floor, D-054) within 5.1 cm at the median, hand reach within about 10 cm.
+above the floor, D-054) within 5.1 cm at the median, hand reach within about 10 cm. Arm swings of standing serves
+([`reports/swing-sportspose.md`](reports/swing-sportspose.md)): 93 % found, hand reach within 10.8 cm at the median;
+one view sees about 80 % of the wrist speed, so single-view peak speed is an indicator (27 % median error).
 
 ## Data
 Governed by [`docs/DATA_POLICY.md`](../../docs/DATA_POLICY.md). How to collect clips: [`docs/data-collection.md`](docs/data-collection.md).
