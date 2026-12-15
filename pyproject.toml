@@ -40,6 +40,7 @@ dev = [
     "ruff>=0.8",
     "types-pyyaml>=6.0",
     "visionarch-data",
+    "visionarch-train",
 ]
 
 [build-system]
@@ -61,12 +62,13 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 visionarch-data = { workspace = true }
+visionarch-train = { workspace = true }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests", "packages/visionarch-data/src"]
+src = ["src", "tests", "packages/visionarch-data/src", "packages/visionarch-train/src"]
 # Python only: design snippets in docs/*.md are illustrative signatures, not formatted code.
 include = ["*.py", "*.pyi"]
 
@@ -101,7 +103,10 @@ python_version = "3.11"
 # Check as the CI platform everywhere: with `warn_unreachable`, a `sys.platform` branch would
 # otherwise make the same tree pass on Linux and fail on Windows.
 platform = "linux"
-files = ["src", "tests", "packages/visionarch-data/src", "packages/visionarch-data/tests"]
+files = [
+    "src", "tests", "packages/visionarch-data/src", "packages/visionarch-data/tests",
+    "packages/visionarch-train/src", "packages/visionarch-train/tests",
+]
 strict = true
 warn_unreachable = true
 
@@ -110,9 +115,22 @@ warn_unreachable = true
 module = ["onnxruntime", "onnxruntime.*", "onnx", "onnx.*", "onnxconverter_common", "onnxconverter_common.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# PyTorch exists only in the training image (D-018); outside it these modules are checked against Any.
+module = ["torch", "torch.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["visionarch_train.lift_model", "visionarch_train.lift_train"]
+disallow_subclassing_any = true
+disallow_any_unimported = false
+disallow_untyped_calls = false
+warn_return_any = false
+disable_error_code = ["misc", "untyped-decorator"]
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/visionarch-data/tests"]
+testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests"]
 addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
 markers = [
     "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
@@ -123,7 +141,7 @@ markers = [
 # ---------------------------------------------------------------- coverage
 # Gates (docs/ENGINEERING.md §2): whole package >= 80 %, visionarch.core >= 90 % (checked in CI).
 [tool.coverage.run]
-source = ["visionarch", "visionarch_data"]
+source = ["visionarch", "visionarch_data", "visionarch_train"]
 branch = true
 
 [tool.coverage.report]
@@ -140,7 +158,7 @@ exclude_also = [
 # Dependency direction: ER-2 (docs/ENGINEERING.md); layers: docs/ARCHITECTURE.md §2.
 # The core allowlist (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
 [tool.importlinter]
-root_packages = ["visionarch", "visionarch_data"]
+root_packages = ["visionarch", "visionarch_data", "visionarch_train"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -210,4 +228,21 @@ allow_indirect_imports = true
 ignore_imports = [
     "visionarch_data.media -> cv2",
     "visionarch_data.manifest_io -> yaml",
+]
+
+[[tool.importlinter.contracts]]
+name = "The inference framework never imports training (P6)"
+type = "forbidden"
+source_modules = ["visionarch", "visionarch_data"]
+forbidden_modules = ["visionarch_train"]
+
+[[tool.importlinter.contracts]]
+name = "Training sees the data engine only through its contracts (ADR-0001)"
+type = "forbidden"
+source_modules = ["visionarch_train"]
+forbidden_modules = [
+    "visionarch_data.cli", "visionarch_data.media", "visionarch_data.manifest_io",
+    "visionarch_data.ingest", "visionarch_data.curate", "visionarch_data.export",
+    "visionarch_data.labeller", "visionarch_data.calibrate", "visionarch_data.pseudo_label",
+    "visionarch_data.review_select",
 ]
