@@ -38,7 +38,9 @@ class _Windows(Dataset[tuple[Tensor, ...]]):
     def __init__(self, split: LiftSplit, length: int, seed: int) -> None:
         self.split = split
         self.length = length
-        self.starts = window_starts(split, length * 3, step=9)  # room for stride 3
+        # Windows leave room for stride 3 and start every 27 frames; the random offset and stride
+        # in __getitem__ cover the frames in between over the epochs.
+        self.starts = window_starts(split, length * 3, step=27)
         self.rtm = np.array([split.has_rtm(r) for r in range(len(split))])
         self.noise = Noise()
         self.seed = seed
@@ -246,10 +248,10 @@ def main() -> None:
     t = sub.add_parser("train")
     t.add_argument("--data", type=Path, required=True)
     t.add_argument("--out", type=Path, required=True)
-    t.add_argument("--epochs", type=int, default=30)
-    t.add_argument("--batch", type=int, default=64)
+    t.add_argument("--epochs", type=int, default=40)
+    t.add_argument("--batch", type=int, default=32)  # 64 fills 5.1 of 6 GB
     t.add_argument("--lr", type=float, default=5e-4)
-    t.add_argument("--workers", type=int, default=6)
+    t.add_argument("--workers", type=int, default=4)
     t.add_argument("--seed", type=int, default=0)
     e = sub.add_parser("evaluate")
     e.add_argument("--data", type=Path, required=True)
