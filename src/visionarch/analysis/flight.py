@@ -18,11 +18,21 @@ those frames, and the landing is *timed* like the take-off: where the descending
 Each completed flight becomes one ``flight`` event with measurements that rest on gravity and time,
 the only exact references in monocular video (ADR-0002 §2.4):
 
-- ``flight_time_s`` and ``height_flight_time_m = g T² / 8`` (no image scale at all);
 - a ballistic fit of the centre of mass gives the image scale at the person's depth
-  (``gravity_px_per_m``) and with it the CoM and ankle rise in metres.
+  (``gravity_px_per_m``) and the apex of the CoM curve between frames;
+- **the jump height (F1) is the height of that apex above the floor** (``com_apex_height_m``,
+  D-054): the apex row above the take-off ground row, in metres, plus ``ankle_height_m`` (the ankle
+  keypoint above the floor). It needs neither the take-off nor the landing instant;
+- the reach of the hitting hand (F3, approximate): the highest wrist, and the hand extrapolated
+  along the forearm, above the floor (``wrist_peak_height_m``, ``hand_peak_height_m``). A fast
+  swing is blurred and sampled coarsely, so this is a lower bound with an error of a few frames of
+  motion;
+- auxiliary: ``flight_time_s``, ``height_flight_time_m = g T² / 8`` (no image scale at all) and
+  the rise from the take-off (``com_rise_gravity_m``). They depend on the contact-level timing,
+  which detects take-off late and landing early (#99).
 
-The two heights are independent estimates; their agreement is the plausibility check.
+The flight-time height and the gravity-scaled rise are independent estimates; their agreement is
+the plausibility check.
 
 Known limits, to be measured against labelled events (#78):
 
@@ -56,6 +66,8 @@ from visionarch.ops.geometry import G, fit_ballistic, flight_time_height
 from visionarch.ops.kinematics import centre_of_mass
 
 _ANKLES = [COCO17.keypoints.index("left_ankle"), COCO17.keypoints.index("right_ankle")]
+_ELBOWS = [COCO17.keypoints.index("left_elbow"), COCO17.keypoints.index("right_elbow")]
+_WRISTS = [COCO17.keypoints.index("left_wrist"), COCO17.keypoints.index("right_wrist")]
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +77,8 @@ class _Sample:
     com_y: float
     box_h: float
     coverage: float
+    wrist_y: float = float("nan")  # image row of the higher valid wrist
+    hand_y: float = float("nan")  # that wrist extrapolated along its forearm
 
 
 @dataclass(slots=True)
@@ -117,6 +131,11 @@ class FlightPhases:
         confirmed_only: Use only confirmed tracks.
         stature_m: Optional stature prior; adds the scale it implies (box height / stature) next
             to the gravity scale as a cross-check, never as a measurement.
+        ankle_height_m: Height of the ankle keypoint above the floor (with shoes) when standing;
+            turns heights above the ground row into heights above the floor.
+        hand_extension: Wrist-to-hand-contact distance as a fraction of the forearm
+            (elbow-to-wrist) length; 0.37 reaches the palm centre (segment proportions of
+            Winter, *Biomechanics and Motor Control of Human Movement*).
         g: Gravitational acceleration, m/s².
         analyzer_id: Name in verdicts and errors.
         metrics: Injected metrics sink.
@@ -141,6 +160,8 @@ class FlightPhases:
         min_coverage: float = 0.6,
         confirmed_only: bool = True,
         stature_m: float | None = None,
+        ankle_height_m: float = 0.1,
+        hand_extension: float = 0.37,
         g: float = G,
         analyzer_id: str = "flight_phases",
         metrics: Metrics = NULL_METRICS,
@@ -157,6 +178,8 @@ class FlightPhases:
             raise ConfigError("flight_phases: invalid window, gap, or coverage")
         if (stature_m is not None and stature_m <= 0) or g <= 0:
             raise ConfigError("flight_phases: stature_m and g must be positive")
+        if ankle_height_m < 0 or hand_extension < 0:
+            raise ConfigError("flight_phases: ankle_height_m and hand_extension must be >= 0")
         self.analyzer_id = analyzer_id
         self._keypoints = keypoints
         self._tracks = tracks
@@ -176,6 +199,8 @@ class FlightPhases:
         self._min_coverage = min_coverage
         self._confirmed_only = confirmed_only
         self._stature = stature_m
+        self._ankle_h = ankle_height_m
+        self._hand_ext = hand_extension
         self._g = g
         self._metrics = metrics
         self._states: dict[int, _TrackState] = {}
@@ -207,6 +232,7 @@ class FlightPhases:
         ankles_ok: NDArray[np.bool_] = np.all(pose.valid[:, _ANKLES], axis=1)
         foot_y = pose.points[:, _ANKLES, 1].max(axis=1)
         box_h = pose.boxes[:, 3] - pose.boxes[:, 1]
+        wrist_y, hand_y = self._reach(pose)
         events: list[Event] = []
         for i, track_id in enumerate(tracks.track_ids.tolist()):
             if track_id < 0 or (self._confirmed_only and not tracks.confirmed[i]):
@@ -214,13 +240,34 @@ class FlightPhases:
             state = self._states.setdefault(track_id, _TrackState(last_t=t))
             if ankles_ok[i] and coverage[i] >= self._min_coverage and box_h[i] > 0:
                 sample = _Sample(
-                    t, float(foot_y[i]), float(com[i, 1]), float(box_h[i]), float(coverage[i])
+                    t,
+                    float(foot_y[i]),
+                    float(com[i, 1]),
+                    float(box_h[i]),
+                    float(coverage[i]),
+                    float(wrist_y[i]),
+                    float(hand_y[i]),
                 )
                 event = self._step(track_id, state, sample)
                 if event is not None:
                     events.append(event)
         self._expire(t, final=item.final)
         return {self._output: EventsResult(events=tuple(events))}
+
+    def _reach(self, pose: KeypointsResult) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """Per person: row of the higher valid wrist, and of its hand (NaN where not visible)."""
+        wrists = pose.points[:, _WRISTS].astype(np.float64)
+        elbows = pose.points[:, _ELBOWS].astype(np.float64)
+        ok = pose.valid[:, _WRISTS]
+        rows = np.where(ok, wrists[..., 1], np.inf)
+        side = np.argmin(rows, axis=1)
+        n = np.arange(len(side))
+        wrist_y = np.where(ok.any(axis=1), rows[n, side], np.nan)
+        forearm = wrists[n, side, 1] - elbows[n, side, 1]
+        hand_y = np.where(
+            pose.valid[n, np.array(_ELBOWS)[side]], wrist_y + self._hand_ext * forearm, wrist_y
+        )
+        return wrist_y, hand_y
 
     def _step(self, track_id: int, state: _TrackState, sample: _Sample) -> Event | None:
         if state.flight is not None and sample.t - state.last_t > self._max_gap:
@@ -323,6 +370,9 @@ class FlightPhases:
         foot_rise = flight.ground - min(s.foot_y for s in airborne)
         scale = fit.pixels_per_metre
         values = {
+            "com_apex_height_m": (flight.ground - fit.apex_y) / scale + self._ankle_h,
+            "com_apex_above_ground_px": flight.ground - fit.apex_y,
+            "apex_t_s": fit.apex_t,
             "flight_time_s": duration,
             "height_flight_time_m": height,
             "gravity_px_per_m": scale,
@@ -336,6 +386,9 @@ class FlightPhases:
             "coverage_min": min(s.coverage for s in airborne),
         }
         units = {
+            "com_apex_height_m": "m",
+            "com_apex_above_ground_px": "px",
+            "apex_t_s": "s",
             "flight_time_s": "s",
             "height_flight_time_m": "m",
             "gravity_px_per_m": "px/m",
@@ -348,6 +401,17 @@ class FlightPhases:
             "box_height_px": "px",
             "coverage_min": "1",
         }
+        reach = [s for s in airborne if np.isfinite(s.wrist_y)]
+        if reach:
+            top = min(reach, key=lambda s: s.hand_y if np.isfinite(s.hand_y) else s.wrist_y)
+            values["wrist_peak_height_m"] = (
+                flight.ground - min(s.wrist_y for s in reach)
+            ) / scale + self._ankle_h
+            values["hand_peak_height_m"] = (flight.ground - top.hand_y) / scale + self._ankle_h
+            values["hand_peak_after_takeoff_s"] = top.t - flight.takeoff_t
+            units["wrist_peak_height_m"] = "m"
+            units["hand_peak_height_m"] = "m"
+            units["hand_peak_after_takeoff_s"] = "s"
         if self._stature is not None:
             values["scale_gravity_over_stature"] = scale / (flight.box_h / self._stature)
             units["scale_gravity_over_stature"] = "1"

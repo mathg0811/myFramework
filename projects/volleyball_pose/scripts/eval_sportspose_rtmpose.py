@@ -41,8 +41,11 @@ from numpy.typing import NDArray
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_sportspose_flights import (
     _PIXEL,
+    HEIGHTS_HEADER,
+    error_row,
     fmt,
     gt_flights,
+    heights_line,
     load_pickle,
     match,
     project,
@@ -351,18 +354,7 @@ def main() -> None:
             pairs, false = match(gt, events)
             gt_counts[motion] += len(gt)
             false_counts[motion] += false
-            for flight, e in pairs:
-                v = e.values
-                ratio = v["scale_gravity_over_stature"]
-                rows[motion].append(
-                    {
-                        "dT_ms": 1e3 * (v["flight_time_s"] - flight["T"]),
-                        "dh_T_cm": 100 * (v["height_flight_time_m"] - flight["com_rise"]),
-                        "dh_com_cm": 100 * (v["com_rise_gravity_m"] - flight["com_rise"]),
-                        "scale_ratio": ratio,
-                        "plausible": float(abs(ratio - 1) <= 0.3 and v["fit_residual_px"] <= 5),
-                    }
-                )
+            rows[motion] += [error_row(f, dict(e.values)) for f, e in pairs]
 
     print(f"\n{len(items)} sequences; G = {G}\n")
     print("Keypoint distance to the projected 3D joints (fraction of box height), p50 / p90:\n")
@@ -392,6 +384,10 @@ def main() -> None:
             f"| {fmt(s['T_ms'])} | {fmt(s['h_flight_time_cm'])} | {fmt(s['h_com_gravity_cm'])} "
             f"| {s['plausible_share']:.0%} |"
         )
+    print("\n" + HEIGHTS_HEADER.format(label="motion"))
+    for motion in sorted(gt_counts):
+        if report[motion]["flights"]["detected"]:
+            print(heights_line(motion, report[motion]["flights"]))
     if args.out:
         args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
 

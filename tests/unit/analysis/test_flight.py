@@ -17,6 +17,7 @@ from visionarch.core import (
     TracksResult,
 )
 from visionarch.ops.geometry import G
+from visionarch.ops.kinematics import centre_of_mass
 from visionarch.telemetry.memory import InMemoryMetrics
 from visionarch.testing import STANDING_COCO17, image_observation
 
@@ -115,6 +116,37 @@ def test_a_ballistic_jump_is_measured_from_gravity_and_time() -> None:
     assert event.units["gravity_px_per_m"] == "px/m"
     assert event.uncertainty["flight_time_s"] == pytest.approx(1 / FPS)
     assert event.t_start.clock == "cam0"
+
+
+def _standing_rows() -> tuple[float, float, float]:
+    """Rows above the ground of the standing CoM, the higher wrist, and its hand (pixels)."""
+    points = standing(STATURE_PX, x=500.0, foot_y=GROUND_Y)
+    com, _ = centre_of_mass(points[None], np.ones((1, 17), bool))
+    side = 9 + int(np.argmin(points[9:11, 1]))
+    wrist, elbow = points[side, 1], points[side - 2, 1]
+    hand = wrist + 0.37 * (wrist - elbow)
+    return GROUND_Y - float(com[0, 1]), GROUND_Y - float(wrist), GROUND_Y - float(hand)
+
+
+@pytest.mark.parametrize("contact_rise", [0.02, 0.04])
+def test_the_jump_height_is_the_com_apex_above_the_floor(contact_rise: float) -> None:
+    # D-054: the apex of the fitted CoM curve above the floor, independent of when the take-off
+    # and landing are detected (a higher contact level detects them later and earlier).
+    height, ankle = 0.5, 0.1
+    com_px, wrist_px, hand_px = _standing_rows()
+    analyzer = FlightPhases(contact_rise=contact_rise, ankle_height_m=ankle)
+    (event,) = _run(analyzer, ballistic(height, 0.5 + 0.3 / FPS))
+    v = event.values
+    assert v["com_apex_height_m"] == pytest.approx(com_px / PPM + height + ankle, abs=2e-3)
+    assert v["com_apex_above_ground_px"] == pytest.approx(com_px + height * PPM, abs=0.2)
+    assert v["apex_t_s"] == pytest.approx(0.5 + 0.3 / FPS + math.sqrt(2 * height / G), abs=2e-3)
+    # Sampled at frames, not at the apex: within the rise of one frame around the apex.
+    assert v["wrist_peak_height_m"] == pytest.approx(wrist_px / PPM + height + ankle, abs=3e-3)
+    assert v["hand_peak_height_m"] == pytest.approx(hand_px / PPM + height + ankle, abs=3e-3)
+    assert event.units["com_apex_height_m"] == "m"
+    # The rise from the detected take-off still depends on the contact level (auxiliary).
+    contact_m = contact_rise * STATURE_PX / PPM
+    assert v["com_rise_gravity_m"] == pytest.approx(height - contact_m, abs=2e-3)
 
 
 @pytest.mark.parametrize("drift_px", [-25.0, 25.0])
@@ -252,6 +284,8 @@ def test_tracks_of_another_output_are_a_contract_violation() -> None:
         {"min_flight_s": 2.0},
         {"ground_window_s": 0.0},
         {"stature_m": 0.0},
+        {"ankle_height_m": -0.1},
+        {"hand_extension": -1.0},
     ],
 )
 def test_invalid_settings_are_config_errors(kwargs: dict[str, float]) -> None:

@@ -73,6 +73,24 @@ def load_pickle(path: Path) -> Any:
         return _NumpyUnpickler(file).load()
 
 
+HAND_EXTENSION = 0.37  # FlightPhases default: wrist to palm centre, fraction of the forearm
+
+
+def error_row(flight: dict[str, float], v: dict[str, float]) -> dict[str, float]:
+    """Errors of one matched flight event (measured minus ground truth)."""
+    ratio = v["scale_gravity_over_stature"]
+    return {
+        "d_apex_cm": 100 * (v["com_apex_height_m"] - flight["com_apex"]),
+        "d_wrist_cm": 100 * (v["wrist_peak_height_m"] - flight["wrist_peak"]),
+        "d_hand_cm": 100 * (v["hand_peak_height_m"] - flight["hand_peak"]),
+        "dT_ms": 1e3 * (v["flight_time_s"] - flight["T"]),
+        "dh_T_cm": 100 * (v["height_flight_time_m"] - flight["com_rise"]),
+        "dh_com_cm": 100 * (v["com_rise_gravity_m"] - flight["com_rise"]),
+        "scale_ratio": ratio,
+        "plausible": float(abs(ratio - 1) <= 0.3 and v["fit_residual_px"] <= 5),
+    }
+
+
 def _PIXEL(t: Timestamp) -> Image:  # noqa: N802
     return Image(t=t, pixels=np.zeros((2, 2, 3), np.uint8))
 
@@ -89,6 +107,10 @@ def gt_flights(
     floor = float(np.median(foot))  # most frames are on the ground
     com, _ = centre_of_mass(joints[:, :, [0, 2]], np.ones(joints.shape[:2], bool))
     com_h = -com[:, 1]
+    side = np.argmax(height[:, 9:11], axis=1)  # the higher wrist, as the analyzer picks it
+    rows = np.arange(len(side))
+    wrist_h = height[rows, 9 + side]
+    hand_h = wrist_h + HAND_EXTENSION * (wrist_h - height[rows, 7 + side])
     airborne = foot > floor + contact_m
     flights = []
     i = 0
@@ -117,6 +139,10 @@ def gt_flights(
                         "T": t1 - t0,
                         "com_rise": rise,
                         "foot_rise": float(foot[i : j + 1].max() - floor),
+                        # heights above the floor (world z = 0), D-054
+                        "com_apex": float(com_h[i : j + 1].max()),
+                        "wrist_peak": float(wrist_h[i : j + 1].max()),
+                        "hand_peak": float(hand_h[i : j + 1].max()),
                     }
                 )
         i = j + 1
@@ -202,6 +228,17 @@ def match(
     return pairs, len(events) - len(used)
 
 
+HEIGHTS_HEADER = (
+    "| {label} | CoM apex above floor bias / p50 / p90 (cm) | wrist peak (cm) | hand peak (cm) |\n"
+    "|---|---:|---:|---:|"
+)
+
+
+def heights_line(label: str, s: dict[str, Any]) -> str:
+    """One row of the floor-referenced heights table (D-054)."""
+    return f"| {label} | {fmt(s['apex_cm'])} | {fmt(s['wrist_cm'])} | {fmt(s['hand_cm'])} |"
+
+
 def fmt(d: dict[str, float]) -> str:
     """Bias / p50 / p90 of one error statistic."""
     return f"{d['bias']:+.1f} / {d['p50']:.1f} / {d['p90']:.1f}"
@@ -228,6 +265,9 @@ def summarize(rows: list[dict[str, float]], gt_count: int, false_count: int) -> 
         "detected": len(rows),
         "recall": len(rows) / max(gt_count, 1),
         "false_flights": false_count,
+        "apex_cm": stats("d_apex_cm"),
+        "wrist_cm": stats("d_wrist_cm"),
+        "hand_cm": stats("d_hand_cm"),
         "T_ms": stats("dT_ms"),
         "h_flight_time_cm": stats("dh_T_cm"),
         "h_com_gravity_cm": stats("dh_com_cm"),
@@ -272,22 +312,7 @@ def main() -> None:
                         pairs, false = match(gt, events)
                         gt_counts[key] += len(gt)
                         false_counts[key] += false
-                        for flight, e in pairs:
-                            v = e.values
-                            ratio = v["scale_gravity_over_stature"]
-                            rows[key].append(
-                                {
-                                    "dT_ms": 1e3 * (v["flight_time_s"] - flight["T"]),
-                                    "dh_T_cm": 100
-                                    * (v["height_flight_time_m"] - flight["com_rise"]),
-                                    "dh_com_cm": 100
-                                    * (v["com_rise_gravity_m"] - flight["com_rise"]),
-                                    "scale_ratio": ratio,
-                                    "plausible": float(
-                                        abs(ratio - 1) <= 0.3 and v["fit_residual_px"] <= 5
-                                    ),
-                                }
-                            )
+                        rows[key] += [error_row(f, dict(e.values)) for f, e in pairs]
     physics = np.array(gt_physics) * 100
     print(
         f"sessions {len(sessions)}; 3D ground truth: g T²/8 - CoM rise = "
@@ -309,6 +334,9 @@ def main() -> None:
             f"| {fmt(s['T_ms'])} | {fmt(s['h_flight_time_cm'])} | {fmt(s['h_com_gravity_cm'])} "
             f"| {s['plausible_share']:.0%} |"
         )
+    print("\n" + HEIGHTS_HEADER.format(label="motion @ noise"))
+    for name, s in report.items():
+        print(heights_line(name, s))
     if args.out:
         args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")
 
