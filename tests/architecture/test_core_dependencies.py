@@ -1,4 +1,4 @@
-"""Enforce that ``visionarch.core`` and ``visionarch.ops`` import only stdlib and numpy.
+"""Enforce that ``visionarch.shared.{core,ops}`` import only stdlib and numpy.
 
 ER-2 in docs/ENGINEERING.md. An allowlist is stricter than a list of forbidden packages:
 any new third-party import fails here, not only the ones we thought of.
@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "visionarch"
+SRC = Path(__file__).resolve().parents[2] / "src" / "visionarch" / "shared"
 ALLOWED_THIRD_PARTY = frozenset({"numpy"})
 # package → internal packages it may import (besides the standard library and numpy)
 PACKAGES: dict[str, tuple[str, ...]] = {
-    "core": ("visionarch.core",),
-    "ops": ("visionarch.core", "visionarch.ops"),
+    "core": ("visionarch.shared.core",),
+    "ops": ("visionarch.shared.core", "visionarch.shared.ops"),
 }
 
 
@@ -60,7 +60,8 @@ def test_imports_only_stdlib_numpy_and_allowed_internals(package: str, path: Pat
         if not _is_allowed(module, internal)
     ]
     assert not violations, (
-        f"visionarch.{package} may import stdlib, numpy, {internal}:\n" + "\n".join(violations)
+        f"visionarch.shared.{package} may import stdlib, numpy, {internal}:\n"
+        + "\n".join(violations)
     )
 
 
@@ -69,13 +70,13 @@ def test_imports_only_stdlib_numpy_and_allowed_internals(package: str, path: Pat
     [
         ("typing", PACKAGES["core"], True),
         ("numpy.typing", PACKAGES["core"], True),
-        ("visionarch.core.types", PACKAGES["core"], True),
+        ("visionarch.shared.core.types", PACKAGES["core"], True),
         ("onnxruntime", PACKAGES["core"], False),
         ("cv2", PACKAGES["ops"], False),
-        ("visionarch.runtime", PACKAGES["core"], False),
-        ("visionarch.ops.boxes", PACKAGES["core"], False),
-        ("visionarch.ops.boxes", PACKAGES["ops"], True),
-        ("visionarch.core_extra", PACKAGES["core"], False),
+        ("visionarch.adapters.runtime", PACKAGES["core"], False),
+        ("visionarch.shared.ops.boxes", PACKAGES["core"], False),
+        ("visionarch.shared.ops.boxes", PACKAGES["ops"], True),
+        ("visionarch.shared.core_extra", PACKAGES["core"], False),
     ],
 )
 def test_allowlist_rule(module: str, internal: tuple[str, ...], allowed: bool) -> None:

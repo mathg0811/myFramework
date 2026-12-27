@@ -21,7 +21,7 @@ merges, releases, incidents, and repository settings. Rules for the code itself 
 
 ### 2.1 Working on an issue
 1. Pick an open issue of the current milestone ([`ROADMAP.md`](ROADMAP.md)); read its latest handoff comment.
-2. Read the owning documents for the area you touch (source-of-truth map in [`AGENTS.md`](../AGENTS.md) §3) and the
+2. Read the owning documents for the area you touch (source-of-truth map in [`AGENTS.md`](../AGENTS.md) §8) and the
    failure modes it must handle ([`FAILURE_MODES.md`](FAILURE_MODES.md)).
 3. Create the branch from the latest `dev` (§3).
 4. If a contract changes, update `ARCHITECTURE.md` first or in the same PR (ER-1).
@@ -51,11 +51,13 @@ or rewrite history on a branch someone else may have pulled.
 - PR description and the **Definition of Done** checklist are owned by the PR template
   ([`.github/pull_request_template.md`](../.github/pull_request_template.md)); every PR fills it in.
 - **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs on every PR and push to `main` / `dev`:
-  `lint` (format, lint, type check, import contracts) and `test` with coverage gates on Linux and Windows.
+  `lint` (architecture gates, merge-policy classification, format, lint, type check, import contracts) and `test` (each test
+  layer with zero skips, then the full suite with coverage gates) on Linux and Windows.
   Required checks: `lint`, `test (ubuntu-latest)`, `test (windows-latest)`.
 - **GPU workflow** (`.github/workflows/gpu.yml`): on the self-hosted laptop runner, only by manual dispatch or the
   `gpu-test` label; never required for merging (setup: `ENVIRONMENT.md` §2.1).
-- **Merge**: squash merge into `dev` after green CI. An agent merges its own PR on green CI (D-046) **unless** the PR
+- **Merge**: squash merge into `dev` after green CI. An agent merges its own PR only when `check_merge_policy --base origin/dev`
+  reports `AUTO_MERGE_ELIGIBLE` and a separate read-only Reviewer Mode A returns `PASS` (D-057), **unless** the PR
   changes a `core` contract or a structural principle, adds an ADR, takes a decision with no clear default, publishes a
   release to `main`, or deletes data — those wait for the developer. Never force-push; to move work onto a new base,
   start a new branch and cherry-pick.

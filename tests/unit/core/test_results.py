@@ -5,7 +5,7 @@ from typing import Any, ClassVar, Self
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.shared.core import (
     RESULT_KINDS,
     ActionSpace,
     ConfigError,
@@ -15,6 +15,8 @@ from visionarch.core import (
     Result,
     register_result_kind,
 )
+
+pytestmark = pytest.mark.unit
 
 
 def _detections() -> DetectionsResult:

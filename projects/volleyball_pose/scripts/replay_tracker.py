@@ -20,9 +20,9 @@ from pathlib import Path
 
 import numpy as np
 
-from visionarch.analysis.tracking import IoUTracker
-from visionarch.core import AnalysisInput, KeypointsResult, result_from_dict
-from visionarch.testing import image_observation
+from visionarch.apps.testing import image_observation
+from visionarch.modules.analysis.tracking import IoUTracker
+from visionarch.shared.core import AnalysisInput, KeypointsResult, result_from_dict
 
 DEFAULT_SETTINGS = ("0.2,0.5,0.5,0", "0.1,2.0,0.1,0", "0.1,2.0,0.1,0.6")
 

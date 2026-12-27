@@ -27,23 +27,29 @@ Adopted by D-014. Each principle is detailed in the relevant section when that m
 ## 2. Layers & Dependency Direction
 
 ```
-  entry          cli.py                      visionarch run | models | bench, --version
+  apps           cli.py                      visionarch run | models | bench, --version
                     │
-  measurement    bench/                      benchmark harness: repetitions, probes, versioned reports
+                 bench/                      benchmark harness: repetitions, probes, versioned reports
                     │
-  orchestration  pipeline/                   packets, bounded queues, stages, runner
+                 build.py                    config → Runner (assembles components, modules, and adapters)
                     │
-  assembly       config/                     typed configs → components via registries
+                 config/                     typed configs → components via registries
                     │
-  modules        runtime/ │ tasks/ │ io/ │ guardrails/ │ analysis/ │ telemetry/ │ evaluation/   (siblings: independent)
+  modules        tasks/ │ guardrails/ │ analysis/ │ evaluation/ │ pipeline/
+  adapters       runtime/ │ io/ │ telemetry/
+                    │                        (siblings: independent; only pipeline/ uses guardrails/)
+  shared         ops/                        pure numpy operations shared by modules (boxes, NMS, affine)
                     │
-  shared ops     ops/                        pure numpy operations shared by modules (boxes, NMS, affine)
-                    │
-  contracts      core/                       types, observations, results, Protocols, Metrics,
+                 core/                       types, observations, results, Protocols, Metrics,
                                              errors, registries — stdlib + numpy only
 ```
 
-Each layer may import only the layers below it; siblings in the module layer never import each other. `tasks/`
+The four directories `apps/`, `modules/`, `adapters/`, and `shared/` under `src/visionarch/` are the layers of [`AGENTS.md`](../AGENTS.md)
+§1 (D-058). Short paths in this document name the package inside its layer: `core/` is `shared/core/`, `runtime/` is
+`adapters/runtime/`, `tasks/` is `modules/tasks/`, `config/` is `apps/config/`. `apps/testing/` holds the public test doubles.
+
+Each layer may import only the layers below it; siblings in the module and adapter layers never import each other, except
+that `pipeline/` drives `guardrails/`. `tasks/`
 depends on the backend *contract* in `core`, never on a concrete backend; cross-cutting services (metrics) are
 contracts in `core` whose implementations the pipeline injects. The enforced form of this diagram is the import-linter
 contract in `pyproject.toml` (ER-2). The data engine and training packages ([ADR-0001](adr/0001-data-engine-and-training.md)) sit outside this stack: they may use
@@ -96,7 +102,7 @@ A pipeline is described by one versioned YAML file (`config/schema.py`, D-017) a
    sections of the same shape, built recursively (composites, §5.11). The assembler **injects** what it owns — `metrics`, and for task
    models the **loaded `backend`** — so these are never configured. A backend is built with nothing but `metrics` and
    receives everything else through `BackendConfig` at `load` (§5.4).
-3. **Run** (`pipeline/build.py`): `Runner` assembly checks (§3), then `run(max_observations)`.
+3. **Run** (`apps/build.py`): `Runner` assembly checks (§3), then `run(max_observations)`.
 
 ```yaml
 version: 1
@@ -129,72 +135,76 @@ myFramework/
 │   ├── adr/                      # Architecture Decision Records
 │   └── troubleshooting/          # incident / fix history
 ├── src/visionarch/
-│   ├── core/                     # ★ contract layer — no dependency except numpy
-│   │   ├── types.py              #   Timestamp, TensorSpec, Device, Precision
-│   │   ├── observation.py        #   Observation, modalities, ObservationSpec
-│   │   ├── results.py            #   Result base, standard kinds, ActionSpace, Prediction
-│   │   ├── skeletons.py          #   keypoint skeletons (coco17)
-│   │   ├── artifact.py           #   ModelManifest / ModelFile (model-artifact contract, P6)
-│   │   ├── backend.py            #   InferenceBackend contract, BACKENDS
-│   │   ├── model.py              #   TaskModel, pre/post-processor, ImageTransform, TASK_MODELS
-│   │   ├── io.py                 #   ObservationSource, ResultSink, ResultRecord, SOURCES / SINKS
-│   │   ├── guard.py              #   Guardrail, ActionShield, FallbackPolicy, Verdict, registries
-│   │   ├── analysis.py           #   Analyzer, AnalysisInput, ANALYZERS, chain checks (ADR-0002)
-│   │   ├── metrics.py            #   Metrics contract + no-op default
-│   │   ├── errors.py             #   error taxonomy
-│   │   └── registry.py           #   name → implementation registration / lookup
-│   ├── cli.py                    # entry point
-│   ├── runtime/                  # inference backends (tensors in → tensors out)
-│   │   ├── fake.py               #   deterministic FakeBackend + FaultPlan (CI, failure injection)
-│   │   ├── model_store.py        #   models://<name> resolution, hash verification, fetch
-│   │   ├── manifests/            #   built-in model manifests (JSON), incl. derived *-fp16
-│   │   ├── onnx_transforms.py    #   derived-model transforms (fp16); the only onnx / converter import
-│   │   ├── onnxruntime_backend.py#   CPU / CUDA (TensorRT EP in M6); verifies active providers (R1)
-│   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
-│   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
-│   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
-│   │   ├── detection/            #   yolox.py (official ONNX export: top-left letterbox, grid decode, NMS), coco.py
-│   │   ├── common/               #   letterbox.py (alignment, interpolation, NCHW tensor), precision.py (model_id tag)
-│   │   ├── pose/                 #   rtmpose.py (affine crops, SimCC decoding), top_down.py (composite, §5.11)
-│   │   ├── segmentation/         #   (planned)
-│   │   └── vlm/                  #   (planned) includes generation loop
-│   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
-│   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), coco_images.py, synthetic.py; camera / RTSP later
-│   │   └── sinks/                #   jsonl.py (+ read_records), video.py (overlay / skeleton-only rendering)
-│   ├── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
-│   │   ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
-│   │   ├── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
-│   │   ├── geometry.py           #   camera from court references with tolerances, gravity scale, flight-time height (ADR-0002 §2.4)
-│   │   └── kinematics.py         #   2D centre of mass from COCO17 segment masses (ADR-0002 §2.4)
-│   ├── guardrails/
-│   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints), pose_temporal.py (D-043)
-│   │   ├── chain.py              #   GuardChain: rules + action shields
-│   │   └── fallback.py           #   DefaultFallbackPolicy
-│   ├── analysis/                 # analyzers: reasoning across frames after the guard (ADR-0002)
-│   │   ├── tracking.py           #   iou_tracker: constant-velocity IoU tracking (FM-PE-10 limit)
-│   │   ├── flight.py             #   flight_phases: take-off / landing, world and gravity-fit heights (ADR-0002 S1, D-054)
-│   │   └── swing.py              #   arm_swing: overhand swings, peak wrist speed and hand reach in metres (ADR-0002 S2)
-│   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
-│   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
-│   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
-│   │   ├── system.py             #   peak RSS, nvidia-smi GPU sampler
-│   │   ├── report.py             #   versioned JSON report, Markdown (single run or comparison)
-│   │   ├── injection.py          #   keypoint failure injectors (also re-exported by testing/)
-│   │   ├── failures.py           #   failure-injection report: detection / false-alarm rates, guard latency (D-044)
-│   │   └── accuracy.py           #   a pipeline config scored on a COCO keypoints dataset (eval coco)
-│   ├── pipeline/
-│   │   ├── build.py              #   config → Runner; run_config(path)
-│   │   ├── packet.py             #   internal Packet (never leaves the pipeline)
-│   │   ├── queue.py              #   BoundedQueue + backpressure policies
-│   │   └── runner.py             #   assembly checks, stage threads, fallback, shutdown, RunSummary
-│   ├── evaluation/               # numpy-only metrics shared by benchmarks, data engine, training (D-039)
-│   │   ├── keypoints.py          #   OKS, COCO greedy matching, AP@[.50:.95], PCK
-│   │   ├── compare.py            #   agreement of a candidate run with a reference run
-│   │   └── coco.py               #   COCO keypoints ground truth; AP / PCK of keypoint records
-│   ├── telemetry/                # Metrics implementations
-│   │   └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
-│   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
-│   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
+│   ├── apps/                    # entry points, configuration, assembly, benchmarks
+│   │   ├── cli.py                    # entry point
+│   │   ├── build.py                  # config → Runner; run_config(path)
+│   │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
+│   │   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)
+│   │   │   ├── harness.py            #   repetitions, warm-up exclusion, pooled percentiles, sink-side throughput
+│   │   │   ├── environment.py        #   OS / CPU / GPU / driver / runtime / power / commit capture
+│   │   │   ├── system.py             #   peak RSS, nvidia-smi GPU sampler
+│   │   │   ├── report.py             #   versioned JSON report, Markdown (single run or comparison)
+│   │   │   ├── injection.py          #   keypoint failure injectors (also re-exported by testing/)
+│   │   │   ├── failures.py           #   failure-injection report: detection / false-alarm rates, guard latency (D-044)
+│   │   │   └── accuracy.py           #   a pipeline config scored on a COCO keypoints dataset (eval coco)
+│   │   └── testing/                  # public test doubles (ListSource, MemorySink, ScriptedModel); never imported by production code
+│   ├── modules/                 # domain logic; contracts/<module>.md arrives per module in Phase R2
+│   │   ├── tasks/                    # per-task pre/post-processing + TaskModel assembly
+│   │   │   ├── fake_detector.py      #   detector over the fake://detector tensor contract (CI, demos)
+│   │   │   ├── detection/            #   yolox.py (official ONNX export: top-left letterbox, grid decode, NMS), coco.py
+│   │   │   ├── common/               #   letterbox.py (alignment, interpolation, NCHW tensor), precision.py (model_id tag)
+│   │   │   ├── pose/                 #   rtmpose.py (affine crops, SimCC decoding), top_down.py (composite, §5.11)
+│   │   │   ├── segmentation/         #   (planned)
+│   │   │   └── vlm/                  #   (planned) includes generation loop
+│   │   ├── guardrails/
+│   │   │   ├── rules/                #   basic.py (detections), pose.py (persons, keypoints), pose_temporal.py (D-043)
+│   │   │   ├── chain.py              #   GuardChain: rules + action shields
+│   │   │   └── fallback.py           #   DefaultFallbackPolicy
+│   │   ├── analysis/                 # analyzers: reasoning across frames after the guard (ADR-0002)
+│   │   │   ├── tracking.py           #   iou_tracker: constant-velocity IoU tracking (FM-PE-10 limit)
+│   │   │   ├── flight.py             #   flight_phases: take-off / landing, world and gravity-fit heights (ADR-0002 S1, D-054)
+│   │   │   └── swing.py              #   arm_swing: overhand swings, peak wrist speed and hand reach in metres (ADR-0002 S2)
+│   │   ├── evaluation/               # numpy-only metrics shared by benchmarks, data engine, training (D-039)
+│   │   │   ├── keypoints.py          #   OKS, COCO greedy matching, AP@[.50:.95], PCK
+│   │   │   ├── compare.py            #   agreement of a candidate run with a reference run
+│   │   │   └── coco.py               #   COCO keypoints ground truth; AP / PCK of keypoint records
+│   │   └── pipeline/
+│   │       ├── packet.py             #   internal Packet (never leaves the pipeline)
+│   │       ├── queue.py              #   BoundedQueue + backpressure policies
+│   │       └── runner.py             #   assembly checks, stage threads, fallback, shutdown, RunSummary
+│   ├── adapters/                # model runtimes, files, video, telemetry
+│   │   ├── runtime/                  # inference backends (tensors in → tensors out)
+│   │   │   ├── fake.py               #   deterministic FakeBackend + FaultPlan (CI, failure injection)
+│   │   │   ├── model_store.py        #   models://<name> resolution, hash verification, fetch
+│   │   │   ├── manifests/            #   built-in model manifests (JSON), incl. derived *-fp16
+│   │   │   ├── onnx_transforms.py    #   derived-model transforms (fp16); the only onnx / converter import
+│   │   │   ├── onnxruntime_backend.py#   CPU / CUDA (TensorRT EP in M6); verifies active providers (R1)
+│   │   │   └── tensorrt_backend.py   #   (M6) native TRT + engine cache
+│   │   ├── io/                       #   data_paths.py: data://<path> → $VISIONARCH_DATA (DATA_POLICY §2)
+│   │   │   ├── sources/              #   video_file.py (OpenCV; offline or real-time playback), coco_images.py, synthetic.py; camera / RTSP later
+│   │   │   └── sinks/                #   jsonl.py (+ read_records), video.py (overlay / skeleton-only rendering)
+│   │   └── telemetry/                # Metrics implementations
+│   │       └── memory.py             #   InMemoryMetrics (tests, short runs); file / exporters later
+│   └── shared/                  # used by every layer above
+│       ├── core/                     # ★ contract layer — no dependency except numpy
+│       │   ├── types.py              #   Timestamp, TensorSpec, Device, Precision
+│       │   ├── observation.py        #   Observation, modalities, ObservationSpec
+│       │   ├── results.py            #   Result base, standard kinds, ActionSpace, Prediction
+│       │   ├── skeletons.py          #   keypoint skeletons (coco17)
+│       │   ├── artifact.py           #   ModelManifest / ModelFile (model-artifact contract, P6)
+│       │   ├── backend.py            #   InferenceBackend contract, BACKENDS
+│       │   ├── model.py              #   TaskModel, pre/post-processor, ImageTransform, TASK_MODELS
+│       │   ├── io.py                 #   ObservationSource, ResultSink, ResultRecord, SOURCES / SINKS
+│       │   ├── guard.py              #   Guardrail, ActionShield, FallbackPolicy, Verdict, registries
+│       │   ├── analysis.py           #   Analyzer, AnalysisInput, ANALYZERS, chain checks (ADR-0002)
+│       │   ├── metrics.py            #   Metrics contract + no-op default
+│       │   ├── errors.py             #   error taxonomy
+│       │   └── registry.py           #   name → implementation registration / lookup
+│       └── ops/                      # pure numpy operations shared by tasks and guardrails (D-034)
+│           ├── boxes.py              #   areas, IoU matrix, class-aware NMS, clipping
+│           ├── image.py              #   nearest / bilinear resize (OpenCV INTER_LINEAR semantics)
+│           ├── geometry.py           #   camera from court references with tolerances, gravity scale, flight-time height (ADR-0002 §2.4)
+│           └── kinematics.py         #   2D centre of mass from COCO17 segment masses (ADR-0002 §2.4)
 ├── configs/                      # example pipelines: demo_synthetic / demo_pose_synthetic (no files needed), video_yolox, video_pose, ...
 ├── projects/                     # projects built on the framework (VISION.md "Framework and projects")
 │   └── volleyball_pose/
@@ -205,13 +215,15 @@ myFramework/
 ├── packages/                     # workspace packages outside the inference stack (ADR-0001, D-042)
 │   ├── visionarch-data/          #   data engine: contracts/, manifest_io, media, ingest, pseudo_label, review_select, curate, export, labeller (event / court-point labelling page), calibrate (camera from court points); annotation_io (planned)
 │   └── visionarch-train/         #   training: lift_data / lift_model / lift_train (shared 3D encoder, D-055); recipe, trainer, export_model, evaluate (planned)
+├── contracts/                    # module contracts (Phase R2) and shared conventions
+├── STATE/                        # refactoring milestones, handoff, legacy inventory
+├── .agents/                      # role procedures: coder, reviewer, orchestrator
 ├── tests/                        # layout and suites: ENGINEERING.md §3
-│   ├── contract/                 # ★ shared contract suites
+│   ├── contracts/                # ★ shared contract suites
 │   ├── unit/
-│   ├── architecture/             # structural rules (core allowlist)
-│   ├── integration/              # (M1) pipeline E2E with FakeBackend
-│   └── fixtures/                 # (M1) short test videos, golden results
-├── tools/                        # model export, ONNX validation, engine build
+│   ├── architecture/             # architecture gates, frozen baseline, core allowlist
+│   ├── integration/              # CLI and pipeline with real adapters
+│   └── system/                   # sil/: assembled demos; hil/: GPU and fetched models
 ├── docker/                       # training image (D-018), later inference images
 └── .github/                      # CI workflow, PR template (Definition of Done), issue template
 ```
@@ -220,7 +232,7 @@ myFramework/
 
 ## 5. Core Interfaces
 
-> Implemented in `src/visionarch/core/` (D-028). The code is authoritative for exact signatures; this section owns
+> Implemented in `src/visionarch/shared/core/` (D-028). The code is authoritative for exact signatures; this section owns
 > the intent and the invariants. All core types are immutable; numpy arrays inside them are made **read-only** at
 > construction, so stages running in different threads share them without copying (DP-1).
 

@@ -26,7 +26,7 @@ convert = [
 ]
 
 [project.scripts]
-visionarch = "visionarch.cli:main"
+visionarch = "visionarch.apps.cli:main"
 
 [dependency-groups]
 dev = [
@@ -84,11 +84,21 @@ select = [
     "RUF",      # ruff-specific
     "D",        # docstrings
     "PTH",      # pathlib over os.path (Windows rule, docs/ENGINEERING.md)
+    # harness brakes (AGENTS.md §4): try-except-pass, complexity, branches, arguments, statements
+    "S110", "C901", "PLR0912", "PLR0913", "PLR0915",
 ]
 
 # D105/D107: Google style documents constructor arguments in the class docstring.
 # N818: error names follow the taxonomy in docs/ARCHITECTURE.md §5.10 (e.g. ContractViolation).
 ignore = ["D105", "D107", "N818"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 12
+max-args = 6
+max-statements = 50
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -96,6 +106,43 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
 "packages/*/tests/**" = ["D"]
+# Vendored from sw-arch-agent-harness v0.3.0; kept close to upstream so updates stay diffable (D-057).
+"tests/architecture/_checks.py" = ["D", "SIM102", "RUF007"]
+"tests/architecture/_contract_checks.py" = ["D", "SIM102"]
+# TEMPORARY Phase R0 overrides: brakes that existing code already exceeded (docs/LEGACY_MIGRATION.md).
+# Remove each entry when its module is cleaned in Phase R3; never add one for new code.
+"packages/visionarch-data/src/visionarch_data/cli.py" = ["C901", "PLR0912", "PLR0915"]
+"packages/visionarch-data/src/visionarch_data/curate.py" = ["C901", "PLR0913"]
+"packages/visionarch-data/src/visionarch_data/export.py" = ["PLR0913"]
+"packages/visionarch-data/src/visionarch_data/labeller.py" = ["C901", "PLR0913"]
+"packages/visionarch-train/src/visionarch_train/lift_data.py" = ["PLR0913"]
+"projects/volleyball_pose/scripts/eval_sportspose_rtmpose.py" = ["C901", "PLR0915"]
+"projects/volleyball_pose/scripts/eval_sportspose_swing.py" = ["C901", "PLR0915"]
+"projects/volleyball_pose/scripts/render_sportspose_flight.py" = ["C901", "PLR0912", "PLR0915"]
+"src/visionarch/adapters/io/sinks/video.py" = ["PLR0913"]
+"src/visionarch/adapters/io/sources/synthetic.py" = ["PLR0913"]
+"src/visionarch/adapters/io/sources/video_file.py" = ["PLR0913"]
+"src/visionarch/apps/cli.py" = ["PLR0915"]
+"src/visionarch/apps/config/assemble.py" = ["C901", "PLR0912"]
+"src/visionarch/modules/analysis/flight.py" = ["PLR0913"]
+"src/visionarch/modules/analysis/swing.py" = ["C901", "PLR0913"]
+"src/visionarch/modules/analysis/tracking.py" = ["PLR0913"]
+"src/visionarch/modules/pipeline/runner.py" = ["PLR0913"]
+"src/visionarch/modules/tasks/detection/yolox.py" = ["PLR0913"]
+"src/visionarch/modules/tasks/fake_detector.py" = ["PLR0913"]
+"src/visionarch/modules/tasks/pose/rtmpose.py" = ["PLR0913"]
+"src/visionarch/modules/tasks/pose/top_down.py" = ["PLR0913"]
+"src/visionarch/shared/ops/geometry.py" = ["C901", "PLR0913", "PLR0915"]
+
+[tool.ruff.format]
+# Vendored harness files, not reformatted (see above).
+exclude = [
+    "tests/architecture/_baseline.py",
+    "tests/architecture/_checks.py",
+    "tests/architecture/_contract_checks.py",
+    "tests/architecture/baseline.py",
+    "tests/architecture/test_gate_self_checks.py",
+]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
@@ -131,8 +178,14 @@ disable_error_code = ["misc", "untyped-decorator"]
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests"]
-addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu"]
+pythonpath = ["."]  # tests import `tests.architecture` and `tests.cli_helpers`
+addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu and not hil"]
 markers = [
+    "unit: isolated function- and class-level tests",
+    "contract: shared contract suites",
+    "integration: cross-module data flow and real-adapter wiring",
+    "sil: software-in-the-loop, the assembled app in a simulated environment",
+    "hil: needs a GPU or fetched model files; excluded by default (tests/system/hil)",
     "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
     "slow: long-running test",
     "model: needs fetched model files; skipped when they are missing",
@@ -164,37 +217,32 @@ root_packages = ["visionarch", "visionarch_data", "visionarch_train"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Layers: cli > bench > pipeline > config > modules > ops > core"
+name = "Layers: cli > bench > build > config > modules and adapters > ops > core"
 type = "layers"
 layers = [
-    "visionarch.cli",
-    "visionarch.bench",
-    "visionarch.pipeline",
-    "visionarch.config",
-    "visionarch.runtime | visionarch.tasks | visionarch.io | visionarch.guardrails | visionarch.telemetry | visionarch.evaluation | visionarch.analysis",
-    "visionarch.ops",
-    "visionarch.core",
+    "visionarch.apps.cli",
+    "visionarch.apps.bench",
+    "visionarch.apps.build",
+    "visionarch.apps.config | visionarch.modules.pipeline",
+    "visionarch.adapters.runtime | visionarch.modules.tasks | visionarch.adapters.io | visionarch.modules.guardrails | visionarch.adapters.telemetry | visionarch.modules.evaluation | visionarch.modules.analysis",
+    "visionarch.shared.ops",
+    "visionarch.shared.core",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Production code never imports test doubles"
 type = "forbidden"
 source_modules = [
-    "visionarch.cli",
-    "visionarch.bench",
-    "visionarch.pipeline",
-    "visionarch.config",
-    "visionarch.runtime",
-    "visionarch.tasks",
-    "visionarch.io",
-    "visionarch.guardrails",
-    "visionarch.telemetry",
-    "visionarch.evaluation",
-    "visionarch.analysis",
-    "visionarch.ops",
-    "visionarch.core",
+    "visionarch.apps.cli",
+    "visionarch.apps.bench",
+    "visionarch.apps.build",
+    "visionarch.apps.config",
+    "visionarch.apps.version",
+    "visionarch.modules",
+    "visionarch.adapters",
+    "visionarch.shared",
 ]
-forbidden_modules = ["visionarch.testing"]
+forbidden_modules = ["visionarch.apps.testing"]
 
 [[tool.importlinter.contracts]]
 name = "Third-party libraries stay inside their adapters (DP-6)"
@@ -203,16 +251,16 @@ source_modules = ["visionarch"]
 forbidden_modules = ["cv2", "pydantic", "yaml", "onnxruntime", "onnx", "onnxconverter_common"]
 allow_indirect_imports = true
 ignore_imports = [
-    "visionarch.io.sources.video_file -> cv2",
-    "visionarch.io.sources.coco_images -> cv2",
-    "visionarch.io.sinks.video -> cv2",
-    "visionarch.runtime.onnxruntime_backend -> onnxruntime",
-    "visionarch.runtime.onnx_transforms -> onnx",
-    "visionarch.runtime.onnx_transforms -> onnxconverter_common",
-    "visionarch.config.schema -> pydantic",
-    "visionarch.config.loader -> pydantic",
-    "visionarch.config.loader -> yaml",
-    "visionarch.config.assemble -> pydantic",
+    "visionarch.adapters.io.sources.video_file -> cv2",
+    "visionarch.adapters.io.sources.coco_images -> cv2",
+    "visionarch.adapters.io.sinks.video -> cv2",
+    "visionarch.adapters.runtime.onnxruntime_backend -> onnxruntime",
+    "visionarch.adapters.runtime.onnx_transforms -> onnx",
+    "visionarch.adapters.runtime.onnx_transforms -> onnxconverter_common",
+    "visionarch.apps.config.schema -> pydantic",
+    "visionarch.apps.config.loader -> pydantic",
+    "visionarch.apps.config.loader -> yaml",
+    "visionarch.apps.config.assemble -> pydantic",
 ]
 
 [[tool.importlinter.contracts]]

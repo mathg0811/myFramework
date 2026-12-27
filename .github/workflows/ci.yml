@@ -20,11 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # check_merge_policy compares with the base branch
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
       - name: Install (locked)
         run: uv sync --locked --extra cpu
+      - name: Architecture gates (independent of pytest)
+        run: uv run python -m tests.architecture
+      - name: Merge policy classification (protected paths)
+        if: github.event_name == 'pull_request'
+        run: uv run python -m tests.architecture.check_merge_policy --base "origin/${{ github.base_ref }}"
       - name: Format
         run: uv run ruff format --check .
       - name: Lint
@@ -48,8 +55,18 @@ jobs:
           enable-cache: true
       - name: Install (locked)
         run: uv sync --locked --extra cpu
-      - name: Tests with coverage (CPU only; GPU tests are excluded by default)
+      - name: Architecture tests (no skips allowed)
+        run: uv run python -m tests.architecture.ci_pytest tests/architecture/
+      - name: Unit tests (no skips allowed)
+        run: uv run python -m tests.architecture.ci_pytest tests/unit/ -m unit
+      - name: Contract tests (no skips allowed)
+        run: uv run python -m tests.architecture.ci_pytest tests/contracts/ -m contract
+      - name: Integration tests (no skips allowed)
+        run: uv run python -m tests.architecture.ci_pytest tests/integration/ -m integration
+      - name: System tests, software in the loop (no skips allowed)
+        run: uv run python -m tests.architecture.ci_pytest tests/system/sil/ -m sil
+      - name: All tests with coverage (CPU only; HIL and GPU tests are excluded by default)
         run: uv run pytest --cov --cov-report=term-missing
       - name: Coverage gate for visionarch.core (>= 90 %)
         if: runner.os == 'Linux'
-        run: uv run coverage report --include="*/visionarch/core/*" --fail-under=90
+        run: uv run coverage report --include="*/visionarch/shared/core/*" --fail-under=90

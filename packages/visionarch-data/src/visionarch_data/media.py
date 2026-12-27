@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from visionarch.core.errors import ConfigError
+from visionarch.shared.core.errors import ConfigError
 from visionarch_data.contracts import MediaInfo
 
 

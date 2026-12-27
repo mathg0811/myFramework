@@ -9,16 +9,18 @@ from typing import Any
 
 import pytest
 
-from visionarch.cli import EXIT_CONFIG, EXIT_OK, main
-from visionarch.core import ConfigError, ContractViolation
-from visionarch.core.artifact import ModelFile, ModelManifest
-from visionarch.runtime import model_store
-from visionarch.runtime.model_store import (
+from visionarch.adapters.runtime import model_store
+from visionarch.adapters.runtime.model_store import (
     ModelStore,
     available_manifests,
     load_manifest,
     resolve_model_uri,
 )
+from visionarch.apps.cli import EXIT_CONFIG, EXIT_OK, main
+from visionarch.shared.core import ConfigError, ContractViolation
+from visionarch.shared.core.artifact import ModelFile, ModelManifest
+
+pytestmark = pytest.mark.unit
 
 PAYLOAD = b"tiny model bytes"
 DIGEST = hashlib.sha256(PAYLOAD).hexdigest()

@@ -37,11 +37,11 @@ from numpy.typing import NDArray
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_sportspose_flights import _PIXEL, load_pickle, project, undistort, world_camera
 
-from visionarch.analysis.swing import ArmSwing
-from visionarch.core import AnalysisInput, Event, KeypointsResult, TracksResult
-from visionarch.core.observation import Observation
-from visionarch.core.types import Timestamp
-from visionarch.ops.geometry import Camera
+from visionarch.modules.analysis.swing import ArmSwing
+from visionarch.shared.core import AnalysisInput, Event, KeypointsResult, TracksResult
+from visionarch.shared.core.observation import Observation
+from visionarch.shared.core.types import Timestamp
+from visionarch.shared.ops.geometry import Camera
 
 MIN_SPEED = 3.0
 SPAN_S = 0.05  # --speed-span-s overrides; the 3D speed uses the same span

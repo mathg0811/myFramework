@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "gates": {
+    "CONTRACT_SPEC_ALIGNMENT": {
+      "src/visionarch/modules/analysis: missing contracts/analysis.md": 1,
+      "src/visionarch/modules/evaluation: missing contracts/evaluation.md": 1,
+      "src/visionarch/modules/guardrails: missing contracts/guardrails.md": 1,
+      "src/visionarch/modules/pipeline: missing contracts/pipeline.md": 1,
+      "src/visionarch/modules/tasks: missing contracts/tasks.md": 1
+    },
+    "NO_DIRECT_ENV_OR_IO": {
+      "src/visionarch/adapters/io/data_paths.py: direct os.environ access forbidden in adapters": 1,
+      "src/visionarch/adapters/runtime/model_store.py: direct os.environ access forbidden in adapters": 2,
+      "src/visionarch/modules/analysis/flight.py: direct .read_text() file I/O forbidden": 1,
+      "src/visionarch/modules/evaluation/coco.py: direct .read_text() file I/O forbidden": 1
+    },
+    "NO_SILENT_EXCEPT_OR_NOQA": {
+      "src/visionarch/apps/config/assemble.py: broad except without re-raise (silent fallback)": 2,
+      "src/visionarch/modules/pipeline/runner.py: broad except without re-raise (silent fallback)": 2
+    }
+  },
+  "max_lines": {
+    "src/visionarch/modules/analysis/flight.py": 567,
+    "src/visionarch/shared/core/results.py": 703
+  }
+}

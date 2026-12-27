@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, ClassVar, Literal, get_args
 
-from visionarch.core.errors import ContractViolation
+from visionarch.shared.core.errors import ContractViolation
 
 Split = Literal["train", "val", "eval"]
 SPLITS: tuple[Split, ...] = get_args(Split)

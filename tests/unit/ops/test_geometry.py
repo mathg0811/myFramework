@@ -7,8 +7,8 @@ import json
 import numpy as np
 import pytest
 
-from visionarch.core import ContractViolation
-from visionarch.ops.geometry import (
+from visionarch.shared.core import ContractViolation
+from visionarch.shared.ops.geometry import (
     Camera,
     G,
     calibrate_camera,
@@ -17,6 +17,8 @@ from visionarch.ops.geometry import (
     rodrigues,
     rotation_vector,
 )
+
+pytestmark = pytest.mark.unit
 
 SIZE = (1920, 1080)
 # Court references of the project's venue profile (indoor-men): x along the sideline, net at x = 9.

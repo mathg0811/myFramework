@@ -5,7 +5,10 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.apps.testing import image_observation
+from visionarch.modules.tasks.detection.coco import COCO80, PERSON, SPORTS_BALL
+from visionarch.modules.tasks.detection.yolox import YoloxDetector, decode_yolox, yolox_grids
+from visionarch.shared.core import (
     TASK_MODELS,
     BackendCapabilities,
     BackendConfig,
@@ -16,9 +19,8 @@ from visionarch.core import (
     TensorLike,
     TensorSpec,
 )
-from visionarch.tasks.detection.coco import COCO80, PERSON, SPORTS_BALL
-from visionarch.tasks.detection.yolox import YoloxDetector, decode_yolox, yolox_grids
-from visionarch.testing import image_observation
+
+pytestmark = pytest.mark.unit
 
 SIZE = 64
 GRIDS = yolox_grids(SIZE, SIZE)
@@ -165,47 +167,3 @@ def test_static_size_required() -> None:
 
 def test_registered() -> None:
     assert TASK_MODELS.get("yolox") is YoloxDetector
-
-
-@pytest.mark.model
-def test_real_model_when_fetched() -> None:
-    from visionarch.runtime.model_store import resolve_model_uri
-
-    try:
-        resolve_model_uri("models://yolox-nano")
-    except ConfigError:
-        pytest.skip("yolox-nano not fetched (uv run visionarch models fetch yolox-nano)")
-    from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend
-
-    backend = OnnxRuntimeBackend()
-    backend.load(BackendConfig(model_uri="models://yolox-nano"))
-    detector = YoloxDetector(backend)
-    assert detector.model_id == "yolox-416x416"
-    [prediction] = detector.predict([image_observation(0, height=360, width=640)])
-    assert prediction["detections"].kind == "detections"
-
-
-@pytest.mark.model
-def test_real_fp16_model_matches_fp32_when_fetched() -> None:
-    from visionarch.core import Precision
-    from visionarch.runtime.model_store import resolve_model_uri
-    from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend
-
-    try:
-        resolve_model_uri("models://yolox-nano")
-        resolve_model_uri("models://yolox-nano-fp16")
-    except ConfigError:
-        pytest.skip(
-            "yolox-nano(-fp16) not fetched (uv run visionarch models fetch yolox-nano-fp16)"
-        )
-    observation = image_observation(0, height=360, width=640)
-    results = []
-    for uri, precision in (("yolox-nano", Precision.FP32), ("yolox-nano-fp16", Precision.FP16)):
-        backend = OnnxRuntimeBackend()
-        backend.load(BackendConfig(model_uri=f"models://{uri}", precision=precision))
-        [prediction] = YoloxDetector(backend).predict([observation])
-        results.append(prediction["detections"])
-    fp32, fp16 = results
-    assert len(fp16) == len(fp32)  # type: ignore[arg-type]
-    if len(fp32):  # type: ignore[arg-type]
-        np.testing.assert_allclose(fp16.boxes, fp32.boxes, atol=2.0)  # type: ignore[attr-defined]

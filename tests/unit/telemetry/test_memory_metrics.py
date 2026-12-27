@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import threading
 
-from visionarch.core import Metrics
-from visionarch.telemetry.memory import InMemoryMetrics
+import pytest
+
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.shared.core import Metrics
+
+pytestmark = pytest.mark.unit
 
 
 def test_records_all_kinds() -> None:
@@ -35,7 +39,7 @@ def test_thread_safe() -> None:
 
 
 def test_testing_doubles_round_trip() -> None:
-    from visionarch.testing import MemorySink
+    from visionarch.apps.testing import MemorySink
 
     sink = MemorySink()
     sink.close()

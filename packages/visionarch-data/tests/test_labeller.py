@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.contracts.events import CourtPoint, EventLabels, EventMark
 from visionarch_data.labeller import LabelSession, serve
 from visionarch_data.manifest_io import load_venue_point_names

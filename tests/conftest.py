@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from visionarch.core import Image, Observation, Timestamp
+from visionarch.shared.core import Image, Observation, Timestamp
 
 
 def make_image(h: int = 48, w: int = 64, t_ns: int = 0, value: int = 0) -> Image:

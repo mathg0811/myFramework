@@ -3,9 +3,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from visionarch.core import BACKENDS, BackendConfig, ContractViolation, InferenceError, TensorSpec
-from visionarch.runtime.fake import FakeBackend, FaultPlan
-from visionarch.telemetry.memory import InMemoryMetrics
+from visionarch.adapters.runtime.fake import FakeBackend, FaultPlan
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.shared.core import (
+    BACKENDS,
+    BackendConfig,
+    ContractViolation,
+    InferenceError,
+    TensorSpec,
+)
+
+pytestmark = pytest.mark.unit
 
 INPUTS = (TensorSpec("x", (-1, 4), np.float32),)
 OUTPUTS = (TensorSpec("y", (-1, 2), np.float32), TensorSpec("ids", (3,), np.int32))

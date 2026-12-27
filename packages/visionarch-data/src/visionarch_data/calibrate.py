@@ -2,7 +2,7 @@
 
 The labelling tool stores where each named court reference was clicked; the venue profile holds
 where that reference nominally is in the world, with a tolerance. :func:`calibrate_from_labels`
-pairs them and solves the camera with :func:`visionarch.ops.geometry.calibrate_camera`; the
+pairs them and solves the camera with :func:`visionarch.shared.ops.geometry.calibrate_camera`; the
 report names every reference with its residual, so a reference that disagrees (a net set up at
 the wrong height) is visible, not absorbed. The written file is what ``flight_phases`` reads as
 ``camera_file``.
@@ -18,8 +18,8 @@ from typing import Any
 
 import numpy as np
 
-from visionarch.core.errors import ConfigError
-from visionarch.ops.geometry import Calibration, calibrate_camera
+from visionarch.shared.core.errors import ConfigError
+from visionarch.shared.ops.geometry import Calibration, calibrate_camera
 from visionarch_data.contracts.events import EventLabels
 
 

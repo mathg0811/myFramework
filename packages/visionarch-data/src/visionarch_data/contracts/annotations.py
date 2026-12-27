@@ -15,8 +15,8 @@ from typing import Any, ClassVar, Literal, get_args
 import numpy as np
 from numpy.typing import NDArray
 
-from visionarch.core.errors import ConfigError, ContractViolation
-from visionarch.core.skeletons import SKELETONS
+from visionarch.shared.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.skeletons import SKELETONS
 
 SourceKind = Literal["teacher", "human", "merged"]
 _PROVENANCE = re.compile(r"^(teacher|human):\S+$")

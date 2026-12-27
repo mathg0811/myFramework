@@ -6,22 +6,24 @@ from typing import Any
 
 import pytest
 
-from visionarch.config import assemble
-from visionarch.config.assemble import build_components, import_plugins
-from visionarch.config.loader import load_config, parse_config
-from visionarch.core import (
+from visionarch.adapters.io.sinks.jsonl import JsonLinesSink
+from visionarch.adapters.io.sources.synthetic import SyntheticSource
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.build import build_runner, run_config
+from visionarch.apps.config import assemble
+from visionarch.apps.config.assemble import build_components, import_plugins
+from visionarch.apps.config.loader import load_config, parse_config
+from visionarch.apps.testing import ScriptedModel
+from visionarch.modules.guardrails.rules.basic import ConfidenceFloor
+from visionarch.modules.tasks.fake_detector import FakeDetector
+from visionarch.shared.core import (
     TASK_MODELS,
     BackendUnavailable,
     ConfigError,
     InferenceBackend,
 )
-from visionarch.guardrails.rules.basic import ConfidenceFloor
-from visionarch.io.sinks.jsonl import JsonLinesSink
-from visionarch.io.sources.synthetic import SyntheticSource
-from visionarch.pipeline.build import build_runner, run_config
-from visionarch.tasks.fake_detector import FakeDetector
-from visionarch.telemetry.memory import InMemoryMetrics
-from visionarch.testing import ScriptedModel
+
+pytestmark = pytest.mark.unit
 
 
 def _config(tmp_path: Path, **overrides: Any) -> dict[str, Any]:
@@ -140,8 +142,8 @@ class TestAssembly:
             TASK_MODELS._items.pop("test-scripted")
 
     def test_backend_must_match_the_task_contract(self) -> None:
-        from visionarch.core import TensorSpec
-        from visionarch.runtime.fake import FakeBackend
+        from visionarch.adapters.runtime.fake import FakeBackend
+        from visionarch.shared.core import TensorSpec
 
         backend: InferenceBackend = FakeBackend(
             (TensorSpec("x", (1,), "float32"),), (TensorSpec("y", (1,), "float32"),)
@@ -157,9 +159,11 @@ class TestAssembly:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         monkeypatch.setitem(
-            assemble._unavailable, "visionarch.io.sources.fancy", "No module named 'x'"
+            assemble._unavailable, "visionarch.adapters.io.sources.fancy", "No module named 'x'"
         )
-        with pytest.raises(ConfigError, match=r"failed to import: visionarch\.io\.sources\.fancy"):
+        with pytest.raises(
+            ConfigError, match=r"failed to import: visionarch\.adapters\.io\.sources\.fancy"
+        ):
             build_components(parse_config(_config(tmp_path, source={"type": "fancy"})))
         import_plugins(["no.such.module"], optional=True)
         assert "no.such.module" in assemble._unavailable
@@ -210,7 +214,7 @@ class TestNestedComponents:
         return _config(tmp_path, model=section)
 
     def test_nested_detector_and_guards_are_built(self, tmp_path: Path) -> None:
-        from visionarch.tasks.pose.top_down import TopDownPose
+        from visionarch.modules.tasks.pose.top_down import TopDownPose
 
         model = build_components(parse_config(self._pose(tmp_path))).model
         assert isinstance(model, TopDownPose)
@@ -245,7 +249,7 @@ class TestNestedComponents:
 
 
 def test_with_source_swaps_only_the_source(tmp_path: Path) -> None:
-    from visionarch.config.loader import with_source
+    from visionarch.apps.config.loader import with_source
 
     config = parse_config(_config(tmp_path))
     swapped = with_source(config, {"type": "synthetic", "num_frames": 2})

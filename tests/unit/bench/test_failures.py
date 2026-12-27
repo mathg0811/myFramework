@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from visionarch.bench.failures import (
+from visionarch.apps.bench.failures import (
     SCENARIOS,
     FailureOptions,
     failure_report,
@@ -15,14 +15,16 @@ from visionarch.bench.failures import (
     render_failure_report,
     run_failure_suite,
 )
-from visionarch.cli import EXIT_CONFIG, EXIT_OK, main
-from visionarch.core import ConfigError, Guardrail
-from visionarch.guardrails.rules.pose import CropOverlap, KeypointConfidence
-from visionarch.guardrails.rules.pose_temporal import (
+from visionarch.apps.cli import EXIT_CONFIG, EXIT_OK, main
+from visionarch.modules.guardrails.rules.pose import CropOverlap, KeypointConfidence
+from visionarch.modules.guardrails.rules.pose_temporal import (
     BoneLengthConsistency,
     LeftRightSwap,
     TemporalSmoothness,
 )
+from visionarch.shared.core import ConfigError, Guardrail
+
+pytestmark = pytest.mark.unit
 
 SMALL = FailureOptions(trials=20, frames=8, seed=1)
 

@@ -3,7 +3,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from visionarch.ops.boxes import areas, clip_to_frame, iou_matrix, nms
+from visionarch.shared.ops.boxes import areas, clip_to_frame, iou_matrix, nms
+
+pytestmark = pytest.mark.unit
 
 
 def test_areas_and_inverted_boxes() -> None:
