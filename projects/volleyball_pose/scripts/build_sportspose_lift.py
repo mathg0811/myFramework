@@ -38,7 +38,7 @@ from numpy.typing import NDArray
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_sportspose_flights import load_pickle, project, undistort, world_camera
 
-from visionarch.ops.geometry import Camera
+from visionarch.shared.ops.geometry import Camera
 
 SPLITS = {"val": {"S16", "S17"}, "test": {"S18", "S19", "S20", "S21"}}
 MOTIONS = ("jump", "volley", "soccer", "tennis", "throw_baseball")

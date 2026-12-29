@@ -3,7 +3,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.adapters.runtime.fake import FAKE_MODELS, FakeBackend, FaultPlan
+from visionarch.apps.testing import image_observation
+from visionarch.modules.tasks.common.letterbox import letterbox, to_nchw_float
+from visionarch.modules.tasks.fake_detector import FakeDetector
+from visionarch.shared.core import (
     TASK_MODELS,
     BackendConfig,
     ConfigError,
@@ -11,10 +15,8 @@ from visionarch.core import (
     DetectionsResult,
     NumericalInstability,
 )
-from visionarch.runtime.fake import FAKE_MODELS, FakeBackend, FaultPlan
-from visionarch.tasks.common.letterbox import letterbox, to_nchw_float
-from visionarch.tasks.fake_detector import FakeDetector
-from visionarch.testing import image_observation
+
+pytestmark = pytest.mark.unit
 
 
 class TestLetterbox:

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from visionarch.testing import STANDING_COCO17
+from visionarch.apps.testing import STANDING_COCO17
 from visionarch_train.lift_data import (
     HIPS,
     LiftSplit,

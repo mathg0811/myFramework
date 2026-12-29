@@ -6,7 +6,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.adapters.io.sinks.jsonl import JsonLinesSink
+from visionarch.adapters.io.sources.synthetic import SyntheticSource
+from visionarch.adapters.io.sources.video_file import VideoFileSource
+from visionarch.shared.core import (
     SINKS,
     SOURCES,
     ConfigError,
@@ -15,9 +18,8 @@ from visionarch.core import (
     SourceError,
     Timestamp,
 )
-from visionarch.io.sinks.jsonl import JsonLinesSink
-from visionarch.io.sources.synthetic import SyntheticSource
-from visionarch.io.sources.video_file import VideoFileSource
+
+pytestmark = pytest.mark.unit
 
 
 def test_registered_names() -> None:

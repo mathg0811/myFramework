@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
-from visionarch.bench import (
+from visionarch.apps.bench import (
     REPORT_KIND,
     BenchOptions,
     load_report,
@@ -18,10 +18,12 @@ from visionarch.bench import (
     run_benchmark,
     write_report,
 )
-from visionarch.bench import environment as env_mod
-from visionarch.bench.system import GpuMonitor, peak_rss_bytes
-from visionarch.cli import EXIT_CONFIG, EXIT_ERROR, EXIT_OK, main
-from visionarch.core import ConfigError
+from visionarch.apps.bench import environment as env_mod
+from visionarch.apps.bench.system import GpuMonitor, peak_rss_bytes
+from visionarch.apps.cli import EXIT_CONFIG, EXIT_ERROR, EXIT_OK, main
+from visionarch.shared.core import ConfigError
+
+pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
 GPU_LINES = "1000, 10.5, 40, 1500\n[N/A], 1, 2, 3\nbad\n1200, 12.5, 60, 1700\n"
@@ -204,8 +206,8 @@ class TestEnvironment:
         monkeypatch.setattr("shutil.which", lambda name: None)
         assert env_mod.git_revision(tmp_path) is None
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="Linux power-supply layout")
-    def test_power_source(self, tmp_path: Path) -> None:
+    def test_power_source(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(sys, "platform", "linux")  # the Linux power-supply layout
         assert env_mod.power_source(tmp_path / "missing") == "unknown"
         assert env_mod.power_source(tmp_path) == "unknown"  # no mains supply listed
         mains = tmp_path / "AC"

@@ -3,15 +3,16 @@ from __future__ import annotations
 import tracemalloc
 from collections.abc import Callable
 
+import cv2
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from visionarch.core import ContractViolation
-from visionarch.ops.image import affine_crop, resize_bilinear, resize_nearest
-from visionarch.tasks.common.letterbox import letterbox
+from visionarch.modules.tasks.common.letterbox import letterbox
+from visionarch.shared.core import ContractViolation
+from visionarch.shared.ops.image import affine_crop, resize_bilinear, resize_nearest
 
-cv2 = pytest.importorskip("cv2")
+pytestmark = pytest.mark.unit
 
 
 @pytest.mark.parametrize(("w", "h"), [(40, 30), (200, 150), (64, 64), (33, 97)])

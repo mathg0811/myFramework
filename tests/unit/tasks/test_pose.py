@@ -6,7 +6,15 @@ from typing import Any
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.adapters.runtime.fake import FakeBackend
+from visionarch.apps.testing import ListSource, MemorySink, ScriptedModel, image_observation
+from visionarch.modules.guardrails.chain import GuardChain
+from visionarch.modules.guardrails.fallback import DefaultFallbackPolicy
+from visionarch.modules.guardrails.rules.pose import PersonCap
+from visionarch.modules.pipeline.runner import Runner
+from visionarch.modules.tasks.pose.rtmpose import RtmPose, crop_transform, decode_simcc
+from visionarch.modules.tasks.pose.top_down import TopDownPose
+from visionarch.shared.core import (
     TASK_MODELS,
     BackendCapabilities,
     BackendConfig,
@@ -24,14 +32,8 @@ from visionarch.core import (
     VerdictLevel,
     VerdictSource,
 )
-from visionarch.guardrails.chain import GuardChain
-from visionarch.guardrails.fallback import DefaultFallbackPolicy
-from visionarch.guardrails.rules.pose import PersonCap
-from visionarch.pipeline.runner import Runner
-from visionarch.runtime.fake import FakeBackend
-from visionarch.tasks.pose.rtmpose import RtmPose, crop_transform, decode_simcc
-from visionarch.tasks.pose.top_down import TopDownPose
-from visionarch.testing import ListSource, MemorySink, ScriptedModel, image_observation
+
+pytestmark = pytest.mark.unit
 
 W, H, R, K = 192, 256, 2.0, 17
 
@@ -175,7 +177,7 @@ class TestRtmPose:
         )
         assert len(empty) == 0
         backend = FakeBackend(
-            faults=__import__("visionarch.runtime.fake", fromlist=["FaultPlan"]).FaultPlan(
+            faults=__import__("visionarch.adapters.runtime.fake", fromlist=["FaultPlan"]).FaultPlan(
                 nan_on_calls=frozenset({1})
             )
         )

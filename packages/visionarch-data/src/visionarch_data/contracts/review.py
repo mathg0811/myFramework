@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from visionarch.core.errors import ContractViolation
+from visionarch.shared.core.errors import ContractViolation
 
 
 @dataclass(frozen=True, kw_only=True)

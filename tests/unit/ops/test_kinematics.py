@@ -3,9 +3,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from visionarch.core import ContractViolation
-from visionarch.ops.kinematics import COCO17_SEGMENTS, centre_of_mass
-from visionarch.testing import STANDING_COCO17
+from visionarch.apps.testing import STANDING_COCO17
+from visionarch.shared.core import ContractViolation
+from visionarch.shared.ops.kinematics import COCO17_SEGMENTS, centre_of_mass
+
+pytestmark = pytest.mark.unit
 
 
 def standing(height_px: float = 100.0, x: float = 0.0, foot_y: float = 0.0) -> np.ndarray:

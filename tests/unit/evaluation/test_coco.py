@@ -11,8 +11,11 @@ import numpy as np
 import pytest
 import yaml
 
-from visionarch.cli import EXIT_CONFIG, EXIT_OK, main
-from visionarch.core import (
+from visionarch.adapters.io.sources.coco_images import CocoImagesSource
+from visionarch.apps.cli import EXIT_CONFIG, EXIT_OK, main
+from visionarch.apps.testing.injection import STANDING_COCO17
+from visionarch.modules.evaluation.coco import evaluate_records, load_coco_truth
+from visionarch.shared.core import (
     TASK_MODELS,
     ConfigError,
     Image,
@@ -22,9 +25,8 @@ from visionarch.core import (
     SourceError,
     StreamSpec,
 )
-from visionarch.evaluation.coco import evaluate_records, load_coco_truth
-from visionarch.io.sources.coco_images import CocoImagesSource
-from visionarch.testing.injection import STANDING_COCO17
+
+pytestmark = pytest.mark.unit
 
 K = 17
 
@@ -164,7 +166,7 @@ class TestEvaluation:
             load_coco_truth(tmp_path / "missing.json")
 
     def test_perfect_pipeline_scores_one_end_to_end(self, tmp_path: Path, oracle: Any) -> None:
-        from visionarch.bench.accuracy import evaluate_pipeline
+        from visionarch.apps.bench.accuracy import evaluate_pipeline
 
         annotations = _dataset(tmp_path)
         report = evaluate_pipeline(_config(tmp_path, annotations), annotations)
@@ -175,7 +177,7 @@ class TestEvaluation:
         assert limited["images"] == 1
 
     def test_shifted_predictions_lose_accuracy(self, tmp_path: Path, oracle: Any) -> None:
-        from visionarch.bench.accuracy import evaluate_pipeline
+        from visionarch.apps.bench.accuracy import evaluate_pipeline
 
         annotations = _dataset(tmp_path)
         report = evaluate_pipeline(_config(tmp_path, annotations, shift=6.0), annotations)
@@ -185,7 +187,7 @@ class TestEvaluation:
         truth = load_coco_truth(_dataset(tmp_path))
         empty = evaluate_records([], truth)
         assert empty["ap"] == 0.0 and empty["images_with_predictions"] == 0
-        from visionarch.core import DetectionsResult, ResultRecord, Timestamp
+        from visionarch.shared.core import DetectionsResult, ResultRecord, Timestamp
 
         record = ResultRecord(
             obs_id=10,

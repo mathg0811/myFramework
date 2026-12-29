@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 import pytest
 
-from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.cli import EXIT_CONFIG, EXIT_OK, EXIT_PROBLEMS, main
 from visionarch_data.contracts import ClipEntry, ClipManifest, MediaInfo
 from visionarch_data.ingest import Provenance, ingest, verify

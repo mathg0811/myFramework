@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import PurePosixPath
 from typing import Any, ClassVar, Literal, get_args
 
-from visionarch.core.errors import ContractViolation
+from visionarch.shared.core.errors import ContractViolation
 
 Tier = Literal["A", "B"]
 Consent = Literal["yes", "no", "not_required"]

@@ -8,8 +8,8 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
-from visionarch.core.errors import ConfigError
-from visionarch.runtime.model_store import sha256_of
+from visionarch.adapters.runtime.model_store import sha256_of
+from visionarch.shared.core.errors import ConfigError
 from visionarch_data.contracts import ClipEntry, ClipManifest, Consent, MediaInfo, Tier
 from visionarch_data.media import probe_media
 

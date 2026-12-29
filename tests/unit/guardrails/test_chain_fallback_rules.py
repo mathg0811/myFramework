@@ -5,7 +5,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.testing import image_observation
+from visionarch.modules.guardrails.chain import NO_SHIELD_RULE, GuardChain
+from visionarch.modules.guardrails.fallback import DefaultFallbackPolicy
+from visionarch.modules.guardrails.rules.basic import ConfidenceFloor
+from visionarch.shared.core import (
     FALLBACK_POLICIES,
     GUARDRAILS,
     ActionResult,
@@ -26,11 +31,8 @@ from visionarch.core import (
     Verdict,
     VerdictLevel,
 )
-from visionarch.guardrails.chain import NO_SHIELD_RULE, GuardChain
-from visionarch.guardrails.fallback import DefaultFallbackPolicy
-from visionarch.guardrails.rules.basic import ConfidenceFloor
-from visionarch.telemetry.memory import InMemoryMetrics
-from visionarch.testing import image_observation
+
+pytestmark = pytest.mark.unit
 
 CTX = GuardContext(observation=image_observation(0), model_id="m")
 

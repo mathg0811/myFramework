@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.cli import EXIT_CONFIG, EXIT_OK, main
 from visionarch_data.contracts import (
     AnnotationSet,
@@ -309,7 +309,7 @@ class TestCurate:
             SplitPolicy(eval_fraction=0.6, val_fraction=0.5)
         from dataclasses import replace
 
-        from visionarch.core.skeletons import COCO17, SKELETONS
+        from visionarch.shared.core.skeletons import COCO17, SKELETONS
 
         SKELETONS.add("test-other", replace(COCO17, name="test-other"))
         try:

@@ -8,8 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from visionarch.analysis.flight import FlightPhases
-from visionarch.core import (
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.testing import STANDING_COCO17, image_observation
+from visionarch.modules.analysis.flight import FlightPhases
+from visionarch.shared.core import (
     AnalysisInput,
     ConfigError,
     ContractViolation,
@@ -18,10 +20,10 @@ from visionarch.core import (
     KeypointsResult,
     TracksResult,
 )
-from visionarch.ops.geometry import Camera, G
-from visionarch.ops.kinematics import centre_of_mass
-from visionarch.telemetry.memory import InMemoryMetrics
-from visionarch.testing import STANDING_COCO17, image_observation
+from visionarch.shared.ops.geometry import Camera, G
+from visionarch.shared.ops.kinematics import centre_of_mass
+
+pytestmark = pytest.mark.unit
 
 FPS = 60.0
 PPM = 100.0  # pixels per metre at the person's depth
@@ -398,8 +400,8 @@ def test_declares_its_inputs_and_output() -> None:
 
 
 def test_registered_and_chains_after_the_tracker() -> None:
-    import visionarch.analysis.tracking  # noqa: F401  (registers iou_tracker)
-    from visionarch.core import ANALYZERS, check_analyzer_chain
+    import visionarch.modules.analysis.tracking  # noqa: F401  (registers iou_tracker)
+    from visionarch.shared.core import ANALYZERS, check_analyzer_chain
 
     chain = [ANALYZERS.get("iou_tracker")(), ANALYZERS.get("flight_phases")()]
     available = check_analyzer_chain({"pose": "keypoints"}, chain)

@@ -4,8 +4,15 @@ from collections.abc import Mapping, Sequence
 
 import pytest
 
-from visionarch.analysis.tracking import IoUTracker
-from visionarch.core import (
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.testing import ListSource, MemorySink, ScriptedModel, image_observation
+from visionarch.modules.analysis.tracking import IoUTracker
+from visionarch.modules.guardrails.chain import GuardChain
+from visionarch.modules.guardrails.fallback import DefaultFallbackPolicy
+from visionarch.modules.guardrails.rules.basic import ConfidenceFloor
+from visionarch.modules.pipeline.queue import QueuePolicy
+from visionarch.modules.pipeline.runner import FALLBACK_RULE, MAX_ATTEMPTS, Runner, RunnerOptions
+from visionarch.shared.core import (
     ActionResult,
     AnalysisInput,
     ConfigError,
@@ -30,13 +37,8 @@ from visionarch.core import (
     TracksResult,
     VerdictLevel,
 )
-from visionarch.guardrails.chain import GuardChain
-from visionarch.guardrails.fallback import DefaultFallbackPolicy
-from visionarch.guardrails.rules.basic import ConfidenceFloor
-from visionarch.pipeline.queue import QueuePolicy
-from visionarch.pipeline.runner import FALLBACK_RULE, MAX_ATTEMPTS, Runner, RunnerOptions
-from visionarch.telemetry.memory import InMemoryMetrics
-from visionarch.testing import ListSource, MemorySink, ScriptedModel, image_observation
+
+pytestmark = pytest.mark.unit
 
 
 def _runner(
@@ -101,7 +103,7 @@ def test_temporal_history_is_passed_to_guardrails() -> None:
         applies_to = frozenset({"detections"})
 
         def check(self, output, result, ctx):  # type: ignore[no-untyped-def]
-            from visionarch.core import Verdict
+            from visionarch.shared.core import Verdict
 
             seen.append(len(ctx.history))
             return Verdict(level=VerdictLevel.PASS, rule_id="probe", output=output)
@@ -157,7 +159,7 @@ class TestFallback:
             runner.run()
 
     def test_abort_reraises(self) -> None:
-        from visionarch.core import BackendUnavailable
+        from visionarch.shared.core import BackendUnavailable
 
         model = ScriptedModel(failures={1: [BackendUnavailable("cuda lost")]})
         runner, sink, source = _runner(10, model=model)
@@ -298,7 +300,7 @@ def test_a_run_may_outlast_the_shutdown_grace_period(monkeypatch: pytest.MonkeyP
     """The join timeout bounds shutdown after a failure, never the length of a healthy run."""
     import time
 
-    from visionarch.pipeline import runner as runner_module
+    from visionarch.modules.pipeline import runner as runner_module
 
     class SlowSink(MemorySink):
         def write(self, record: ResultRecord) -> None:

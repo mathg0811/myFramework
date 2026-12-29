@@ -7,7 +7,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.apps.testing import image_observation
+from visionarch.modules.guardrails.rules.basic import ClassAllowlist, CountCap, GeometrySanity
+from visionarch.modules.guardrails.rules.pose import KeypointConfidence, MinPersonSize, PersonCap
+from visionarch.shared.core import (
     GUARDRAILS,
     ConfigError,
     ContractViolation,
@@ -17,9 +20,8 @@ from visionarch.core import (
     TextResult,
     VerdictLevel,
 )
-from visionarch.guardrails.rules.basic import ClassAllowlist, CountCap, GeometrySanity
-from visionarch.guardrails.rules.pose import KeypointConfidence, MinPersonSize, PersonCap
-from visionarch.testing import image_observation
+
+pytestmark = pytest.mark.unit
 
 CTX = GuardContext(observation=image_observation(0, height=100, width=200), model_id="m")
 TEXT = TextResult(text="x", finish_reason="stop")

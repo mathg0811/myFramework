@@ -15,7 +15,7 @@ milestone began early, D-040), `Done`.
 **Goal**: every rule, decision, and design boundary needed to start coding is written down, so any agent can work from the documents alone.
 
 Scope
-- Document set with single ownership (`AGENTS.md` §3)
+- Document set with single ownership (`AGENTS.md` §8)
 - Decisions D-001 onward; data policy; environments
 - Failure-mode catalogue: framework-level and volleyball-specific (what the safety nets must catch)
 - Volleyball project charter and data-collection guide

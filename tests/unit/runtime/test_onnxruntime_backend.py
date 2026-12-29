@@ -6,11 +6,14 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import onnxruntime as ort
 import pytest
 
-ort = pytest.importorskip("onnxruntime")
-
-from visionarch.core import (  # noqa: E402
+from visionarch.adapters.runtime import onnxruntime_backend as module
+from visionarch.adapters.runtime.model_store import resolve_model_uri
+from visionarch.adapters.runtime.onnxruntime_backend import OnnxRuntimeBackend
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.shared.core import (
     BACKENDS,
     BackendConfig,
     BackendUnavailable,
@@ -20,10 +23,8 @@ from visionarch.core import (  # noqa: E402
     InferenceError,
     Precision,
 )
-from visionarch.runtime import onnxruntime_backend as module  # noqa: E402
-from visionarch.runtime.model_store import resolve_model_uri  # noqa: E402
-from visionarch.runtime.onnxruntime_backend import OnnxRuntimeBackend  # noqa: E402
-from visionarch.telemetry.memory import InMemoryMetrics  # noqa: E402
+
+pytestmark = pytest.mark.unit
 
 
 def _loaded(path: str, **config: Any) -> OnnxRuntimeBackend:
@@ -97,10 +98,10 @@ def test_valid_options(make_onnx: Callable[..., str]) -> None:
     assert _loaded(make_onnx(), options=options).input_specs
 
 
-@pytest.mark.skipif(
-    "CUDAExecutionProvider" in ort.get_available_providers(), reason="CPU-only build expected"
-)
-def test_cuda_requested_on_a_cpu_build(make_onnx: Callable[..., str]) -> None:
+def test_cuda_requested_on_a_cpu_build(
+    make_onnx: Callable[..., str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ort, "get_available_providers", lambda: ["CPUExecutionProvider"])
     with pytest.raises(BackendUnavailable, match="not available in this onnxruntime build"):
         _loaded(make_onnx(), device=Device.CUDA)
 

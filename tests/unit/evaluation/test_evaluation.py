@@ -9,19 +9,9 @@ from typing import Any
 import numpy as np
 import pytest
 
-from visionarch.cli import EXIT_CONFIG, EXIT_OK, main
-from visionarch.core import (
-    ConfigError,
-    ContractViolation,
-    DetectionsResult,
-    KeypointsResult,
-    ResultRecord,
-    Timestamp,
-    Verdict,
-    VerdictLevel,
-)
-from visionarch.core.skeletons import COCO17, Skeleton
-from visionarch.evaluation import (
+from visionarch.adapters.io.sinks.jsonl import JsonLinesSink, read_records
+from visionarch.apps.cli import EXIT_CONFIG, EXIT_OK, main
+from visionarch.modules.evaluation import (
     PoseSample,
     PoseTruth,
     average_precision,
@@ -32,7 +22,19 @@ from visionarch.evaluation import (
     render_comparison,
     sigmas_for,
 )
-from visionarch.io.sinks.jsonl import JsonLinesSink, read_records
+from visionarch.shared.core import (
+    ConfigError,
+    ContractViolation,
+    DetectionsResult,
+    KeypointsResult,
+    ResultRecord,
+    Timestamp,
+    Verdict,
+    VerdictLevel,
+)
+from visionarch.shared.core.skeletons import COCO17, Skeleton
+
+pytestmark = pytest.mark.unit
 
 K = 17
 SIGMAS = sigmas_for("coco17")
@@ -94,7 +96,7 @@ class TestOks:
         )
 
     def test_sigmas_required(self) -> None:
-        from visionarch.core.skeletons import SKELETONS
+        from visionarch.shared.core.skeletons import SKELETONS
 
         SKELETONS.add("test-nosigma", Skeleton("test-nosigma", ("a", "b"), ((0, 1),), ()))
         try:
@@ -210,7 +212,7 @@ class TestCompareRuns:
         assert "## `pose` (keypoints)" in text and "| kind_mismatch | 1 |" in text
 
     def test_missing_outputs_and_unsupported_kinds(self) -> None:
-        from visionarch.core.results import TextResult
+        from visionarch.shared.core.results import TextResult
 
         text = TextResult(text="hi", finish_reason="stop")
         report = compare_runs([_record(0, caption=text)], [_record(0)])
@@ -227,7 +229,7 @@ class TestCompareRuns:
         assert missing["missing_in_candidate"] == 1 and "ap" not in missing
         from dataclasses import replace
 
-        from visionarch.core.skeletons import SKELETONS
+        from visionarch.shared.core.skeletons import SKELETONS
 
         SKELETONS.add("test-coco-copy", replace(COCO17, name="test-coco-copy"))
         try:

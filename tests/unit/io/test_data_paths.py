@@ -5,9 +5,11 @@ from typing import Any
 
 import pytest
 
-from visionarch.core import ConfigError
-from visionarch.io.data_paths import resolve_data_path
-from visionarch.io.sources.video_file import VideoFileSource
+from visionarch.adapters.io.data_paths import resolve_data_path
+from visionarch.adapters.io.sources.video_file import VideoFileSource
+from visionarch.shared.core import ConfigError
+
+pytestmark = pytest.mark.unit
 
 
 def test_plain_paths_are_unchanged() -> None:

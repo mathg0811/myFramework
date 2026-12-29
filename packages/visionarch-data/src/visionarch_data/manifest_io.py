@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.calibrate import VenueReference
 from visionarch_data.contracts import (
     AnnotationSet,

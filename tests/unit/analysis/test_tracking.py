@@ -3,8 +3,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from visionarch.analysis.tracking import IoUTracker
-from visionarch.core import (
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.testing import image_observation
+from visionarch.modules.analysis.tracking import IoUTracker
+from visionarch.shared.core import (
     AnalysisInput,
     ConfigError,
     ContractViolation,
@@ -13,8 +15,8 @@ from visionarch.core import (
     TextResult,
     TracksResult,
 )
-from visionarch.telemetry.memory import InMemoryMetrics
-from visionarch.testing import image_observation
+
+pytestmark = pytest.mark.unit
 
 
 def _frame(

@@ -66,17 +66,17 @@ flowchart LR
     ANALYZE --> SINK["Sinks<br/>JSON lines · rendered video"]
 ```
 
-Every arrow is a typed contract in [`core/`](src/visionarch/core/). A detector, a pose model, or a VLM plugs into the
+Every arrow is a typed contract in [`core/`](src/visionarch/shared/core/). A detector, a pose model, or a VLM plugs into the
 same slot; the guard never assumes the model was right, and nothing downstream sees an output the guard rejected.
 
 ## How the boundaries are held
 
 ```mermaid
 flowchart TB
-    CLI["cli"] --> BENCH["bench"] --> PIPE["pipeline"] --> CONFIG["config"] --> MODULES
-    subgraph MODULES["modules — siblings, never import each other"]
+    CLI["cli"] --> BENCH["bench"] --> BUILD["build"] --> CONFIG["config"] --> MODULES
+    subgraph MODULES["modules and adapters — siblings; only pipeline uses guardrails"]
         direction LR
-        RT["runtime"] ~~~ TASKS["tasks"] ~~~ IO["io"] ~~~ GR["guardrails"] ~~~ AN["analysis"] ~~~ TEL["telemetry"] ~~~ EV["evaluation"]
+        PIPE["pipeline"] ~~~ RT["runtime"] ~~~ TASKS["tasks"] ~~~ IO["io"] ~~~ GR["guardrails"] ~~~ AN["analysis"] ~~~ TEL["telemetry"] ~~~ EV["evaluation"]
     end
     MODULES --> OPS["ops — pure numpy"] --> CORE["core — contracts only<br/>stdlib + numpy"]
     DATA["data engine · training"] -. "uses, never used by" .-> CORE
@@ -112,7 +112,7 @@ change is an issue, a pull request, and — when it changes a rule — a superse
 | Layer | What it catches | How | Here |
 |---|---|---|---|
 | Architecture | a dependency in the wrong direction, a library outside its adapter | import contracts and an AST allowlist for `core`, on every pull request | 5 contracts + allowlist |
-| Contracts | an implementation that breaks a contract | shared suites every result kind, backend, source, and sink must pass; a new kind without cases fails | `tests/contract/` |
+| Contracts | an implementation that breaks a contract | shared suites every result kind, backend, source, and sink must pass; a new kind without cases fails | `tests/contracts/` |
 | Assembly | a stage that reads a contract nobody produces, a missing safety shield | checked before the first frame (fail fast) | `ConfigError` at build |
 | Runtime | an implausible but well-formed model output | guardrails with reasoned verdicts; fallbacks | every frame |
 | Guardrails themselves | a guard that misses what it claims to catch | seeded failure injection: detection and false-alarm rates | 96 – 100 % caught, 4.75 % false alarms |

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
-from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.cli import EXIT_OK, main
 from visionarch_data.contracts import (
     ClipEntry,

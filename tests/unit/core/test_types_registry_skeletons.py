@@ -5,7 +5,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.shared.core import (
     COCO17,
     SKELETONS,
     ConfigError,
@@ -16,6 +16,8 @@ from visionarch.core import (
     Timestamp,
     freeze_array,
 )
+
+pytestmark = pytest.mark.unit
 
 
 class TestTimestamp:

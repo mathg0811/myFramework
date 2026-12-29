@@ -9,28 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from visionarch.core import (
-    GUARDRAILS,
-    ConfigError,
-    ContractViolation,
-    DetectionsResult,
-    GuardContext,
-    HistoryEntry,
-    KeypointsResult,
-    Timestamp,
-    VerdictLevel,
-)
-from visionarch.guardrails.chain import GuardChain
-from visionarch.guardrails.fallback import DefaultFallbackPolicy
-from visionarch.guardrails.rules.pose_temporal import (
-    BoneLengthConsistency,
-    LeftRightSwap,
-    TemporalSmoothness,
-    associate,
-    previous_keypoints,
-)
-from visionarch.pipeline.runner import Runner
-from visionarch.testing import (
+from visionarch.apps.testing import (
     ListSource,
     MemorySink,
     ScriptedModel,
@@ -41,6 +20,29 @@ from visionarch.testing import (
     spike_keypoint,
     stretch_bone,
 )
+from visionarch.modules.guardrails.chain import GuardChain
+from visionarch.modules.guardrails.fallback import DefaultFallbackPolicy
+from visionarch.modules.guardrails.rules.pose_temporal import (
+    BoneLengthConsistency,
+    LeftRightSwap,
+    TemporalSmoothness,
+    associate,
+    previous_keypoints,
+)
+from visionarch.modules.pipeline.runner import Runner
+from visionarch.shared.core import (
+    GUARDRAILS,
+    ConfigError,
+    ContractViolation,
+    DetectionsResult,
+    GuardContext,
+    HistoryEntry,
+    KeypointsResult,
+    Timestamp,
+    VerdictLevel,
+)
+
+pytestmark = pytest.mark.unit
 
 FPS = 25.0
 L_WRIST, L_ELBOW, L_KNEE, L_ANKLE = 9, 7, 13, 15
@@ -243,7 +245,7 @@ def test_runner_feeds_timestamped_history_to_temporal_rules() -> None:
 
 class TestCropOverlap:
     def test_fm_pe_08_overlapping_persons_are_flagged(self) -> None:
-        from visionarch.guardrails.rules.pose import CropOverlap
+        from visionarch.modules.guardrails.rules.pose import CropOverlap
 
         apart = pose_result([(0, 0, 200), (300, 0, 200)])
         assert _check(CropOverlap(), None, apart).level is VerdictLevel.PASS
