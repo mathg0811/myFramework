@@ -24,12 +24,21 @@ convert = [
     "onnx>=1.17",
     "onnxconverter-common>=1.14",
 ]
+# Building models (docs/ARCHITECTURE.md §3.1). Running a model needs none of these.
+train = ["torch>=2.6", "onnxscript>=0.5"]
+evaluate = ["pycocotools>=2.0.8"]
+serve = ["fastapi>=0.115", "uvicorn>=0.30"]
 
 [project.scripts]
 visionarch = "visionarch.apps.cli:main"
+visionarch-next = "visionarch.apps.main:main"
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "pycocotools>=2.0.8",
+    "uvicorn>=0.30",
     "import-linter>=2.1",
     "mypy>=1.13",
     "onnx>=1.17",
@@ -159,16 +168,18 @@ warn_unreachable = true
 
 [[tool.mypy.overrides]]
 # no type information shipped with these packages
-module = ["onnxruntime", "onnxruntime.*", "onnx", "onnx.*", "onnxconverter_common", "onnxconverter_common.*"]
+module = ["onnxruntime", "onnxruntime.*", "onnx", "onnx.*", "onnxconverter_common", "onnxconverter_common.*", "pycocotools", "pycocotools.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # PyTorch exists only in the training image (D-018); outside it these modules are checked against Any.
-module = ["torch", "torch.*"]
+module = ["torch", "torch.*", "torchvision", "torchvision.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["visionarch_train.lift_model", "visionarch_train.lift_train"]
+module = [
+    "visionarch.modules.learning._funcs.*", "visionarch_train.lift_model", "visionarch_train.lift_train",
+]
 disallow_subclassing_any = true
 disallow_any_unimported = false
 disallow_untyped_calls = false
@@ -179,13 +190,14 @@ disable_error_code = ["misc", "untyped-decorator"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests"]
 pythonpath = ["."]  # tests import `tests.architecture` and `tests.cli_helpers`
-addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu and not hil"]
+addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu and not hil and not train"]
 markers = [
     "unit: isolated function- and class-level tests",
     "contract: shared contract suites",
     "integration: cross-module data flow and real-adapter wiring",
     "sil: software-in-the-loop, the assembled app in a simulated environment",
     "hil: needs a GPU or fetched model files; excluded by default (tests/system/hil)",
+    "train: needs PyTorch, the `train` extra; excluded by default (tests/system/train)",
     "gpu: requires an NVIDIA GPU; excluded by default, run with `-m gpu` on the self-hosted runner",
     "slow: long-running test",
     "model: needs fetched model files; skipped when they are missing",
@@ -248,7 +260,10 @@ forbidden_modules = ["visionarch.apps.testing"]
 name = "Third-party libraries stay inside their adapters (DP-6)"
 type = "forbidden"
 source_modules = ["visionarch"]
-forbidden_modules = ["cv2", "pydantic", "yaml", "onnxruntime", "onnx", "onnxconverter_common"]
+forbidden_modules = [
+    "cv2", "pydantic", "yaml", "onnxruntime", "onnx", "onnxconverter_common",
+    "torch", "torchvision", "pycocotools", "fastapi", "starlette", "uvicorn",
+]
 allow_indirect_imports = true
 ignore_imports = [
     "visionarch.adapters.io.sources.video_file -> cv2",
@@ -257,6 +272,21 @@ ignore_imports = [
     "visionarch.adapters.runtime.onnxruntime_backend -> onnxruntime",
     "visionarch.adapters.runtime.onnx_transforms -> onnx",
     "visionarch.adapters.runtime.onnx_transforms -> onnxconverter_common",
+    "visionarch.adapters.ort_runtime -> onnxruntime",
+    "visionarch.adapters.onnx_optimizer -> onnx",
+    "visionarch.adapters.onnx_optimizer -> onnxconverter_common",
+    "visionarch.adapters.onnx_optimizer -> onnxruntime",
+    "visionarch.adapters.media -> cv2",
+    "visionarch.adapters.overlay -> cv2",
+    "visionarch.adapters.metrics -> pycocotools",
+    "visionarch.modules.learning._funcs.* -> torch",
+    "visionarch.modules.learning._funcs.nets -> torchvision",
+    "visionarch.apps.settings -> pydantic",
+    "visionarch.apps.settings -> yaml",
+    "visionarch.apps.lifecycle.config -> pydantic",
+    "visionarch.apps.serve.main -> fastapi",
+    "visionarch.apps.serve.main -> starlette",
+    "visionarch.apps.serve.main -> uvicorn",
     "visionarch.apps.config.schema -> pydantic",
     "visionarch.apps.config.loader -> pydantic",
     "visionarch.apps.config.loader -> yaml",

@@ -41,8 +41,8 @@ from visionarch.apps.bench.failures import FailureOptions, failure_report, rende
 from visionarch.apps.build import build_runner
 from visionarch.apps.config.loader import load_config
 from visionarch.apps.version import __version__
-from visionarch.modules.evaluation import compare_runs, render_comparison
 from visionarch.modules.evaluation.coco import render_coco_evaluation
+from visionarch.modules.evaluation.compare import compare_runs, render_comparison
 from visionarch.modules.pipeline.runner import RunSummary
 from visionarch.shared.core.errors import ConfigError, VisionArchError
 

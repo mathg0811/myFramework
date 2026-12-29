@@ -70,3 +70,16 @@ jobs:
       - name: Coverage gate for visionarch.core (>= 90 %)
         if: runner.os == 'Linux'
         run: uv run coverage report --include="*/visionarch/shared/core/*" --fail-under=90
+
+  train:
+    name: training with real PyTorch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false # the CUDA wheels of PyTorch would fill the cache
+      - name: Install (locked)
+        run: uv sync --locked --extra cpu --extra train
+      - name: Training tests (no skips allowed)
+        run: uv run python -m tests.architecture.ci_pytest tests/system/train/ -m train
