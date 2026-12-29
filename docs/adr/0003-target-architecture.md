@@ -31,7 +31,7 @@
 ```text
              contracts + assembly (own code, no AI framework)
   ┌────────┬──────────┬───────────┬──────────────┬────────────┐
-  data ──▶ models ──▶ training ──▶ evaluation ──▶ optimization ──▶ inference
+  data ──▶ learning ──────────▶ evaluation ──▶ optimization ──▶ inference
    ▲                                    gate            gate          │
    │                                                                  ▼
    │                 input ──▶ execution: predict ▶ safety ▶ reasoning ▶ output / action
@@ -50,8 +50,7 @@ application later.
 | `contracts` | Types, error types, validation, versioning, serialization | numpy; JSON Schema for the serialized form | Own |
 | `assembly` | `load_config`, `build`, `register` | pydantic | Own, thin |
 | `data` | `ingest`, `select`, `label`, `split`, `load` | CVAT, Label Studio, FiftyOne, DVC, Hugging Face `datasets` | Adopt; split candidate |
-| `models` | `build_model`, `compose_heads`, `ensemble`, `predict_next_state` | PyTorch, torchvision, timm, Transformers, segmentation-models-pytorch | Adopt; own the composition |
-| `training` | `fit`, `resume`, `track` | Lightning or Accelerate, Optuna, MLflow or W&B | Adopt |
+| `learning` | `build_model`, `fit`, `resume`, `package_artifact` (draft; composition of encoders, heads, ensembles, and world models is internal) | PyTorch, torchvision, timm, Transformers, segmentation-models-pytorch; Lightning or Accelerate, Optuna | Adopt; own the composition |
 | `evaluation` | `evaluate`, `benchmark`, `compare`, `gate` | TorchMetrics, pycocotools, TrackEval | Adopt metrics; own the gates |
 | `optimization` | `export`, `quantize`, `verify_parity` | `torch.export`, ONNX, torchao, NVIDIA Model Optimizer | Adopt; own the parity check |
 | `inference` | `load`, `infer`, `close` | ONNX Runtime, TensorRT, OpenVINO, ExecuTorch, native PyTorch | Adopt, one adapter each |
@@ -81,12 +80,26 @@ part becomes its own application and repository when at least two hold: useful w
 dependencies or environment; its own release cycle; its own interface or server. It connects through versioned files or an
 API, never shared imports. Anything else is a small module behind the same contract.
 
-### 4.1 Open point: who owns PyTorch
-The module map gives PyTorch to `models` and `training`, and to `inference` for models that cannot be exported. Under the
-dependency tiers a framework used inside a module needs a single owner; with two owners it must move behind an adapter.
-**Proposal**: merge `models` and `training` into one module, `learning`, the single owner of PyTorch. It hands over a
-`ModelArtifact`. Native PyTorch inference is one runtime adapter beside ONNX Runtime. `evaluation` and `reasoning` exchange
-neutral arrays only. The map in §3 then has 13 units.
+### 4.1 Why models and training are one module
+Agreed by the developer, 2026-12-29. The reason is cohesion, not a simpler adapter:
+- a model definition and its training settings are always used and changed together (heads, losses, frozen layers, weights);
+- external model libraries hand over a model as a training framework object, so a boundary between the two would have to
+  expose PyTorch;
+- the useful boundary is after training: other modules need the finished model, not how it was made.
+
+`learning` is therefore the single owner of PyTorch inside modules (Tier 3).
+
+| Concern | Where |
+|---------|-------|
+| `ModelSpec`: backbone, heads, weights source, named inputs and outputs | Part of the `learning` contract; copied into the `ModelArtifact` |
+| `TrainSpec`: data version, losses, optimizer, schedule, frozen parts | Part of the `learning` contract; refers to a `ModelSpec`; stays out of inference |
+| Loading external weights | An adapter, because it is external I/O |
+| An external backbone (for example a YOLO-family model) with own heads | Inside `learning`; seen from outside only as named outputs |
+| Native PyTorch inference | A runtime adapter beside ONNX Runtime, reading a `ModelArtifact` |
+| Combining several finished models at run time | Outside `learning`: it works on `Prediction`s |
+
+Rejected: separate `models` and `training` modules. Their contract would expose PyTorch objects or duplicate them in
+neutral types. Reconsider if a second training framework is needed or if model definitions gain users outside training.
 
 ## 5. Contracts to define
 
@@ -97,8 +110,8 @@ neutral arrays only. The map in §3 then has 13 units.
 | `State` | Estimated or predicted world state, time, horizon, uncertainty | reasoning, world model → policy |
 | `Action` | Proposed command, action space, validity time | model → safety shield → io |
 | `Verdict` | Accept, flag, or reject, with reasons | safety → everything downstream |
-| `DatasetVersion` | Samples, labels, splits, licence, hashes | data → training, evaluation |
-| `ModelArtifact` | Files, input / output specification, runtime, lineage | training → optimization → inference |
+| `DatasetVersion` | Samples, labels, splits, licence, hashes | data → learning, evaluation |
+| `ModelArtifact` | Files, input / output specification, runtime, lineage | learning → optimization → inference |
 | `EvaluationReport` | Metrics, conditions, baseline, gate result | evaluation → optimization, serving |
 | `RunRecord` | Config, versions, environment, produced artifacts | every stage |
 
@@ -158,7 +171,7 @@ The rule itself is in `AGENTS.md` §2. Proposed mechanics, starting with the fir
 - a workaround in the project's own space is linked to its issue and removed after the release.
 
 ## 8. Path to approval
-1. Module map (§3) and split criteria (§4) — agreed 2026-12-29, except §4.1
+1. Module map (§3) and split criteria (§4) — agreed 2026-12-29
 2. Contract details (§5), checked on paper against A, B, and C
 3. Contract trial with fakes; corrections
 4. Developer approval; decision rows, `VISION.md`, and `ARCHITECTURE.md` updated
