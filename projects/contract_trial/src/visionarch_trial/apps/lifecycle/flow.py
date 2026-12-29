@@ -14,8 +14,10 @@ from typing import TypeVar
 from visionarch_trial.modules.data import (
     DatasetPlan,
     LabelToolPort,
+    Purpose,
     ReviewPlan,
     build_version,
+    check_use,
     collect_labels,
     request_labels,
     select_for_review,
@@ -28,6 +30,7 @@ from visionarch_trial.modules.learning import (
     SampleReaderPort,
     TrackerPort,
     TrainingJob,
+    check_job,
     collect,
     export,
     submit,
@@ -137,7 +140,13 @@ def _build(state: LifecycleState, plan: LifecyclePlan, labels: tuple[Label, ...]
 
 
 def _train(state: LifecycleState, plan: LifecyclePlan, parts: LifecycleParts) -> LifecycleState:
-    job = plan.job(_known(state.dataset, "dataset"))
+    dataset = _known(state.dataset, "dataset")
+    purpose = Purpose.TRAIN if parts.remote is None else Purpose.TRAIN_REMOTE
+    if forbidden := check_use(dataset, purpose):
+        return replace(state, stage=Stage.REJECTED, verdicts=forbidden)
+    job = plan.job(dataset)
+    if problems := check_job(job):
+        return replace(state, stage=Stage.REJECTED, verdicts=problems)
     if parts.remote is not None:
         return replace(state, stage=Stage.WAIT_TRAINING, ticket=submit(job, parts.remote))
     return _export(state, plan, parts, train(job, parts.reader, parts.store, parts.tracker))

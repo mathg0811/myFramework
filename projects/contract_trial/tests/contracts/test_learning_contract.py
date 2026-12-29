@@ -16,7 +16,7 @@ from visionarch_trial.modules.learning import (
 )
 from visionarch_trial.shared.errors import DependencyFailureError, InvalidInputError
 from visionarch_trial.shared.funcs.serialize import content_sha256, from_document
-from visionarch_trial.shared.types import HeadSpec, ModelSpec
+from visionarch_trial.shared.types import FileRef, HeadSpec, License, ModelSpec
 
 
 def job(remote: bool = True) -> TrainingJob:
@@ -78,3 +78,18 @@ def test_check_job_names_every_problem_and_corrupt_checkpoint_is_reported() -> N
     store.files[file.uri] = b"changed"
     with pytest.raises(DependencyFailureError):
         train(good, Reader(), store, Tracker(), resume_from=file)
+
+
+@pytest.mark.contract
+def test_artifact_carries_the_strictest_rights() -> None:
+    good = job()
+    assert train(good, Reader(), Store(), Tracker()).license is License.UNKNOWN
+    data = good.train.dataset
+    free = tuple(replace(s, license=License.OPEN, rights_note="own video") for s in data.samples)
+    mine = replace(good, train=replace(good.train, dataset=replace(data, samples=free)))
+    result = train(mine, Reader(), Store(), Tracker())
+    assert (result.license, result.license_notes) == (License.OPEN, ("own video",))
+    weights = replace(good.model, weights=FileRef("w", "0" * 64, 1))
+    assert train(replace(mine, model=weights), Reader(), Store(), Tracker()).license is (
+        License.UNKNOWN
+    )

@@ -29,9 +29,13 @@ Defined once in `shared/types.py`; the code there is the exact field list. Stand
 | `Verdict` | `accept`, `flag`, `reject` | Everything but `accept` states a reason |
 | `Action`, `ActionSpace`, `ShieldedAction` | Proposal, its limits, and the checked command | An actuator accepts only `ShieldedAction` |
 | `Step`, `Decision`, `StepRecord` | One step of a run | A held prediction keeps its original time |
-| `ModelSpec`, `ModelArtifact` | Model definition, and finished files | The definition travels with the files |
+| `ModelSpec`, `ModelArtifact` | Model definition, and finished files | The definition travels with the files; `license` and `license_notes` are required by [`DATA_POLICY.md`](../../../docs/DATA_POLICY.md) §1 |
 | `Sample`, `Label`, `DatasetVersion` | Data with its rights | Unknown rights count as the strictest |
 | `RunRecord`, `EvaluationReport` | Origin of every result | Numbers never travel without their conditions |
+| `StreamKind`, `StreamSpec`, `HeadSpec` | Kinds of input, and what a model needs and promises | A `Prediction` has exactly the heads of its `HeadSpec`s |
+| `FileRef` | A file by location, SHA-256, and size | Whoever reads it verifies the hash |
+| `License` | `open`, `private`, `unknown` | `unknown` counts as `private`; combining takes the strictest |
+| `Level`, `StepStatus`, `Reaction` | Values of a verdict, a step, and a fallback | Closed sets; a new value is a contract change |
 | `ReviewItem`, `Case`, `OptimizePlan` | Inputs of adapters | Shared because adapters never import modules |
 
 **Head kinds.** N items, K keypoints, C classes, T steps.
@@ -69,18 +73,26 @@ Every error that crosses a module boundary derives from `VisionArchError`. Types
 - Files declare `schema_version`. An unknown version raises `InvalidInputError`; values are never guessed.
 - `shared/funcs/serialize.py` gives every shared type a neutral JSON form, a way back, and a content hash.
 
+**State file of model building** (`LifecycleState`, written by `apps/lifecycle` after every stage):
+
+| Field | Content |
+|-------|---------|
+| `stage` | Next stage: `label`, `wait_labels`, `train`, `wait_training`, `optimize`, `evaluate`, `wait_approval`; or the end: `released`, `rejected` |
+| `ticket` | Open request to the labelling tool or the training service; empty if none |
+| `dataset`, `exported`, `candidate`, `report` | `DatasetVersion`, two `ModelArtifact`s, `EvaluationReport`; null until they exist |
+| `verdicts` | Results of the rights check, job check, parity, and gate |
+
 ## 5. All modules
-- No environment variables, no file or network access, no global state. Dependencies arrive as ports.
+- Layers, imports, I/O, and environment access: [`AGENTS.md`](../../../AGENTS.md) §1 and §2.
 - Ports are structural (`Protocol`). Identifiers in ports are read-only properties, so a plain attribute satisfies them.
 - Logging uses the standard `logging`; modules never configure handlers.
 - What went wrong without stopping is returned as a `Verdict`. `execution` counts verdicts through `MetricsPort`, so no
   other module needs a metrics interface.
 
 ## 6. Configuration and project parts **[new]**
-- `apps/` reads the configuration, builds adapters and parts, and hands them to the modules. No module reads configuration.
 - Every replaceable part has the same form: `type` selects it, `params` configures it. Unknown keys and types are errors.
 - `type` is a name known to the framework, or `<module>:<Name>` inside the package of the active project. Project rules,
-  analyzers, codecs, metrics, and adapters enter only this way; the framework never imports a project by itself.
+  analyzers, codecs, metrics, and adapters enter only this way.
 - A configuration selects code that runs, so it is trusted like code. Configurations from strangers are not loaded.
 - A model definition and its training settings stand in one experiment file, in the sections `model` and `train`.
 

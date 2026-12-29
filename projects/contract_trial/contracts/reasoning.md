@@ -124,7 +124,7 @@
 - **Out:** running neural networks (`inference`), limiting actions (`safety`), project-specific measurements (project).
 
 ## 2. Dependencies
-`numpy`, `scipy`, and `shared/`. Trackers from Supervision or Roboflow fit behind `AnalyzerPort`. A policy or world model that is a neural network is an adapter around a `Predictor`.
+`numpy`, `scipy`, and `shared/`. Trackers from Supervision or Roboflow fit behind `AnalyzerPort`. A policy or world model that is a neural network is put together by the app: it wraps `inference.predict` in a small object that fits the port, because an adapter may not import a module.
 
 ## 3. Behaviour
 | Function | Guarantee |

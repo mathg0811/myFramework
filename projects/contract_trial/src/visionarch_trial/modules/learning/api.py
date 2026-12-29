@@ -15,6 +15,7 @@ from visionarch_trial.modules.learning._ports import (
     TrackerPort,
 )
 from visionarch_trial.shared.errors import InvalidInputError
+from visionarch_trial.shared.funcs.rights import bound_to_this_machine, strictest
 from visionarch_trial.shared.funcs.serialize import content_sha256, to_document
 from visionarch_trial.shared.types import (
     DatasetVersion,
@@ -104,14 +105,28 @@ def train(
         environment=job.environment,
         inputs=(f"{job.train.dataset.name}@{job.train.dataset.version}",),
     )
-    return ModelArtifact(job.model.name, digest[:12], job.model, "torch", "fp32", (file,), run)
+    samples = job.train.dataset.samples
+    licenses = [sample.license for sample in samples]
+    if job.model.weights is not None:
+        licenses.append(job.model.weights_license)
+    return ModelArtifact(
+        name=job.model.name,
+        version=digest[:12],
+        spec=job.model,
+        format="torch",
+        precision="fp32",
+        files=(file,),
+        run=run,
+        license=strictest(licenses),
+        license_notes=tuple(sorted({s.rights_note for s in samples if s.rights_note})),
+    )
 
 
 def submit(job: TrainingJob, remote: RemoteTrainerPort) -> str:
     """Send the job to a training service. Refuses data that may not leave this machine."""
     _require_valid(job)
-    if blocked := [s.sample_id for s in job.train.dataset.samples if not s.remote_allowed]:
-        raise InvalidInputError(f"samples may not leave this machine: {blocked}")
+    if blocked := bound_to_this_machine(job.train.dataset.samples):
+        raise InvalidInputError(f"samples may not leave this machine: {list(blocked)}")
     return remote.submit(to_document(job))
 
 

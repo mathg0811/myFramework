@@ -27,9 +27,9 @@ reason in [`DECISIONS.md`](DECISIONS.md).
 ## 2. Engineering Rules
 | ID | Rule |
 |----|------|
-| **ER-1** | **Docs first.** A new or changed contract is written in `ARCHITECTURE.md` (or an ADR) before or in the same PR as the code, together with its contract tests. |
-| **ER-2** | **Dependency direction.** Imports follow the layers in `ARCHITECTURE.md` §2; siblings never import each other. `visionarch.shared.core` imports only the standard library and numpy. Inference code never imports data-engine or training code (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py` (`core` and `ops`: stdlib + numpy only). |
-| **ER-3** | **Errors come from the taxonomy.** Raise subclasses of `VisionArchError` (`contracts/_shared.md` §2); never a bare `Exception`. |
+| **ER-1** | **Docs first.** A new or changed contract is written in `contracts/` before or in the same PR as the code, together with its contract tests. |
+| **ER-2** | **Dependency direction.** Imports follow `ARCHITECTURE.md` §2, which names the only imports between modules. `shared/` imports only the standard library and numpy. `inference` never imports `learning` or `data` (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py` (`core` and `ops`: stdlib + numpy only). |
+| **ER-3** | **Errors come from the taxonomy.** Raise subclasses of `VisionArchError` ; never a bare `Exception`. |
 | **ER-4** | **Windows compatibility.** Assume `multiprocessing` spawn; use `pathlib`; never hand-parse paths or URIs (`urllib.parse` + `url2pathname` for `file:` URIs); make CUDA DLL search paths explicit; prefer Python tooling over shell scripts. |
 | **ER-5** | **Incremental delivery.** Skeleton → contracts → fake implementation → real implementation. One PR = one concern. |
 | **ER-6** | **Vectorize hot paths.** Per-frame and per-detection work uses numpy on whole arrays; Python loops over detections or keypoints hold the GIL and block other threads. |

@@ -129,3 +129,13 @@ def test_failed_gate_cannot_be_approved() -> None:
     with pytest.raises(InvalidInputError):
         approve(from_document(LifecycleState, world.saved[-1]), world.parts, world.save)
     assert not world.released
+
+
+def test_data_that_may_not_leave_ends_the_flow_before_anything_is_sent() -> None:
+    cloud = Cloud()
+    world = World(cloud)
+    kept = tuple(replace(sample, remote_allowed=False) for sample in world.plan.samples)
+    world.plan = replace(world.plan, samples=kept)
+    world.command()
+    assert world.command() is Stage.REJECTED
+    assert not cloud.documents

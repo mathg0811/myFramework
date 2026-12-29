@@ -145,7 +145,7 @@
 - **Out:** inference at run time, quantization, metrics of record (`evaluation`), downloading weights (adapter).
 
 ## 2. Dependencies
-`shared/` and **PyTorch with its ecosystem** (Tier 3: this module is the only owner; optional extra). No PyTorch type appears in this contract. Candidates: torchvision, timm, Transformers, Lightning or Accelerate inside; MLflow or W&B (`TrackerPort`); a cloud training service (`RemoteTrainerPort`).
+`shared/` and **PyTorch with its ecosystem** (Tier 3: the only owner among the modules; optional extra. Native PyTorch inference is a separate Tier 4 runtime adapter). No PyTorch type appears in this contract. Candidates: torchvision, timm, Transformers, Lightning or Accelerate inside; MLflow or W&B (`TrackerPort`); a cloud training service (`RemoteTrainerPort`).
 
 ## 3. Behaviour
 | Function | Guarantee |
@@ -154,6 +154,8 @@
 | `train` | A finished `ModelArtifact` of format `torch`. `resume_from` continues from a checkpoint |
 | `submit`, `collect` | Sends the job as a JSON document; the remote side rebuilds the identical job. `None` until it is finished |
 | `export` | A new artifact in another format with the same `ModelSpec`. Conversion needs PyTorch, therefore it belongs here |
+
+The artifact carries the strictest licence of its samples and pretrained weights.
 
 **Model and training are separate parts of one job.** `ModelSpec` travels with the artifact; `TrainSpec` stays behind.
 `loss_weights` has one entry per trained head. An external backbone with own heads, a multi-head model, and a world model
@@ -176,3 +178,4 @@ differ only in `ModelSpec`. `params` belong to the selected implementation, whic
 - remote side rebuilds the identical job from the document
 - data that may not leave is never submitted
 - check job names every problem and corrupt checkpoint is reported
+- artifact carries the strictest rights

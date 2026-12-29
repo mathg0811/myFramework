@@ -9,6 +9,7 @@ from visionarch_trial.modules.safety import FallbackPlan
 from visionarch_trial.shared.types import (
     FileRef,
     HeadSpec,
+    License,
     ModelArtifact,
     ModelSpec,
     Reaction,
@@ -26,7 +27,9 @@ CASCADE = CascadePlan(region_head="person", image_stream="image", max_regions=12
 
 def artifact(name: str, *heads: HeadSpec, fmt: str = "onnx") -> ModelArtifact:
     spec = ModelSpec(name, "fake", IMAGE, heads)
-    return ModelArtifact(name, "1", spec, fmt, "fp32", (FileRef(name, "0" * 64, 1),), RUN)
+    return ModelArtifact(
+        name, "1", spec, fmt, "fp32", (FileRef(name, "0" * 64, 1),), RUN, License.OPEN
+    )
 
 
 def person(*outcomes: object, heads: tuple[str, ...] = ("person",)) -> Predictor:

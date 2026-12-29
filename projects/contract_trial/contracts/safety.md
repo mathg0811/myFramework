@@ -115,7 +115,7 @@
 - **Out:** carrying out reactions (`execution`), estimating uncertainty (`learning`, `inference`).
 
 ## 2. Dependencies
-`numpy` and `shared/`. No adapter. Rules implement `RulePort`: general ones live here, project-specific ones in the project.
+`numpy` and `shared/`. No adapter. Rules implement `RulePort`: general ones live here, project-specific ones in the project. An adapter holds no rules, because `Checked` is a type of this module.
 
 ## 3. Behaviour
 | Function | Guarantee |

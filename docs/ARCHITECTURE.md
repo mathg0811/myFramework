@@ -49,7 +49,7 @@ replaceable parts below them.
 | Module | Responsibility | Main functions |
 |--------|----------------|----------------|
 | [`data`](../projects/contract_trial/contracts/data.md) | Recordings and labels → versioned datasets with known rights | `ingest`, `select_for_review`, `request_labels`, `build_version`, `check_use` |
-| [`learning`](../projects/contract_trial/contracts/learning.md) | Define and train models here or remotely; export. Only owner of PyTorch | `check_job`, `train`, `submit`, `collect`, `export` |
+| [`learning`](../projects/contract_trial/contracts/learning.md) | Define and train models here or remotely; export. The only module that uses PyTorch (native PyTorch inference is an adapter) | `check_job`, `train`, `submit`, `collect`, `export` |
 | [`optimization`](../projects/contract_trial/contracts/optimization.md) | Make an exported model smaller or faster; prove equal results | `optimize`, `check_parity` |
 | [`evaluation`](../projects/contract_trial/contracts/evaluation.md) | Accuracy, latency, and the gate for a replacement | `pair_cases`, `evaluate`, `benchmark`, `gate` |
 | [`inference`](../projects/contract_trial/contracts/inference.md) | Run finished models: single, cascade, ensemble | `predict`, `cascade`, `combine` |
@@ -80,9 +80,9 @@ They meet at one point: a run configuration names a released model, for example 
 
 ```text
   recordings ─▶ ingest ─▶ LABEL ─▶ WAIT_LABELS ─▶ TRAIN ─▶ WAIT_TRAINING ─▶ OPTIMIZE ─▶ EVALUATE ─┬▶ REJECTED
-                  ▲       choose      person        build      remote          export,     parity,  │
-                  │       steps       labels        dataset,   machine         compress    accuracy,└▶ WAIT_APPROVAL
-                  │                                 train      trains                      gate           │ person
+                  ▲       choose      person        build      remote          compress    parity,  │
+                  │       steps       labels        dataset,   machine,                    accuracy,└▶ WAIT_APPROVAL
+                  │                                 train,     export                      gate           │ person
                   │                                                                                       ▼
                   └───────────── steps worth labelling, from runs of the released model ◀───────────── RELEASED
 ```
@@ -91,7 +91,7 @@ They meet at one point: a run configuration names a released model, for example 
 |-------|-------|-----------|
 | `label` | `data.select_for_review`, `data.request_labels` | — |
 | `wait_labels` | `data.collect_labels`, `data.build_version` | A person in the labelling tool |
-| `train` | `learning.train` here, or `learning.submit` | — |
+| `train` | `data.check_use`, `learning.check_job`; then `learning.train` and `learning.export` here, or `learning.submit` | — |
 | `wait_training` | `learning.collect`, `learning.export` | The training service; skipped for local training |
 | `optimize` | `optimization.optimize` | — |
 | `evaluate` | `inference.predict`, `optimization.check_parity`, `evaluation.evaluate`, `evaluation.gate` | — |
@@ -101,7 +101,10 @@ They meet at one point: a run configuration names a released model, for example 
   whose ticket is saved is not submitted again. A crash repeats at most the stage that was running; a crash between
   sending a request and saving its ticket can therefore send it twice.
 - A scheduler such as cron or CI may repeat the command; it needs no knowledge of the stages.
-- Each stage can also be run alone, for example only `evaluate` for an existing model.
+- Forbidden data or a wrong job ends in `rejected` before anything is trained or sent. Releasing means use inside the own
+  systems; publishing a model outside also needs `license = open` on the artifact.
+- Work that is not one of these stages has its own command: `visionarch ingest` takes in recordings (`data.ingest`),
+  `visionarch evaluate` measures the accuracy of an existing model, and `visionarch bench` its latency.
 - **No workflow engine for now.** One line of stages for one machine and one remote service does not need Airflow or Prefect.
   Reconsider when several experiments must run in parallel; the stage functions stay the same.
 
@@ -145,6 +148,7 @@ robot has been connected to the new structure yet.
 src/visionarch/
   apps/
     run/  serve/  lifecycle/       main.py (command), config.py (read and check), flow.py (order)
+    ingest/  measure/              single commands: ingest; evaluate and bench
     assembly.py                    configuration entry → part
   modules/<module>/                api.py, _ports.py, _funcs/
   adapters/<library or service>/   for example onnxruntime, opencv, mlflow, cvat, ros2

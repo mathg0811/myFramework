@@ -273,6 +273,14 @@ class FileRef:
     size_bytes: int
 
 
+class License(StrEnum):
+    """Rights to data and weights; UNKNOWN is treated as PRIVATE."""
+
+    OPEN = "open"
+    PRIVATE = "private"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True, slots=True)
 class StreamSpec:
     """What a model needs from one stream."""
@@ -301,15 +309,8 @@ class ModelSpec:
     inputs: tuple[StreamSpec, ...]
     heads: tuple[HeadSpec, ...]
     weights: FileRef | None = None
+    weights_license: License = License.UNKNOWN
     params: Params = field(default_factory=dict)
-
-
-class License(StrEnum):
-    """Data tier; UNKNOWN is treated as PRIVATE."""
-
-    OPEN = "open"
-    PRIVATE = "private"
-    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True, slots=True)
@@ -369,6 +370,8 @@ class ModelArtifact:
     precision: str  # "fp32", "fp16", "int8"
     files: tuple[FileRef, ...]
     run: RunRecord
+    license: License  # the strictest of its data and its pretrained weights
+    license_notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

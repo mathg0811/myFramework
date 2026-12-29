@@ -10,6 +10,7 @@ from enum import StrEnum
 
 from visionarch_trial.modules.data._ports import LabelToolPort, StorePort
 from visionarch_trial.shared.errors import InvalidInputError
+from visionarch_trial.shared.funcs.rights import bound_to_this_machine
 from visionarch_trial.shared.types import (
     DatasetVersion,
     Label,
@@ -147,16 +148,12 @@ def build_version(
 
 def check_use(dataset: DatasetVersion, purpose: Purpose) -> tuple[Verdict, ...]:
     """One REJECT per sample whose rights forbid the purpose."""
-    verdicts = []
-    for sample in dataset.samples:
-        forbidden = {
-            Purpose.TRAIN: False,
-            Purpose.TRAIN_REMOTE: not sample.remote_allowed,
-            Purpose.PUBLISH_DATA: sample.license is not License.OPEN,
-            Purpose.PUBLISH_MODEL: sample.license is not License.OPEN,
-        }[purpose]
-        if forbidden:
-            verdicts.append(
-                Verdict(Level.REJECT, "data_rights", sample.sample_id, f"not allowed: {purpose}")
-            )
-    return tuple(verdicts)
+    blocked: tuple[str, ...] = ()
+    if purpose is Purpose.TRAIN_REMOTE:
+        blocked = bound_to_this_machine(dataset.samples)
+    elif purpose in {Purpose.PUBLISH_DATA, Purpose.PUBLISH_MODEL}:
+        blocked = tuple(s.sample_id for s in dataset.samples if s.license is not License.OPEN)
+    return tuple(
+        Verdict(Level.REJECT, "data_rights", sample_id, f"not allowed: {purpose}")
+        for sample_id in blocked
+    )
