@@ -14,7 +14,7 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from visionarch.core.errors import ConfigError
+from visionarch.shared.core.errors import ConfigError
 from visionarch_data.contracts import (
     SPLITS,
     AnnotationSet,

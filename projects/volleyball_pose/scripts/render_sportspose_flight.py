@@ -32,8 +32,8 @@ import itertools
 from eval_sportspose_flights import gt_flights, load_pickle, project, undistort, world_camera
 from eval_sportspose_rtmpose import run_flights
 
-from visionarch.core.skeletons import COCO17
-from visionarch.ops.kinematics import centre_of_mass
+from visionarch.shared.core.skeletons import COCO17
+from visionarch.shared.ops.kinematics import centre_of_mass
 
 _LEFT, _RIGHT, _CENTRE = (0, 140, 255), (255, 120, 0), (80, 200, 80)
 _ROTATE = {1: cv2.ROTATE_90_CLOCKWISE, 2: cv2.ROTATE_180, 3: cv2.ROTATE_90_COUNTERCLOCKWISE}

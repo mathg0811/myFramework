@@ -7,10 +7,12 @@ from typing import Any
 
 import pytest
 
-from visionarch.core import SourceError
-from visionarch.io.sources import video_file
-from visionarch.io.sources.video_file import VideoFileSource
-from visionarch.telemetry.memory import InMemoryMetrics
+from visionarch.adapters.io.sources import video_file
+from visionarch.adapters.io.sources.video_file import VideoFileSource
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.shared.core import SourceError
+
+pytestmark = pytest.mark.unit
 
 FPS = 25.0
 FRAME = 1 / FPS

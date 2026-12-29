@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from visionarch.core.skeletons import COCO17
+from visionarch.shared.core.skeletons import COCO17
 
 F32 = NDArray[np.float32]
 _K = COCO17.keypoints

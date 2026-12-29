@@ -18,7 +18,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from visionarch.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.contracts.events import EVENT_TYPES, EventLabels
 
 _RANGE = re.compile(r"bytes=(\d*)-(\d*)$")

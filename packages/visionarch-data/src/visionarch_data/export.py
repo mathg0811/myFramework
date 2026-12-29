@@ -16,8 +16,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from visionarch.core.errors import ConfigError
-from visionarch.core.skeletons import SKELETONS
+from visionarch.shared.core.errors import ConfigError
+from visionarch.shared.core.skeletons import SKELETONS
 from visionarch_data.contracts import (
     SPLITS,
     AnnotationSet,

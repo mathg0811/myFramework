@@ -49,7 +49,10 @@ uv sync --extra cpu     # + CPU inference runtime
 uv sync --extra gpu     # + CUDA inference runtime (Windows / Linux with an NVIDIA GPU)
 
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports
-uv run pytest           # CPU tests; `uv run pytest -m gpu` on a GPU machine
+uv run python -m tests.architecture                                          # architecture gates
+uv run python -m tests.architecture.check_merge_policy --base origin/dev     # after committing
+uv run pytest           # CPU tests (needs `--extra cpu`); `uv run pytest -m "gpu or model"` on a GPU machine
+uv run python -m tests.architecture.ci_pytest tests/unit/ -m unit            # one layer, zero skips
 
 uv run visionarch bench run <config> --label <name>      # JSON + Markdown report in outputs/bench/
 uv run visionarch bench compare <a.json> <b.json> ...    # side-by-side Markdown table

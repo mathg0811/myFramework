@@ -6,6 +6,13 @@ under **Changed**. Each release closes a milestone of [`docs/ROADMAP.md`](docs/R
 
 ## [Unreleased] — M2 Baseline Inference
 
+### Changed
+- **Breaking: import paths.** `src/visionarch/` is split into four layers (D-058): `visionarch.core` and `ops` moved to
+  `visionarch.shared`; `runtime`, `io`, and `telemetry` to `visionarch.adapters`; `tasks`, `guardrails`, `analysis`,
+  `evaluation`, and `pipeline` to `visionarch.modules`; `cli`, `config`, `bench`, and `testing` to `visionarch.apps`;
+  `visionarch.pipeline.build` to `visionarch.apps.build`. `visionarch.__version__` is now
+  `visionarch.apps.version.__version__`. The `visionarch` command, config files, and behavior are unchanged.
+
 ## [0.1.0] — 2026-11-30 · M1 Core Skeleton
 
 First runnable framework: a YAML config assembles a threaded pipeline that reads video or synthetic frames,

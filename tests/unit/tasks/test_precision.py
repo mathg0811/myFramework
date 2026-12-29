@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
 
-from visionarch.tasks.common.precision import precision_tag
+from visionarch.modules.tasks.common.precision import precision_tag
+
+pytestmark = pytest.mark.unit
 
 
 @pytest.mark.parametrize(

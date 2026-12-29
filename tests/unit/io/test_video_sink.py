@@ -7,7 +7,8 @@ import cv2
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.adapters.io.sinks.video import VideoSink
+from visionarch.shared.core import (
     ConfigError,
     ContractViolation,
     DetectionsResult,
@@ -19,7 +20,8 @@ from visionarch.core import (
     Verdict,
     VerdictLevel,
 )
-from visionarch.io.sinks.video import VideoSink
+
+pytestmark = pytest.mark.unit
 
 H, W, K = 120, 160, 17
 

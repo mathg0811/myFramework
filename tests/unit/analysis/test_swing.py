@@ -7,8 +7,9 @@ import math
 import numpy as np
 import pytest
 
-from visionarch.analysis.swing import ArmSwing
-from visionarch.core import (
+from visionarch.apps.testing import STANDING_COCO17, image_observation
+from visionarch.modules.analysis.swing import ArmSwing
+from visionarch.shared.core import (
     AnalysisInput,
     ConfigError,
     ContractViolation,
@@ -17,8 +18,9 @@ from visionarch.core import (
     KeypointsResult,
     TracksResult,
 )
-from visionarch.ops.geometry import Camera
-from visionarch.testing import STANDING_COCO17, image_observation
+from visionarch.shared.ops.geometry import Camera
+
+pytestmark = pytest.mark.unit
 
 FPS = 100.0
 SHOULDER, ELBOW, WRIST = 6, 8, 10  # right arm

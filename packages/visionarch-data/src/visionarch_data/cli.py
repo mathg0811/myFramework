@@ -33,8 +33,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
-from visionarch.core.errors import ConfigError, ContractViolation
-from visionarch.io.data_paths import DATA_ENV
+from visionarch.adapters.io.data_paths import DATA_ENV
+from visionarch.shared.core.errors import ConfigError, ContractViolation
 from visionarch_data.calibrate import calibrate_from_labels
 from visionarch_data.contracts.events import EventLabels
 from visionarch_data.curate import SplitPolicy, curate

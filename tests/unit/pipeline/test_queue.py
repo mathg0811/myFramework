@@ -4,9 +4,11 @@ import threading
 
 import pytest
 
-from visionarch.core import ConfigError
-from visionarch.pipeline.queue import END_OF_STREAM, BoundedQueue, QueuePolicy
-from visionarch.telemetry.memory import InMemoryMetrics
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.modules.pipeline.queue import END_OF_STREAM, BoundedQueue, QueuePolicy
+from visionarch.shared.core import ConfigError
+
+pytestmark = pytest.mark.unit
 
 
 def _queue(

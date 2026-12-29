@@ -6,7 +6,8 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from visionarch.core import (
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.shared.core import (
     NULL_METRICS,
     ActionResult,
     BackendConfig,
@@ -27,7 +28,8 @@ from visionarch.core import (
     require_action_shields,
     worst,
 )
-from visionarch.telemetry.memory import InMemoryMetrics
+
+pytestmark = pytest.mark.unit
 
 
 class TestImageTransform:
@@ -155,7 +157,7 @@ class TestMetrics:
 
 
 def test_ensure_finite() -> None:
-    from visionarch.core import NumericalInstability, ensure_finite
+    from visionarch.shared.core import NumericalInstability, ensure_finite
 
     ensure_finite({"a": np.zeros(3, np.float32), "ids": np.array([1, 2])})
     with pytest.raises(NumericalInstability, match="'a'"):

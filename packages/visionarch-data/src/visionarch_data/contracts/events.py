@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from visionarch.core.errors import ContractViolation
+from visionarch.shared.core.errors import ContractViolation
 
 EVENT_TYPES: tuple[str, ...] = ("takeoff", "contact", "landing")
 """Event vocabulary of the labelling tool, in the order they happen within one attack."""

@@ -19,10 +19,10 @@ from pathlib import Path
 
 import numpy as np
 
-from visionarch.analysis.flight import FlightPhases
-from visionarch.core import AnalysisInput, Event, EventsResult, result_from_dict
-from visionarch.telemetry.memory import InMemoryMetrics
-from visionarch.testing import image_observation
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.testing import image_observation
+from visionarch.modules.analysis.flight import FlightPhases
+from visionarch.shared.core import AnalysisInput, Event, EventsResult, result_from_dict
 
 PLAUSIBLE_SCALE = 0.3  # gravity scale within ±30 % of the stature scale
 PLAUSIBLE_RESIDUAL_PX = 5.0  # CoM follows the parabola

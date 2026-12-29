@@ -55,15 +55,15 @@ from eval_sportspose_flights import (
     world_camera,
 )
 
-from visionarch.analysis.flight import FlightPhases
-from visionarch.config.assemble import BUILTIN_PLUGINS, build_model, import_plugins
-from visionarch.config.loader import load_config
-from visionarch.core import AnalysisInput, Event, KeypointsResult, TracksResult
-from visionarch.core.model import TaskModel
-from visionarch.core.observation import Image, Observation
-from visionarch.core.types import Timestamp
-from visionarch.ops.geometry import Camera, G
-from visionarch.telemetry.memory import InMemoryMetrics
+from visionarch.adapters.telemetry.memory import InMemoryMetrics
+from visionarch.apps.config.assemble import BUILTIN_PLUGINS, build_model, import_plugins
+from visionarch.apps.config.loader import load_config
+from visionarch.modules.analysis.flight import FlightPhases
+from visionarch.shared.core import AnalysisInput, Event, KeypointsResult, TracksResult
+from visionarch.shared.core.model import TaskModel
+from visionarch.shared.core.observation import Image, Observation
+from visionarch.shared.core.types import Timestamp
+from visionarch.shared.ops.geometry import Camera, G
 
 JOINT_GROUPS = {
     "all": list(range(17)),

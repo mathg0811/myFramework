@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from visionarch.analysis.flight import FlightPhases
-from visionarch.core.errors import ConfigError
-from visionarch.ops.geometry import Camera
+from visionarch.modules.analysis.flight import FlightPhases
+from visionarch.shared.core.errors import ConfigError
+from visionarch.shared.ops.geometry import Camera
 from visionarch_data.calibrate import calibrate_from_labels
 from visionarch_data.cli import main
 from visionarch_data.contracts.events import CourtPoint, EventLabels

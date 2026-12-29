@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from visionarch.core.errors import ConfigError
+from visionarch.shared.core.errors import ConfigError
 from visionarch_data.contracts.review import FrameSignals, ReviewItem, ReviewQueue
 
 # Verdict levels of the pipeline, plus the teacher-run signals of pseudo_label ("<output>:missing",

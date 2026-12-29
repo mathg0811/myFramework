@@ -41,12 +41,12 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from visionarch.analysis.flight import FlightPhases
-from visionarch.core import AnalysisInput, Event, KeypointsResult, TracksResult
-from visionarch.core.observation import Image, Observation
-from visionarch.core.types import Timestamp
-from visionarch.ops.geometry import Camera, G
-from visionarch.ops.kinematics import centre_of_mass
+from visionarch.modules.analysis.flight import FlightPhases
+from visionarch.shared.core import AnalysisInput, Event, KeypointsResult, TracksResult
+from visionarch.shared.core.observation import Image, Observation
+from visionarch.shared.core.types import Timestamp
+from visionarch.shared.ops.geometry import Camera, G
+from visionarch.shared.ops.kinematics import centre_of_mass
 
 _NUMPY_ONLY = {
     ("numpy.core.multiarray", "_reconstruct"),

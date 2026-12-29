@@ -14,13 +14,13 @@ from pathlib import Path
 
 import numpy as np
 
-from visionarch.config.loader import load_config, with_source
-from visionarch.core.errors import ConfigError, ContractViolation
-from visionarch.core.guard import VerdictLevel
-from visionarch.core.io import ResultRecord
-from visionarch.core.results import KeypointsResult
-from visionarch.io.data_paths import DATA_SCHEME
-from visionarch.pipeline.build import build_runner
+from visionarch.adapters.io.data_paths import DATA_SCHEME
+from visionarch.apps.build import build_runner
+from visionarch.apps.config.loader import load_config, with_source
+from visionarch.shared.core.errors import ConfigError, ContractViolation
+from visionarch.shared.core.guard import VerdictLevel
+from visionarch.shared.core.io import ResultRecord
+from visionarch.shared.core.results import KeypointsResult
 from visionarch_data.contracts import (
     AnnotationSet,
     ClipEntry,
