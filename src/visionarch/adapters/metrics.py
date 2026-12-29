@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+from collections import deque
 from collections.abc import Mapping
 from typing import Any
 
@@ -12,6 +13,8 @@ from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
 
 from visionarch.shared.types import Case, Head
+
+KEPT_DURATIONS = 10_000
 
 
 class CocoBoxes:
@@ -92,11 +95,11 @@ class ClassAccuracy:
 
 
 class RunMetrics:
-    """Counters and durations of one run, in memory."""
+    """Counters, and the latest durations of a run; memory stays bounded in a long one."""
 
     def __init__(self) -> None:
         self.counts: dict[str, int] = {}
-        self.seconds: dict[str, list[float]] = {}
+        self.seconds: dict[str, deque[float]] = {}
 
     def count(self, name: str, labels: Mapping[str, str]) -> None:
         """Add one under ``name{label=value}``."""
@@ -106,7 +109,7 @@ class RunMetrics:
 
     def time(self, name: str, seconds: float) -> None:
         """Keep a duration."""
-        self.seconds.setdefault(name, []).append(seconds)
+        self.seconds.setdefault(name, deque(maxlen=KEPT_DURATIONS)).append(seconds)
 
     def summary(self) -> dict[str, object]:
         """Counts, and median and 99th percentile of the durations in milliseconds."""

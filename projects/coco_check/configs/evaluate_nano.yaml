@@ -1,0 +1,8 @@
+schema_version: 1
+machine: {root: runs/coco, threads: 4}
+predict: {type: model, params: {model: projects/coco_check/configs/yolox_nano.yaml}}
+dataset: coco-val2017
+samples: runs/coco/all/samples.json
+labels: runs/coco/all/labels.json
+metrics: [{type: coco_boxes, params: {head: object}}]
+report: runs/coco/yolox_nano-report.json

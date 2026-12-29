@@ -37,6 +37,8 @@ class OrtRuntime:
             ort.preload_dlls()  # CUDA libraries from the wheels of the gpu extra (Windows)
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
+        # Waiting threads of one model would otherwise take the processor from the next model.
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         try:
             self._session = ort.InferenceSession(str(path), options, providers=[provider])
         except Exception as error:  # the library has no common base class of its own

@@ -1,0 +1,34 @@
+schema_version: 1
+project: shapes_demo
+machine: {root: runs/shapes, threads: 4}
+data:
+  name: shapes_b
+  version: "1b"
+  samples: runs/shapes/raw/dataset/samples.json
+  labels: [runs/shapes/raw/truth.json]
+  shares: {train: 0.6, val: 0.15, test: 0.25}
+model:
+  name: shapes_b
+  backbone: tiny_conv
+  inputs: [{name: image, kind: image, shape: [96, 160, 3]}]
+  heads:
+    - {name: shape, kind: boxes, labels: [circle, square, triangle]}
+    - {name: light, kind: classes, labels: [bright, dark]}
+  params: {backbone: {width: 24}}
+train:
+  loss_weights: {shape: 1.0, light: 0.2}
+  epochs: 16
+  seed: 1
+  params: {lr: 0.003, batch_size: 16}
+optimize: {precision: fp16, format: onnx}
+check:
+  metrics:
+    - {type: coco_boxes, params: {head: shape}}
+    - {type: class_accuracy, params: {head: light}}
+  # Boxes are not compared one by one: a box at the score threshold appears in only one of two
+  # equally good models, so their count differs. The accuracy limits below judge the final file.
+  tolerances: {light.score: 0.02}
+  limits:
+    - {metric: coverage, higher_is_better: true, bound: 1.0}
+    - {metric: shape/ap50, higher_is_better: true, bound: 0.9}
+    - {metric: light/accuracy, higher_is_better: true, bound: 0.95}

@@ -289,3 +289,18 @@ def test_coco_annotations_become_samples_and_labels(write: Write) -> None:
     (label,) = read_document(tuple[Label, ...], Path("data/labels.json"))
     assert label.value.arrays["xyxy_px"].tolist() == [[16, 8, 24, 16]]
     assert (label.value.arrays["class_id"].tolist(), label.value.arrays["crowd"][0]) == ([1], 1)
+
+
+@pytest.mark.integration
+def test_int8_is_calibrated_with_samples_outside_the_test_split(
+    write: Write, without_torch: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ingest(write)
+    content = build_config()
+    content["optimize"] = {"precision": "int8", "format": "onnx"}
+    config = write("build.yaml", content)
+    main(["build", config])
+    answer_labels()
+    capsys.readouterr()
+    assert main(["build", config]) == 0
+    assert json.loads(capsys.readouterr().out)["stage"] == "wait_approval"

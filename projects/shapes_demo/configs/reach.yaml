@@ -1,0 +1,25 @@
+# Scenario C: closed loop with a simulator, a world model, and the shield.
+# The state files name the candidates of the two builds. After approval, write shapes@1 instead.
+schema_version: 1
+project: shapes_demo
+machine: {root: runs/shapes, threads: 4}
+source: {type: "shapes_demo.reach:ReachSim", params: {frames: 250, dark_frames: [120, 135]}}
+predict: {type: model, params: {model: runs/shapes/shapes-1-state.json}}
+heads: [shape, light]
+analyzers:
+  - {type: iou_tracker, params: {head: shape}}
+rules:
+  - {type: "shapes_demo.rules:UsableImage", params: {min_std: 4.0}}
+control:
+  policy: {type: "shapes_demo.reach:FollowPolicy", params: {shape: circle}}
+  space:
+    name: table
+    names: [x, y]
+    units: [m, m]
+    low: [0.05, 0.05]
+    high: [0.75, 0.43]
+    max_rate_per_s: [0.5, 0.5]
+fallback: {max_attempts: 1, on_transient: miss, on_invalid_output: miss, on_unavailable: stop}
+sinks:
+  - {type: jsonl, params: {path: runs/shapes/out/reach.jsonl}}
+report: runs/shapes/out/reach-report.json

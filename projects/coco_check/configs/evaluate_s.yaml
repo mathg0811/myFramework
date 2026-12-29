@@ -1,0 +1,8 @@
+schema_version: 1
+machine: {root: runs/coco, threads: 4}
+predict: {type: model, params: {model: projects/coco_check/configs/yolox_s.yaml}}
+dataset: coco-val2017-first500
+samples: runs/coco/first500/samples.json
+labels: runs/coco/first500/labels.json
+metrics: [{type: coco_boxes, params: {head: object}}]
+report: runs/coco/yolox_s-report.json

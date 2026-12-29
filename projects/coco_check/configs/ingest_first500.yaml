@@ -1,0 +1,13 @@
+schema_version: 1
+machine: {root: runs/coco}
+output: runs/coco/first500
+license: private
+rights_note: COCO val2017; rights of the images stay with their Flickr authors
+importer:
+  type: coco
+  params:
+    annotations: runs/coco/raw/annotations/instances_val2017.json
+    images: runs/coco/raw/val2017
+    head: object
+    origin: "human:coco"
+    limit: 500

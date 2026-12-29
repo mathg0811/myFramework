@@ -1,0 +1,10 @@
+# The same steps behind HTTP: POST an image to /v1/steps/<source_id>.
+schema_version: 1
+project: shapes_demo
+machine: {root: runs/shapes, threads: 4}
+predict: {type: model, params: {model: runs/shapes/shapes-1-state.json}}
+heads: [shape, light]
+analyzers:
+  - {type: iou_tracker, params: {head: shape}}
+fallback: {max_attempts: 1, on_transient: miss, on_invalid_output: miss, on_unavailable: stop}
+timeout_s: 1.0

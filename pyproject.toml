@@ -115,6 +115,7 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
 "packages/*/tests/**" = ["D"]
+"projects/*/tests/**" = ["D"]
 # Vendored from sw-arch-agent-harness v0.3.0; kept close to upstream so updates stay diffable (D-057).
 "tests/architecture/_checks.py" = ["D", "SIM102", "RUF007"]
 "tests/architecture/_contract_checks.py" = ["D", "SIM102"]
@@ -162,6 +163,7 @@ platform = "linux"
 files = [
     "src", "tests", "packages/visionarch-data/src", "packages/visionarch-data/tests",
     "packages/visionarch-train/src", "packages/visionarch-train/tests",
+    "projects/shapes_demo/src", "projects/shapes_demo/tests",
 ]
 strict = true
 warn_unreachable = true
@@ -188,8 +190,8 @@ disable_error_code = ["misc", "untyped-decorator"]
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests"]
-pythonpath = ["."]  # tests import `tests.architecture` and `tests.cli_helpers`
+testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests", "projects/shapes_demo/tests"]
+pythonpath = [".", "projects/shapes_demo/src"]  # tests import `tests.architecture` and `tests.cli_helpers`
 addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu and not hil and not train"]
 markers = [
     "unit: isolated function- and class-level tests",

@@ -1,0 +1,15 @@
+# Scenario A: analysis of a recorded video.
+# The state files name the candidates of the two builds. After approval, write shapes@1 instead.
+schema_version: 1
+project: shapes_demo
+machine: {root: runs/shapes, threads: 4}
+source: {type: video_file, params: {path: runs/shapes/unseen/video000.mp4}}
+predict: {type: model, params: {model: runs/shapes/shapes-1-state.json}}
+heads: [shape, light]
+analyzers:
+  - {type: iou_tracker, params: {head: shape, iou: 0.3, max_gap_s: 0.3}}
+fallback: {max_attempts: 2, on_transient: hold, hold_max_age_s: 0.2, on_invalid_output: miss, on_unavailable: stop}
+sinks:
+  - {type: jsonl, params: {path: runs/shapes/out/video.jsonl}}
+  - {type: overlay, params: {path: runs/shapes/out/video.mp4}}
+report: runs/shapes/out/video-report.json

@@ -44,6 +44,7 @@ from visionarch.shared.types import (
     Label,
     Level,
     ModelArtifact,
+    Observation,
     OptimizePlan,
     Prediction,
     ReviewItem,
@@ -52,6 +53,7 @@ from visionarch.shared.types import (
 )
 
 T = TypeVar("T")
+CALIBRATION_SAMPLES = 64
 
 
 class Stage(StrEnum):
@@ -168,9 +170,21 @@ def _export(
     return replace(state, stage=Stage.OPTIMIZE, ticket="", exported=exported)
 
 
+def _typical_inputs(
+    dataset: DatasetVersion, plan: LifecyclePlan, parts: LifecycleParts
+) -> tuple[Observation, ...]:
+    """First step of every sample outside the test split, up to a limit."""
+    held_out = set(dataset.splits[plan.test_split])
+    chosen = [sample for sample in dataset.samples if sample.sample_id not in held_out]
+    return tuple(next(iter(parts.reader.read(s))) for s in chosen[:CALIBRATION_SAMPLES])
+
+
 def _optimize(state: LifecycleState, plan: LifecyclePlan, parts: LifecycleParts) -> LifecycleState:
     exported = _known(state.exported, "exported model")
-    candidate = optimize(exported, plan.optimize, parts.optimizer)
+    calibration: tuple[Observation, ...] = ()
+    if plan.optimize.precision == "int8":  # only this one needs to see typical inputs
+        calibration = _typical_inputs(_known(state.dataset, "dataset"), plan, parts)
+    candidate = optimize(exported, plan.optimize, parts.optimizer, calibration)
     return replace(state, stage=Stage.EVALUATE, candidate=candidate)
 
 
