@@ -42,6 +42,7 @@ reason in [`DECISIONS.md`](DECISIONS.md).
 | Architecture | `tests/architecture/` | Architecture gates with a frozen baseline ([README](../tests/architecture/README.md)) and the `core` allowlist |
 | Integration | `tests/integration/` | CLI and pipeline with a real source, configuration errors, runtime errors |
 | System, SIL | `tests/system/sil/` | The assembled application on the shipped demo configs, fake models |
+| System, training | `tests/system/train/` | The `learning` module with real PyTorch; its own CI job, excluded by default |
 | System, HIL | `tests/system/hil/` | Tests that need an NVIDIA GPU or fetched model files; the only place where a skip is allowed |
 | Workspace packages | `packages/<name>/tests/` | Tests of `visionarch-data` / `visionarch-train`; one shared root config (no `conftest.py` there: its module name would clash with `tests/conftest.py`) |
 

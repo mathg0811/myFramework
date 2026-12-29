@@ -11,8 +11,8 @@ Owner of the status, exit criteria, and evidence of refactoring phases R0–R3 (
 | :--- | :--- | :--- | :--- | :--- |
 | **R0** | Path A selected, harness v0.3.0 adopted, four-layer layout, green CI baseline | `DONE` | 2026-12-27 | Branch `chore/r0-adopt-arch-harness`; D-057 – D-060 |
 | **R1** | Macro flow and module map + `STATE/LEGACY_INVENTORY.md`, with every `unknown` item answered by a human | `IN PROGRESS` | — | Inventory written; 0 of 21 `unknown` items answered |
-| **R2** | Target architecture and all module contracts, approved by a human; no production code changes | `PLANNED` | — | — |
-| **R3** | Implement all approved contracts in one continuous run (`AGENTS.md` §5); remove temporary overrides; prune `baseline.json` | `PLANNED` | — | — |
+| **R2** | Target architecture and all module contracts, approved by a human; no production code changes | `IN REVIEW` (provisional go-ahead, D-064) | — | — |
+| **R3** | Implement all approved contracts in one continuous run (`AGENTS.md` §5); remove temporary overrides; prune `baseline.json` | `IN PROGRESS` | — | — |
 
 ---
 
@@ -51,16 +51,16 @@ Owner of the status, exit criteria, and evidence of refactoring phases R0–R3 (
 
 ## R2 — Target Architecture & Contract Lock (All Modules, NO Production Code)
 - **Exit Criteria:**
-  - [ ] Error names and time units reconciled with `contracts/_shared.md` (`docs/DECISIONS.md`, Open Questions)
-  - [ ] One `contracts/<m>.md` per module drafted, using the `keep` items and the answers to the `unknown` items as input;
+  - [x] Error names and time units reconciled with `contracts/_shared.md` (`docs/DECISIONS.md`, Open Questions)
+  - [x] One `contracts/<m>.md` per module drafted, using the `keep` items and the answers to the `unknown` items as input;
     existing contracts, architecture, and code are reference only
-  - [ ] Contracts checked against the three design scenarios (video analysis, real-time multi-model, closed-loop robotics)
+  - [x] Contracts checked against the three design scenarios (video analysis, real-time multi-model, closed-loop robotics)
     with fake models outside production code
   - [ ] All contracts approved by a human
 
 ## R3 — Continuous Implementation & Verification (All Approved Modules)
 - **Exit Criteria:**
-  - [ ] Walking skeleton of all modules wired; then every approved contract implemented with its contract tests
+  - [x] Walking skeleton of all modules wired; then every approved contract implemented with its contract tests
   - [ ] Approved `change` items of `STATE/LEGACY_INVENTORY.md` handled
   - [ ] Temporary `ruff` overrides removed; `python -m tests.architecture.baseline --prune` run; zero stale entries with
     `python -m tests.architecture --strict-stale`; all gates passing

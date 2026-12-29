@@ -6,9 +6,12 @@
 > [`ENGINEERING.md`](ENGINEERING.md); what is built when → [`ROADMAP.md`](ROADMAP.md); why it was decided →
 > [`DECISIONS.md`](DECISIONS.md) and `adr/`; runtime AI failures → [`FAILURE_MODES.md`](FAILURE_MODES.md).
 >
-> Status: **TARGET, waiting for the developer's approval** together with the contract drafts in
-> [`projects/contract_trial/contracts/`](../projects/contract_trial/contracts/), which move to `contracts/` on approval.
-> The code in `src/` still has the earlier structure. Its comments that cite `§5.x` mean this file at commit `733f210`.
+> Status: **provisional** (D-064) until the developer merges it. Implemented by the eight modules with a contract, the
+> single files in `adapters/`, and `apps/main.py` with the folders it calls (command `visionarch-next`).
+> The earlier structure still stands beside it, unchanged, behind the command `visionarch`: `apps/{cli,build,config,bench}`,
+> `modules/{tasks,guardrails,analysis,pipeline}`, three files in `modules/evaluation`, `adapters/{runtime,io,telemetry}`,
+> `shared/{core,ops}`, and `packages/`. The new code uses only `shared/ops` of it. Its removal is the developer's decision.
+> Its comments that cite `§5.x` mean this file at commit `733f210`.
 
 ---
 
@@ -48,16 +51,16 @@ replaceable parts below them.
 
 | Module | Responsibility | Main functions |
 |--------|----------------|----------------|
-| [`data`](../projects/contract_trial/contracts/data.md) | Recordings and labels → versioned datasets with known rights | `ingest`, `select_for_review`, `request_labels`, `build_version`, `check_use` |
-| [`learning`](../projects/contract_trial/contracts/learning.md) | Define and train models here or remotely; export. The only module that uses PyTorch (native PyTorch inference is an adapter) | `check_job`, `train`, `submit`, `collect`, `export` |
-| [`optimization`](../projects/contract_trial/contracts/optimization.md) | Make an exported model smaller or faster; prove equal results | `optimize`, `check_parity` |
-| [`evaluation`](../projects/contract_trial/contracts/evaluation.md) | Accuracy, latency, and the gate for a replacement | `pair_cases`, `evaluate`, `benchmark`, `gate` |
-| [`inference`](../projects/contract_trial/contracts/inference.md) | Run finished models: single, cascade, ensemble | `predict`, `cascade`, `combine` |
-| [`safety`](../projects/contract_trial/contracts/safety.md) | Judge results, choose reactions to errors, limit actions | `check`, `react`, `shield` |
-| [`reasoning`](../projects/contract_trial/contracts/reasoning.md) | Tracks, derived values, events, forecasts, proposals | `start`, `advance`, `finish`, `forecast` |
-| [`execution`](../projects/contract_trial/contracts/execution.md) | Run the steps in order; release everything at the end | `start`, `advance_step`, `run` |
+| [`data`](../contracts/data.md) | Recordings and labels → versioned datasets with known rights | `ingest`, `select_for_review`, `request_labels`, `build_version`, `check_use` |
+| [`learning`](../contracts/learning.md) | Define and train models here or remotely; export. The only module that uses PyTorch (native PyTorch inference is an adapter) | `check_job`, `train`, `submit`, `collect`, `export` |
+| [`optimization`](../contracts/optimization.md) | Make an exported model smaller or faster; prove equal results | `optimize`, `check_parity` |
+| [`evaluation`](../contracts/evaluation.md) | Accuracy, latency, and the gate for a replacement | `pair_cases`, `evaluate`, `benchmark`, `gate` |
+| [`inference`](../contracts/inference.md) | Run finished models: single, cascade, ensemble | `predict`, `cascade`, `combine` |
+| [`safety`](../contracts/safety.md) | Judge results, choose reactions to errors, limit actions | `check`, `react`, `shield` |
+| [`reasoning`](../contracts/reasoning.md) | Tracks, derived values, events, forecasts, proposals | `start`, `advance`, `finish`, `forecast` |
+| [`execution`](../contracts/execution.md) | Run the steps in order; release everything at the end | `start`, `advance_step`, `run` |
 
-Types that travel between them, units, errors, and logging: [`_shared.md`](../projects/contract_trial/contracts/_shared.md).
+Types that travel between them, units, errors, and logging: [`_shared.md`](../contracts/_shared.md).
 
 ---
 
@@ -74,7 +77,8 @@ stage, or approves a model.
 | State between stages | A state file, saved after every stage | Memory of the running process |
 | Result | A released `ModelArtifact` with its report | `StepRecord`s, events, or robot commands |
 
-They meet at one point: a run configuration names a released model, for example `detector@3`.
+They meet at one point: a run configuration names a released model, for example `detector@3`. To try a candidate before
+approving it, name the state file of its build; to use an external model, a YAML file that describes it.
 
 ### 3.1 Building a model
 
@@ -137,8 +141,8 @@ They meet at one point: a run configuration names a released model, for example 
 | `reasoning` | Tracker, project analyzers | Tracker | State, policy, world model |
 | End of a step | Record and events | Record within a deadline | Shielded action |
 
-All three run end to end on fakes in [`projects/contract_trial/`](../projects/contract_trial/). No real model, camera, or
-robot has been connected to the new structure yet.
+All three run on fakes (`tests/system/sil/`) and with a trained model on synthetic data
+([`projects/shapes_demo/`](../projects/shapes_demo/)). No camera, ROS 2 node, or robot has been connected yet.
 
 ---
 
@@ -147,11 +151,13 @@ robot has been connected to the new structure yet.
 ```text
 src/visionarch/
   apps/
+    main.py                        the command line
     run/  serve/  lifecycle/       main.py (command), config.py (read and check), flow.py (order)
     ingest/  measure/              single commands: ingest; evaluate and bench
+    settings.py, parts.py          reading a file; known parts and models by reference
     assembly.py                    configuration entry → part
   modules/<module>/                api.py, _ports.py, _funcs/
-  adapters/<library or service>/   for example onnxruntime, opencv, mlflow, cvat, ros2
+  adapters/<subject>.py            for example ort_runtime, media, files, registry
   shared/                          types.py, errors.py, funcs/
 contracts/                         _shared.md and one file per module
 projects/<name>/                   §5
@@ -193,7 +199,7 @@ API, never shared imports. Anything else is a small module behind the same contr
 3. **Check:** `execution.start` or `learning.check_job` confirms that the parts fit, before any data flows.
 4. **Run** the flow.
 
-The form and an example of a run configuration: [`_shared.md`](../projects/contract_trial/contracts/_shared.md) §6. A build
+The form and an example of a run configuration: [`_shared.md`](../contracts/_shared.md) §6. A build
 configuration holds the sections `data`, `model`, `train`, `optimize`, and `limits` in one file, because model and training
 settings always belong together. Configuration selects and sets values; logic is code.
 

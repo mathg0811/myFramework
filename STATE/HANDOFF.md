@@ -4,20 +4,22 @@ Scope lock and deferred drift for the refactoring phases. Handoff notes for feat
 (`docs/WORKFLOW.md` §2).
 
 - **Last Updated:** 2026-12-29
-- **Current Status:** Phase R0 is complete and the R1 inventory is written. The 21 `unknown` items have no answers yet.
+- **Current Status:** Phase R3 runs provisionally (D-064) on PR 111: the target contracts are implemented beside the earlier
+  code. Evidence: `projects/shapes_demo/README.md` and `projects/coco_check/README.md`.
 
 ## 1. Next Objective (Scope Lock)
-- **Goal:** Developer approval of the target architecture (`docs/ARCHITECTURE.md`) and of the contract drafts
-  (`projects/contract_trial/contracts/`), Phase R2. `STATE/LEGACY_INVENTORY.md` §E is still unanswered.
-- **Allowed Paths:** `STATE/**`, `docs/**`; contract drafts and their trial in `projects/contract_trial/**`.
-- **Forbidden Paths:** `src/**` and `packages/**` until all target contracts are approved; protected paths without approval
-  (canonical list in `tests/architecture/check_merge_policy.py`).
+- **Goal:** The developer's review of PR 111, then the move of the volleyball project to the new structure.
+- **Allowed Paths:** the new modules, adapters, and apps (list: status note of `docs/ARCHITECTURE.md`), `contracts/**`,
+  `tests/**`, `docs/**`, `STATE/**`, `projects/{shapes_demo,coco_check}/**`.
+- **Forbidden Paths:** the earlier code, `packages/**`, and `projects/volleyball_pose/**` until the developer decides on
+  their removal or move.
 
 ## 2. Deferred Drift / Notes (`DEFER`)
 | Location | Symptom / Item | Git Issue |
 | :--- | :--- | :--- |
 | `STATE/LEGACY_INVENTORY.md` §C | 13 known defects and weaknesses, not fixed in R0 | #68 (C6), #74 (C12); others not filed |
-| `contracts/_shared.md` §1–§2 | Error names and time units differ from this repository's; settle before the first contract (`docs/DECISIONS.md`, Open Questions) | — |
+| `contracts/optimization.md`, `check_parity` | Compares decoded boxes one by one, so a box at the score threshold rejects a good FP16 file. Proposal: match boxes by overlap first (contract change, not made) | — |
+| `src/visionarch/modules/learning/` | Examples of a dataset are kept in memory, and no checkpoint is saved during training | — |
 | `src/visionarch/apps/` | No `apps/<app>/{main,flow}.py` split yet: `cli.py`, `build.py`, `config/`, and `bench/` sit directly in `apps/` | — |
 | `src/visionarch/apps/bench/{system,environment}.py` | Hardware and process probes belong in `adapters/` | — |
 | `src/visionarch/shared/core/__init__.py` and other `__init__.py` re-exports | Decide the public surface per module with its contract (R2) | — |

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "content": {
+    "summary": {
+      "steps": 250,
+      "new": 250,
+      "held": 0,
+      "missing": 0,
+      "events": 18
+    },
+    "metrics": {
+      "counts": {
+        "verdict{level=accept,rule=shield}": 215,
+        "verdict{level=flag,rule=shield}": 13,
+        "verdict{level=reject,rule=usable_image}": 30
+      },
+      "seconds": {
+        "predict": {
+          "p50_ms": 2.983,
+          "p99_ms": 4.478
+        },
+        "total": {
+          "p50_ms": 3.715,
+          "p99_ms": 4.895
+        }
+      }
+    },
+    "run": {
+      "run_id": "run-436bf5f63d18",
+      "kind": "run",
+      "config_sha256": "436bf5f63d18429ece579cb5526b39ebb3ece9ddfc42a3d6a69a3d3d54af138a",
+      "code_version": "9d1651a44fec",
+      "environment": {
+        "python": "3.11.18",
+        "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+        "numpy": "2.4.6",
+        "onnxruntime": "1.32.0",
+        "opencv-python-headless": "5.1.0.95",
+        "torch": "2.16.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz x4"
+      },
+      "inputs": []
+    }
+  }
+}
