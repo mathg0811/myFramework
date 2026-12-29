@@ -21,6 +21,8 @@ bright or dark. Limits: AP50 at least 0.90, light accuracy at least 0.95, every 
 | Ensemble of both | FP16 | — | — | — | — | 6.4 / 7.4 ms |
 
 FP16 makes the file smaller but not faster on a CPU. The FP32 and INT8 rows start from the same trained weights.
+For these two rows the light score could differ by 0.05 after conversion, instead of the 0.02 in `build.yaml`; their
+configurations are not in the repository.
 
 - All of them wait for a person's approval. None was released.
 - **The gate works:** the first model, trained on 48 videos, reached AP50 0.853 and was rejected. More data
