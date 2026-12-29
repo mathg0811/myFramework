@@ -224,6 +224,14 @@ def test_a2_catches_kwargs_field_return_type_and_reassignment(tmp_path: Path) ->
     assert any("reassignment" in msg for msg in issues)
 
 
+def test_a2_allows_only_the_pep561_marker_at_the_package_root(tmp_path: Path) -> None:
+    pkg_root = _init_pkg(tmp_path)
+    _write(pkg_root / "py.typed", "")
+    assert check_src_layout_allowlist(tmp_path) == []
+    _write(pkg_root / "notes.typed", "")
+    assert any("notes.typed" in msg for msg in check_src_layout_allowlist(tmp_path))
+
+
 def test_a2_catches_underscore_module_package_legacy(tmp_path: Path) -> None:
     pkg_root = _init_pkg(tmp_path)
     _write(pkg_root / "modules" / "_legacy" / "__init__.py", "")

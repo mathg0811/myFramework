@@ -26,6 +26,8 @@ Before moving or simplifying any module, write `STATE/LEGACY_INVENTORY.md` catal
 - **`delete` entries:** Remove only after human approval confirms the behavior was pure band-aid clutter.
 
 ## 3. Role Division & Phase R2 Contract Lock (Coder vs. Reviewer vs. Human)
+In this repository the order of work follows `AGENTS.md` §5; the facade below applies only to a module that keeps its legacy
+implementation.
 - **Coder:** Maintains `STATE/MILESTONES.md` (created from the upstream refactoring template) and executes Phase R0 -> R1 -> R2 -> R3 sequentially.
   - **Phase R2 (Strangler Fig Facade):** To satisfy `CONTRACT_SPEC_ALIGNMENT` before Phase R3 internal cleanup, create `contracts/<m>.md`, a **thin `src/<pkg>/modules/<m>/api.py` facade delegating to the legacy implementation**, and characterization tests in `tests/contracts/test_<m>_contract.py` marked `@pytest.mark.contract`.
 - **Reviewer (Mode B):** Audits each Phase's deliverables (macro boundaries, `STATE/LEGACY_INVENTORY.md` completeness, contract/characterization alignment) and blocks premature micro code edits before the prior Phase is approved.

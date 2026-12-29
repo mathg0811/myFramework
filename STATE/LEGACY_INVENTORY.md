@@ -35,7 +35,7 @@ The flow can be explained end to end, which is why Path A (in-place) was selecte
 | :--- | :--- | :--- |
 | `perception` | `V/tasks` | Keeps its directory name `tasks` in R0; the final name is decided with its contract in R2 |
 | `guardrails` | `V/guardrails` | Issue #74 is in progress |
-| `analysis` | `V/analysis` | **First pilot.** One file read inside the module (`flight.py:126`) |
+| `analysis` | `V/analysis` | One file read inside the module (`flight.py:126`) |
 | `pipeline` | `V/pipeline` | `build.py:8-10` imported `config` upwards; `build.py` moved to `apps` in R0 |
 | `evaluation` | `V/evaluation` | File read at `coco.py:41` |
 | `data_engine` | `packages/visionarch-data` | Separate distribution (D-059) |
@@ -101,8 +101,7 @@ Recorded only. **None of these was modified in R0.** "Reproduced" means the beha
 No confirmed candidates.
 
 ## E. `unknown` — Waiting for a Human Answer (21)
-**Never delete or change any of these unilaterally.** U13–U15 (with U6) come first: they block the `analysis` pilot
-contract. The "Answer" column is filled in only from the developer's reply.
+**Never delete or change any of these unilaterally.** The "Answer" column is filled in only from the developer's reply.
 
 ### E.1 Execution and recovery
 | # | Question | Location | Class | Answer |
@@ -124,7 +123,7 @@ contract. The "Answer" column is filled in only from the developer's reply.
 | U11 | Are NMS 0.45 and at most 100 detections the defaults of the original model? | `V/tasks/detection/yolox.py` | `unknown` | — |
 | U12 | Where do the temporal-rule values come from (maximum gap 0.25 s, minimum IoU 0.3, left/right swap ratio 0.5, minimum offset 0.05, minimum bone length 0.05)? | `V/guardrails/rules/pose_temporal.py` | `unknown` | — |
 
-### E.3 Analysis (answer first — `analysis` pilot)
+### E.3 Analysis
 | # | Question | Location | Class | Answer |
 | :--- | :--- | :--- | :--- | :--- |
 | U13 | Where do the flight values come from (take-off 0.06, contact 0.02, stop ratio 0.3, confirmation 2 frames, flight 0.2–1.2 s, gap 0.1 s, coverage 0.6, ground window 0.3 s)? | `V/analysis/flight.py` | `unknown` | — |

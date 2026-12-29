@@ -137,6 +137,7 @@ myFramework/
 ├── src/visionarch/
 │   ├── apps/                    # entry points, configuration, assembly, benchmarks
 │   │   ├── cli.py                    # entry point
+│   │   ├── version.py                # __version__
 │   │   ├── build.py                  # config → Runner; run_config(path)
 │   │   ├── config/                   # schema.py (pydantic), loader.py (YAML), assemble.py (registries → components)
 │   │   ├── bench/                    # benchmark harness (above pipeline, below cli; D-036)

@@ -11,8 +11,8 @@ Owner of the status, exit criteria, and evidence of refactoring phases R0–R3 (
 | :--- | :--- | :--- | :--- | :--- |
 | **R0** | Path A selected, harness v0.3.0 adopted, four-layer layout, green CI baseline | `DONE` | 2026-12-27 | Branch `chore/r0-adopt-arch-harness`; D-057 – D-060 |
 | **R1** | Macro flow and module map + `STATE/LEGACY_INVENTORY.md`, with every `unknown` item answered by a human | `IN PROGRESS` | — | Inventory written; 0 of 21 `unknown` items answered |
-| **R2** | Contract, thin `api.py` facade, and characterization tests, one module at a time; pilot: `analysis` | `PLANNED` | — | — |
-| **R3** | Clean the internals of contract-locked modules; remove temporary overrides; prune `baseline.json` | `PLANNED` | — | — |
+| **R2** | Target architecture and all module contracts, approved by a human; no production code changes | `PLANNED` | — | — |
+| **R3** | Implement all approved contracts in one continuous run (`AGENTS.md` §5); remove temporary overrides; prune `baseline.json` | `PLANNED` | — | — |
 
 ---
 
@@ -46,21 +46,22 @@ Owner of the status, exit criteria, and evidence of refactoring phases R0–R3 (
   - [x] Entry points, sequence flow, 7 module candidates, and adapter boundaries identified (`STATE/LEGACY_INVENTORY.md` §A,
     `docs/ARCHITECTURE.md` §2–§4)
   - [x] `STATE/LEGACY_INVENTORY.md` written: 20 `keep`, 13 `change`, 0 `delete`, 21 `unknown`
-  - [ ] **Human answers for 100% of the 21 `unknown` items** (0 answered; U6 and U13–U15 first)
-  - [ ] Migration order after the pilot finalized (ranked by churn frequency and blast radius); the pilot is `analysis` (D-057)
+  - [ ] **Human answers for 100% of the 21 `unknown` items** (0 answered)
+  - [ ] Module map of the target architecture approved (draft: `docs/adr/0003-target-architecture.md`); there is no pilot module
 
-## R2 — Characterization Tests & Contract Lock One Module at a Time (Repeat per Module)
-- **Target module:** `analysis`
+## R2 — Target Architecture & Contract Lock (All Modules, NO Production Code)
 - **Exit Criteria:**
   - [ ] Error names and time units reconciled with `contracts/_shared.md` (`docs/DECISIONS.md`, Open Questions)
-  - [ ] `contracts/analysis.md` drafted with the `keep` items K4 and K14 and the answers to U6 and U13–U15, and approved by a human
-  - [ ] Thin `src/visionarch/modules/analysis/api.py` + `__init__.py` facade delegating to the existing implementation
-  - [ ] Characterization tests in `tests/contracts/test_analysis_contract.py` (`@pytest.mark.contract`), all CI gates passing
+  - [ ] One `contracts/<m>.md` per module drafted, using the `keep` items and the answers to the `unknown` items as input;
+    existing contracts, architecture, and code are reference only
+  - [ ] Contracts checked against the three design scenarios (video analysis, real-time multi-model, closed-loop robotics)
+    with fake models outside production code
+  - [ ] All contracts approved by a human
 
-## R3 — Implement/Migrate Contract-Locked Module & Verify (Repeat per Module)
-- **Target module:** `analysis`
+## R3 — Continuous Implementation & Verification (All Approved Modules)
 - **Exit Criteria:**
-  - [ ] File read moved out of `flight.py`; `flight.py` at or below 500 lines; approved `change` items C1 and C8 handled
-  - [ ] This module's temporary `ruff` overrides removed; all gates passing
-  - [ ] `python -m tests.architecture.baseline --prune` run; zero stale entries with `python -m tests.architecture --strict-stale`
+  - [ ] Walking skeleton of all modules wired; then every approved contract implemented with its contract tests
+  - [ ] Approved `change` items of `STATE/LEGACY_INVENTORY.md` handled
+  - [ ] Temporary `ruff` overrides removed; `python -m tests.architecture.baseline --prune` run; zero stale entries with
+    `python -m tests.architecture --strict-stale`; all gates passing
   - [ ] Isolated Reviewer Mode A `PASS` and human verification of real-world behavior
