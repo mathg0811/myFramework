@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Mapping
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 import numpy as np
@@ -66,6 +67,7 @@ class OrtRuntime:
             options.terminate = True
 
         timer = threading.Timer(timeout_s, stop) if timeout_s is not None else None
+        started = perf_counter()
         if timer is not None:
             timer.start()
         try:
@@ -77,7 +79,8 @@ class OrtRuntime:
         finally:
             if timer is not None:
                 timer.cancel()
-        if late.is_set():
+        # The timer thread itself can wake up late, so the time is also measured here.
+        if timeout_s is not None and (late.is_set() or perf_counter() - started > timeout_s):
             raise DependencyTimeoutError(f"no result within {timeout_s} s")
         names = [node.name for node in self._session.get_outputs()]
         return {

@@ -239,6 +239,17 @@ def test_runtime_reports_time_limit_wrong_device_and_wrong_precision(tmp_path: P
 
 
 @pytest.mark.unit
+def test_runtime_notices_a_late_result_when_its_timer_does_not_fire(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    red_file(tmp_path)
+    runtime = OrtRuntime(tmp_path / "red.onnx")
+    monkeypatch.setattr("threading.Timer.start", lambda self: None)
+    with pytest.raises(DependencyTimeoutError):
+        runtime.run({"images": np.zeros((512, 3, 48, 64), np.float32)}, 1e-6)
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("precision", ["fp16", "int8"])
 def test_optimized_files_keep_the_result(tmp_path: Path, precision: str) -> None:
     store = red_file(tmp_path)
