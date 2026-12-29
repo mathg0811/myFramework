@@ -1,7 +1,7 @@
 # ADR-0003: Target architecture — a small framework over replaceable modules
 
 - Status: **Draft**. Agreed by the developer, 2026-12-29: §1, the module map (§3), and the split criteria (§4).
-  Proposed: everything else
+  Proposed: everything else. The contract drafts are complete and wait for approval
 - This file holds the design proposal and its rationale, **no active rules**. Active rules are in `AGENTS.md`, `.agents/`, and
   `contracts/`; accepted parts of this design move into the contracts
 - A changed point is rewritten here, not added beside the old one
@@ -49,17 +49,27 @@ application later.
 |--------|----------------------------|---------------------|---------|
 | `contracts` | Types, error types, validation, versioning, serialization | numpy; JSON Schema for the serialized form | Own |
 | `assembly` | `load_config`, `build`, `register` | pydantic | Own, thin |
-| `data` | `ingest`, `select`, `label`, `split`, `load` | CVAT, Label Studio, FiftyOne, DVC, Hugging Face `datasets` | Adopt; split candidate |
-| `learning` | `build_model`, `fit`, `resume`, `package_artifact` (draft; composition of encoders, heads, ensembles, and world models is internal) | PyTorch, torchvision, timm, Transformers, segmentation-models-pytorch; Lightning or Accelerate, Optuna | Adopt; own the composition |
-| `evaluation` | `evaluate`, `benchmark`, `compare`, `gate` | TorchMetrics, pycocotools, TrackEval | Adopt metrics; own the gates |
-| `optimization` | `export`, `quantize`, `verify_parity` | `torch.export`, ONNX, torchao, NVIDIA Model Optimizer | Adopt; own the parity check |
-| `inference` | `load`, `infer`, `close` | ONNX Runtime, TensorRT, OpenVINO, ExecuTorch, native PyTorch | Adopt, one adapter each |
-| `execution` | `run`, `step`, `stop` (open and closed loop, deadlines) | ROS 2 executors for C; Ray for scale-out | Own, thin |
-| `reasoning` | `update_state`, `track`, `analyze` | Supervision, Roboflow Trackers | Adopt trackers; own the contract |
-| `safety` | `check`, `shield`, `fallback`, `combine_uncertainty` | Torch-Uncertainty (training side) | Own |
+| `data` | `ingest`, `select_for_review`, `request_labels`, `build_version`, `check_use` | CVAT, Label Studio, FiftyOne, DVC, Hugging Face `datasets` | Adopt; split candidate |
+| `learning` | `check_job`, `train`, `submit`, `collect`, `export` (building models is internal) | PyTorch, torchvision, timm, Transformers, segmentation-models-pytorch; Lightning or Accelerate, Optuna | Adopt; own the composition |
+| `evaluation` | `pair_cases`, `evaluate`, `benchmark`, `gate` | TorchMetrics, pycocotools, TrackEval | Adopt metrics; own the gates |
+| `optimization` | `optimize`, `check_parity` | ONNX Runtime tools, NVIDIA Model Optimizer | Adopt; own the parity check |
+| `inference` | `predict`, `cascade`, `combine` | ONNX Runtime, TensorRT, OpenVINO, ExecuTorch, native PyTorch | Adopt, one adapter each |
+| `execution` | `start`, `advance_step`, `run` (open and closed loop) | ROS 2 executors for C; Ray for scale-out | Own, thin |
+| `reasoning` | `start`, `advance`, `finish`, `forecast` | Supervision, Roboflow Trackers | Adopt trackers; own the contract |
+| `safety` | `check`, `react`, `shield` | Torch-Uncertainty (training side) | Own |
 | `io` | `read`, `write`, `act`, `reset` | OpenCV, PyAV, ROS 2, MuJoCo, Gymnasium, MCAP, Rerun | Adopt; ROS bridge is a split candidate |
 | `serving` | `serve`, `health` | FastAPI, BentoML, LitServe | Adopt |
 | `telemetry` | `count`, `time`, `log` | OpenTelemetry, Prometheus client | Adopt |
+
+**How the map becomes code.** Under the layers of `AGENTS.md` §1 the 13 units are 8 modules with a contract each, and 5 units
+that need none:
+
+| Unit | Layer | What fixes its interface |
+|------|-------|--------------------------|
+| `data`, `learning`, `evaluation`, `optimization`, `inference`, `execution`, `reasoning`, `safety` | `modules/` | One contract per module |
+| `contracts` | `shared/` | `_shared.md` §2 and §3 |
+| `io`, `telemetry` | `adapters/` | The ports in the contracts of the modules that use them |
+| `assembly`, `serving` | `apps/` | `_shared.md` §6; `execution.advance_step` for a server |
 
 **Checked on PyPI, 2026-12-29** (latest release and declared licence; not a legal review, and not tried in code):
 
@@ -104,49 +114,30 @@ Agreed by the developer, 2026-12-29. The reason is cohesion, not a simpler adapt
 Rejected: separate `models` and `training` modules. Their contract would expose PyTorch objects or duplicate them in
 neutral types. Reconsider if a second training framework is needed or if model definitions gain users outside training.
 
-## 5. Contracts to define
+## 5. Contracts
+The drafts are in [`projects/contract_trial/contracts/`](../../projects/contract_trial/contracts/): `_shared.md` for types,
+units, errors, logging, and configuration, and one file per module. They are the only place with the details. The main
+choices and their reasons:
 
-| Contract | Carries | Crosses |
-|----------|---------|---------|
-| `Observation` | Timestamped streams: images, depth, joint states, text | io → execution, data |
-| `Prediction` | Named outputs per head, with uncertainty and source model | inference → safety, reasoning |
-| `State` | Estimated or predicted world state, time, horizon, uncertainty | reasoning, world model → policy |
-| `Action` | Proposed command, action space, validity time | model → safety shield → io |
-| `Verdict` | Accept, flag, or reject, with reasons | safety → everything downstream |
-| `DatasetVersion` | Samples, labels, splits, licence, hashes | data → learning, evaluation |
-| `ModelArtifact` | Files, input / output specification, runtime, lineage | learning → optimization → inference |
-| `EvaluationReport` | Metrics, conditions, baseline, gate result | evaluation → optimization, serving |
-| `RunRecord` | Config, versions, environment, produced artifacts | every stage |
+| Choice | Reason |
+|--------|--------|
+| A prediction is a set of named heads of known kinds | One type serves a single model, a multi-head model, a cascade, and an ensemble |
+| `State` uses the same heads as `Prediction`, plus a horizon | A world model and an analyzer produce the same thing |
+| An actuator accepts only a `ShieldedAction` | A proposal of a model can never reach a device unchecked |
+| A step says whether its prediction is new, held, or missing; only new ones change memory | A held result must not look like a motionless person (`LEGACY_INVENTORY.md` C1 - C4) |
+| `safety` chooses the reaction to an error, `execution` carries it out | One place each to change policy and mechanics |
+| Problems that do not stop a run are verdicts, counted by `execution` | No other module needs a metrics interface |
+| A training job is one document | The same job runs here or in the cloud |
+| Export belongs to `learning`, optimization starts from the exported file | Keeps PyTorch in one module |
+| Data types that an adapter receives are shared types | Adapters never import modules |
 
-**Proposed contract conventions** (move to `contracts/_shared.md` on approval)
-- Every contract that leaves a process has a versioned serialized form.
-- Converters live in the module that uses the external type, never in `contracts`.
-- An ensemble returns a normal `Prediction`, so callers cannot tell one model from several.
-- A model's composition is internal; its heads appear only as named outputs.
-
-### 5.1 Errors and logging
-**Proposed**; moves to `contracts/_shared.md` on approval. Neither is a new module. What every module must share is in `contracts`; what is done with it has one owner.
-
-| Concern | Owner | Rule |
-|---------|-------|------|
-| Error types | `contracts` | One small hierarchy, grouped by what the caller can do: retry, degrade, or stop |
-| Conversion of library errors | Each adapter | An external exception never crosses a module boundary; the original is kept as the cause |
-| Reaction to an error | `safety` | The fallback policy chooses retry, switch, last good result, empty result, or stop |
-| Carrying out the reaction | `execution` | The only place that retries, switches, or stops a run |
-| Diagnostic log lines | Every module | Python's standard `logging`; modules never configure handlers |
-| Metrics and structured events | Interface in `contracts`, implementation in `telemetry` | Injected by `assembly`; a module never imports `telemetry` |
-| Log format, destinations, alerts | `telemetry`, set up by `assembly` or `serving` | One setup per process |
-
-- An error is a failure to produce a result; a `Verdict` judges a result that exists. They are not mixed.
-- No module drops an error silently: it raises, or it records an event and says what it did instead.
-- Failure of a metrics or log exporter never stops a run; it is counted and reported at the end.
+Rejected: a generic pipeline graph configured in YAML. Three scenarios need one fixed order of steps, and a graph language
+would grow into a framework of its own.
 
 ## 6. Configuration
-- One schema of our own, independent of external tools: `type` selects an implementation, the other keys configure it.
-- An adapter converts it to the library's native form (for example, Trainer arguments).
-- Library-specific settings sit under that adapter's own key and are validated by the adapter, so changing the library
-  changes one section.
-- Selection, wiring, and values only. Logic is code.
+The form is in `_shared.md` §6. One schema of our own, independent of external tools. An adapter converts its `params` to the
+library's native form and validates them, so changing a library changes one entry. Selection, wiring, and values only: logic
+is code.
 
 ## 7. Isolated project spaces
 
@@ -175,7 +166,7 @@ The rule itself is in `AGENTS.md` §2. Proposed mechanics, starting with the fir
 
 ## 8. Path to approval
 1. Module map (§3) and split criteria (§4) — agreed 2026-12-29
-2. Contract details (§5), checked on paper against A, B, and C
-3. Contract trial with fakes; corrections
-4. Developer approval; decision rows, `VISION.md`, and `ARCHITECTURE.md` updated
+2. Contract drafts (§5) — complete
+3. Contract trial with fakes (`projects/contract_trial/`) — scenarios A, B, and C run; corrections are in the drafts
+4. Developer approval — **open**; then drafts move to `contracts/`, decision rows, `VISION.md`, and `ARCHITECTURE.md` updated
 5. Implementation in one continuous effort, with verification and gates
