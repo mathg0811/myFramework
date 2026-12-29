@@ -160,6 +160,16 @@ def test_shipped_configurations_are_valid(path: Path) -> None:
 
 
 @pytest.mark.integration
+def test_a_started_build_refuses_a_changed_configuration(
+    write: Write, without_torch: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ingest(write)
+    main(["build", write("build.yaml", build_config())])
+    assert main(["build", write("build.yaml", build_config(bound=0.1))]) == 2
+    assert "data.version" in capsys.readouterr().err
+
+
+@pytest.mark.integration
 def test_a_candidate_can_be_tried_before_approval(
     write: Write, without_torch: None, capsys: pytest.CaptureFixture[str]
 ) -> None:

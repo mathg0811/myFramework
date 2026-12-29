@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACTS = sorted((ROOT / "contracts").glob("[a-z]*.md"))
+# Filtered by hand: on Windows a pattern with lower-case letters also finds README.md.
+CONTRACTS = sorted(
+    path
+    for path in (ROOT / "contracts").glob("*.md")
+    if path.stem.islower() and path.stem[0] != "_"
+)
 
 
 def port_methods(source: Path) -> dict[str, dict[str, str]]:
