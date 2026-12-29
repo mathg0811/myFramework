@@ -1,6 +1,6 @@
 # Contract trial
 
-Draft contracts of the target architecture ([ADR-0003](../../docs/adr/0003-target-architecture.md)), with a thin
+Draft contracts of the target architecture ([`ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)), with a thin
 implementation on fakes that shows whether they fit together. **Not production code**: no model, camera, or library is
 connected, and nothing here is imported by the framework.
 

@@ -7,9 +7,9 @@ Scope lock and deferred drift for the refactoring phases. Handoff notes for feat
 - **Current Status:** Phase R0 is complete and the R1 inventory is written. The 21 `unknown` items have no answers yet.
 
 ## 1. Next Objective (Scope Lock)
-- **Goal:** Settle the target architecture with the developer (draft: `docs/adr/0003-target-architecture.md`), then draft the
-  contracts of all modules for approval (Phase R2). `STATE/LEGACY_INVENTORY.md` §E is answered along the way.
-- **Allowed Paths:** `STATE/**`, `docs/**`; contract drafts in `contracts/**`.
+- **Goal:** Developer approval of the target architecture (`docs/ARCHITECTURE.md`) and of the contract drafts
+  (`projects/contract_trial/contracts/`), Phase R2. `STATE/LEGACY_INVENTORY.md` §E is still unanswered.
+- **Allowed Paths:** `STATE/**`, `docs/**`; contract drafts and their trial in `projects/contract_trial/**`.
 - **Forbidden Paths:** `src/**` and `packages/**` until all target contracts are approved; protected paths without approval
   (canonical list in `tests/architecture/check_merge_policy.py`).
 

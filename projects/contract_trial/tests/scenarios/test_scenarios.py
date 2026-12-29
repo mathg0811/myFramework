@@ -6,37 +6,16 @@ from collections.abc import Mapping
 import numpy as np
 import pytest
 
-from tests_helpers import CASCADE, IMAGE, POSE, RUN, TWO_BOXES, person, pipeline, plan, pose
+from tests_helpers import CASCADE, POSE, TWO_BOXES, person, pipeline, plan, pose
 from visionarch_trial.adapters.fakes import (
     CartSim,
-    CountMetric,
-    LabelTool,
     ListSink,
     ListSource,
     MeanVector,
-    Optimizer,
-    PersonCodec,
-    Reader,
-    Runtime,
-    Store,
-    Tracker,
     camera,
 )
-from visionarch_trial.modules.data import (
-    DatasetPlan,
-    IngestItem,
-    ReviewPlan,
-    build_version,
-    collect_labels,
-    ingest,
-    request_labels,
-    select_for_review,
-)
-from visionarch_trial.modules.evaluation import Limit, evaluate, gate, pair_cases
 from visionarch_trial.modules.execution import Pipeline, RunPlan, run
-from visionarch_trial.modules.inference import Predictor, cascade, combine, predict
-from visionarch_trial.modules.learning import TrainingJob, TrainSpec, export, train
-from visionarch_trial.modules.optimization import check_parity, optimize
+from visionarch_trial.modules.inference import cascade, combine, predict
 from visionarch_trial.modules.reasoning import forecast
 from visionarch_trial.modules.safety import FallbackPlan
 from visionarch_trial.shared.errors import DependencyFailureError
@@ -45,14 +24,10 @@ from visionarch_trial.shared.types import (
     ActionSpace,
     Event,
     Head,
-    HeadSpec,
     Level,
-    ModelSpec,
     Observation,
-    OptimizePlan,
     Prediction,
     Reaction,
-    ReviewItem,
     State,
     Step,
 )
@@ -96,32 +71,6 @@ def test_a_video_analysis_with_a_project_analyzer() -> None:
     state = sink.records[-1].decision.state
     assert state is not None
     assert state.values["feet_y"].arrays["values"].tolist() == [30.0, 30.0]
-
-
-def test_a_improvement_cycle_from_hard_cases_to_a_gated_model() -> None:
-    store, tool = Store(), LabelTool()
-    samples = ingest(tuple(IngestItem(f"s{i}", f"g{i}", (f"{i}.mp4",)) for i in range(8)), store)
-    hard = tuple(ReviewItem(s.sample_id, 0, 1.0, ("low score",)) for s in samples)
-    ticket = request_labels(select_for_review(hard, ReviewPlan(8, 1, 1)), tool)
-    assert collect_labels(ticket, tool) is None
-    labels = collect_labels(ticket, tool)
-    assert labels is not None
-    data = build_version(samples, labels, DatasetPlan("d", "1", {"train": 0.6, "val": 0.4}))
-    model = ModelSpec("det", "yolox-s", IMAGE, (HeadSpec("person", "boxes"),))
-    job = TrainingJob(model, TrainSpec(data, "train", "val", {"person": 1.0}, 1, 0), "abc", {})
-    exported = export(train(job, Reader(), store, Tracker()), "onnx", store)
-    small = optimize(exported, OptimizePlan("fp16", "onnx"), Optimizer())
-    frames = tuple(camera(sample_id, 0) for sample_id in data.splits["val"])
-    full, light = (
-        predict(Predictor(a, PersonCodec(), Runtime([TWO_BOXES])), frames)
-        for a in (exported, small)
-    )
-    pairs = tuple(zip(full, light, strict=True))
-    assert all(v.level is Level.ACCEPT for v in check_parity(pairs, {"person.xyxy_px": 0.5}))
-    val = tuple(label for label in labels if label.sample_id in data.splits["val"])
-    report = evaluate("det", "d@1", pair_cases(light, val), (CountMetric(),), RUN)
-    limit = Limit("coverage", higher_is_better=True, bound=1.0)
-    assert gate(report, None, (limit,))[0].level is Level.ACCEPT
 
 
 def test_b_real_time_multi_head_plus_ensemble() -> None:

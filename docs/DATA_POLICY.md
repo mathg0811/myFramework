@@ -14,7 +14,7 @@ project's documentation (for volleyball: [`projects/volleyball_pose/docs/data-co
 - Tier-B data may train models for non-commercial use (D-056); weights trained on any tier-B data are not published
   unless every contributing license allows it.
 - Third-party pretrained weights: their license and training-data terms are recorded in the model manifest
-  (`license`, `license_notes`; `ARCHITECTURE.md` §5.12) and shown by `visionarch models list`.
+  (`license`, `license_notes`) and shown by `visionarch models list`.
 - Obtaining data must respect the source platform's terms of service.
 
 ## 2. Storage

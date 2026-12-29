@@ -47,7 +47,7 @@ Owner of the status, exit criteria, and evidence of refactoring phases R0–R3 (
     `docs/ARCHITECTURE.md` §2–§4)
   - [x] `STATE/LEGACY_INVENTORY.md` written: 20 `keep`, 13 `change`, 0 `delete`, 21 `unknown`
   - [ ] **Human answers for 100% of the 21 `unknown` items** (0 answered)
-  - [ ] Module map of the target architecture approved (draft: `docs/adr/0003-target-architecture.md`); there is no pilot module
+  - [ ] Module map of the target architecture approved (draft: `docs/ARCHITECTURE.md`); there is no pilot module
 
 ## R2 — Target Architecture & Contract Lock (All Modules, NO Production Code)
 - **Exit Criteria:**
