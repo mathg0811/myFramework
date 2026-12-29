@@ -244,6 +244,8 @@ def check_src_layout_allowlist(repo_root: Path) -> list[str]:
     for entry in sorted(pkg_root.iterdir()):
         if entry.name in {"__pycache__", "__init__.py"}:
             continue
+        if entry.name == "py.typed" and entry.is_file():  # PEP 561 marker of the whole package
+            continue
         if not entry.is_dir() or entry.name not in ALLOWED_LAYERS:
             allowed = sorted(ALLOWED_LAYERS)
             violations.append(

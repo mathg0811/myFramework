@@ -42,7 +42,7 @@ Invariant rules (layers, dependencies, absolute prohibitions, physical caps, cir
 - **When hitting a physical cap:** First resolve it through meaningful responsibility separation within allowed paths (`_funcs/`, etc.). If clean separation cannot resolve it, stop immediately and report.
 - **Conditions for immediate stop + Git Issue draft (`.github/ISSUE_TEMPLATE/architecture_drift.md`):**
   1. The same test or error remains unresolved after **3 consecutive** fix attempts.
-  2. Requirements cannot be met without modifying a contract.
+  2. Requirements cannot be met without modifying a contract (in a continuous multi-module run, stop only the affected work and continue with the rest, `AGENTS.md` §5).
   3. A severe contract breach blocking current work is found outside allowed paths (for minor pre-existing drift, do not stop; record it under `DEFER` in `STATE/HANDOFF.md`).
 - **Signal-based session transitions:** Keep the same session while work progresses normally. Update `STATE/HANDOFF.md` and start a fresh session only when switching to a completely different module boundary, when the circuit breaker trips / Reviewer returns `BLOCK`, or when adherence to prior rules begins to degrade.
 

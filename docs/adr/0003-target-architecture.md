@@ -1,13 +1,12 @@
 # ADR-0003: Target architecture — a small framework over replaceable modules
 
-- Status: **Draft**. Agreed by the developer, 2026-12-29: §1, the module map (§3), the split rules (§4), and the
-  framework lock (§7.1). Proposed: everything else
-- This file is the **only owner of the target design** until approval. It always holds the latest agreed result: a
-  changed point is rewritten here, not added beside the old one
-- PR 109 is kept as an unverified early record; its layout and pilot are not the target
+- Status: **Draft**. Agreed by the developer, 2026-12-29: §1, the module map (§3), and the split criteria (§4).
+  Proposed: everything else
+- This file holds the design proposal and its rationale, **no active rules**. Active rules are in `AGENTS.md`, `.agents/`, and
+  `contracts/`; accepted parts of this design move into the contracts
+- A changed point is rewritten here, not added beside the old one
 - Existing contracts, architecture, and code are reference only for this ADR; data licences and consent
   (`DATA_POLICY.md`) still bind
-- No production code changes before the contracts are complete and approved
 - Background: [conformance review 2026-12-29](../reviews/2026-12-29.md)
 
 ## 1. Direction from the developer
@@ -19,7 +18,8 @@
 4. It covers the lifecycle from data collection to a deployable application or API, with a small codebase of its own.
 5. **PyTorch is the standard inside training and models.** Contracts and configuration depend on no AI framework, but
    convert to and from them easily. A useful external config format may be borrowed; a dependency on it may not.
-6. Inside a module, external libraries may be used freely. Only its inputs, outputs, and data contracts are independent.
+6. Inside a module, external libraries may be used; its inputs, outputs, and data contracts stay independent. The tiers in
+   `AGENTS.md` §2 make this precise.
 7. Models that cannot be exported get their own adapter behind the same contract.
 8. Projects live in isolated spaces inside this repository. They use a locked framework and request changes through
    issues.
@@ -75,16 +75,18 @@ application later.
 | ROS 2 `rclpy` is not on PyPI | Own environment; connect through messages, not imports |
 | TensorRT and the CVAT server were not checked | Check before adoption |
 
-## 4. When to adopt, split, or write
-Checked in this order:
-1. **Adopt** when an external library clearly provides it and is a market standard, with a compatible licence and
-   active maintenance.
-2. **Split** into its own application and repository when at least two hold: useful without this framework; conflicting
-   dependencies or environment; its own release cycle; its own interface or server. Connect by versioned files or an
-   API, never shared imports.
-3. **Write a small module** otherwise, behind the same contract, so it can be replaced later.
+## 4. When to split into a separate application
+An external library is preferred when it is a market standard with a compatible licence and active maintenance. Otherwise a
+part becomes its own application and repository when at least two hold: useful without this framework; conflicting
+dependencies or environment; its own release cycle; its own interface or server. It connects through versioned files or an
+API, never shared imports. Anything else is a small module behind the same contract.
 
-Each module's contract names its candidates and the reason for the choice.
+### 4.1 Open point: who owns PyTorch
+The module map gives PyTorch to `models` and `training`, and to `inference` for models that cannot be exported. Under the
+dependency tiers a framework used inside a module needs a single owner; with two owners it must move behind an adapter.
+**Proposal**: merge `models` and `training` into one module, `learning`, the single owner of PyTorch. It hands over a
+`ModelArtifact`. Native PyTorch inference is one runtime adapter beside ONNX Runtime. `evaluation` and `reasoning` exchange
+neutral arrays only. The map in §3 then has 13 units.
 
 ## 5. Contracts to define
 
@@ -100,15 +102,14 @@ Each module's contract names its candidates and the reason for the choice.
 | `EvaluationReport` | Metrics, conditions, baseline, gate result | evaluation → optimization, serving |
 | `RunRecord` | Config, versions, environment, produced artifacts | every stage |
 
-**Contract rules**
-- Dependencies: the standard library and numpy only. No PyTorch, ONNX, or ROS type crosses a module boundary.
+**Proposed contract conventions** (move to `contracts/_shared.md` on approval)
 - Every contract that leaves a process has a versioned serialized form.
 - Converters live in the module that uses the external type, never in `contracts`.
 - An ensemble returns a normal `Prediction`, so callers cannot tell one model from several.
 - A model's composition is internal; its heads appear only as named outputs.
 
 ### 5.1 Errors and logging
-Neither is a new module. What every module must share is in `contracts`; what is done with it has one owner.
+**Proposed**; moves to `contracts/_shared.md` on approval. Neither is a new module. What every module must share is in `contracts`; what is done with it has one owner.
 
 | Concern | Owner | Rule |
 |---------|-------|------|
@@ -142,31 +143,22 @@ projects/<name>/
   tests/  reports/
 ```
 
-- A project depends on the framework; neither the framework nor another project imports it.
-- A project loads its code through configuration as plugins. Domain values are never framework defaults.
-- Project code moves into the framework only when a second project needs it.
 - Each project has its own lock file. A shared uv workspace resolves all members together, so projects with conflicting
   dependencies could not coexist in one.
 - The framework's tests pass with `projects/` removed.
 - **Contract trial**: before approval, throwaway fakes run scenarios A, B, and C through the contracts outside
   production code. After approval they may stay as an isolated project that guards the contracts.
 
-### 7.1 Framework lock
-While a project is developed, the framework is fixed for it.
-- **Pinned version**: the project's lock file names a framework release. A path dependency on `src/` would follow every
-  edit, so it is not used; the project installs a tagged version.
-- **No framework edits from project work**: a pull request changes either one project or the framework, never both.
-  CI checks it.
-- **Change request**: a missing or wrong framework feature becomes an issue labelled `framework-request`. It states the
-  need, why a plugin or adapter cannot meet it, which contract it touches, and which scenarios it serves.
-- **While waiting**: the project may use a small workaround in its own space, linked to the issue and removed when the
-  request is released.
-- **Upgrade**: the framework changes in its own pull request and release; each project then upgrades on its own, after
-  its tests pass.
-- The lock starts with the first framework release built from this design.
+### 7.1 How the framework lock could be enforced (proposed)
+The rule itself is in `AGENTS.md` §2. Proposed mechanics, starting with the first release built from this design:
+- the project's lock file names a tagged framework release, because a path dependency on `src/` follows every edit;
+- CI rejects a pull request that changes both a project and the framework;
+- change requests carry the label `framework-request` and state the need, why a plugin cannot meet it, and the contract
+  touched;
+- a workaround in the project's own space is linked to its issue and removed after the release.
 
 ## 8. Path to approval
-1. Module map (§3) and split rules (§4) — agreed 2026-12-29
+1. Module map (§3) and split criteria (§4) — agreed 2026-12-29, except §4.1
 2. Contract details (§5), checked on paper against A, B, and C
 3. Contract trial with fakes; corrections
 4. Developer approval; decision rows, `VISION.md`, and `ARCHITECTURE.md` updated
