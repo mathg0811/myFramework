@@ -85,7 +85,8 @@ Agreed by the developer, 2026-12-29. The reason is cohesion, not a simpler adapt
 - a model definition and its training settings are always used and changed together (heads, losses, frozen layers, weights);
 - external model libraries hand over a model as a training framework object, so a boundary between the two would have to
   expose PyTorch;
-- the useful boundary is after training: other modules need the finished model, not how it was made.
+- the useful boundary is after training: other modules need the finished model, not how it was made;
+- a remote training job needs both at once: model and training settings are submitted as one bundle (developer).
 
 `learning` is therefore the single owner of PyTorch inside modules (Tier 3).
 
@@ -93,6 +94,8 @@ Agreed by the developer, 2026-12-29. The reason is cohesion, not a simpler adapt
 |---------|-------|
 | `ModelSpec`: backbone, heads, weights source, named inputs and outputs | Part of the `learning` contract; copied into the `ModelArtifact` |
 | `TrainSpec`: data version, losses, optimizer, schedule, frozen parts | Part of the `learning` contract; refers to a `ModelSpec`; stays out of inference |
+| Training job: `ModelSpec`, `TrainSpec`, data version, code version, environment | Part of the `learning` contract, serializable; the same job runs locally or in the cloud and returns a `ModelArtifact` |
+| Submitting a job to a cloud service | An adapter, one per service; checks that the data may leave the machine (`DATA_POLICY.md`) |
 | Loading external weights | An adapter, because it is external I/O |
 | An external backbone (for example a YOLO-family model) with own heads | Inside `learning`; seen from outside only as named outputs |
 | Native PyTorch inference | A runtime adapter beside ONNX Runtime, reading a `ModelArtifact` |
