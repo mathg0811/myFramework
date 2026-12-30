@@ -1,4 +1,4 @@
-"""Enforce that ``visionarch.shared.{core,ops}`` import only stdlib and numpy.
+"""Enforce that everything in ``visionarch.shared`` imports only stdlib and numpy.
 
 ER-2 in docs/ENGINEERING.md. An allowlist is stricter than a list of forbidden packages:
 any new third-party import fails here, not only the ones we thought of.
@@ -18,7 +18,21 @@ ALLOWED_THIRD_PARTY = frozenset({"numpy"})
 PACKAGES: dict[str, tuple[str, ...]] = {
     "core": ("visionarch.shared.core",),
     "ops": ("visionarch.shared.core", "visionarch.shared.ops"),
+    "errors": (),
+    "types": ("visionarch.shared.errors",),
+    "funcs": (
+        "visionarch.shared.errors",
+        "visionarch.shared.types",
+        "visionarch.shared.funcs",
+        "visionarch.shared.ops",
+    ),
 }
+
+
+def _files(package: str) -> list[Path]:
+    """All files of a package, or the one file of a module."""
+    folder = SRC / package
+    return sorted(folder.rglob("*.py")) if folder.is_dir() else [folder.with_suffix(".py")]
 
 
 def _imported_modules(path: Path) -> list[tuple[int, str]]:
@@ -40,15 +54,22 @@ def _is_allowed(module: str, internal: tuple[str, ...]) -> bool:
 
 
 FILES = [
-    pytest.param(package, path, id=f"{package}/{path.relative_to(SRC / package).as_posix()}")
+    pytest.param(package, path, id=path.relative_to(SRC).as_posix())
     for package in PACKAGES
-    for path in sorted((SRC / package).rglob("*.py"))
+    for path in _files(package)
 ]
 
 
 @pytest.mark.parametrize("package", sorted(PACKAGES))
 def test_package_has_files(package: str) -> None:
-    assert list((SRC / package).rglob("*.py")), f"no Python files under {SRC / package}"
+    assert all(path.is_file() for path in _files(package))
+    assert _files(package), f"no Python files under {SRC / package}"
+
+
+def test_every_file_of_shared_is_checked() -> None:
+    checked = {path for package in PACKAGES for path in _files(package)}
+    unchecked = set(SRC.rglob("*.py")) - checked - {SRC / "__init__.py"}
+    assert not unchecked, f"add to PACKAGES: {sorted(p.name for p in unchecked)}"
 
 
 @pytest.mark.parametrize(("package", "path"), FILES)
@@ -77,6 +98,9 @@ def test_imports_only_stdlib_numpy_and_allowed_internals(package: str, path: Pat
         ("visionarch.shared.ops.boxes", PACKAGES["core"], False),
         ("visionarch.shared.ops.boxes", PACKAGES["ops"], True),
         ("visionarch.shared.core_extra", PACKAGES["core"], False),
+        ("torch", PACKAGES["types"], False),
+        ("visionarch.shared.types", PACKAGES["errors"], False),
+        ("visionarch.modules.data", PACKAGES["funcs"], False),
     ],
 )
 def test_allowlist_rule(module: str, internal: tuple[str, ...], allowed: bool) -> None:

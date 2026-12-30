@@ -25,7 +25,7 @@ convert = [
     "onnxconverter-common>=1.14",
 ]
 # Building models (docs/ARCHITECTURE.md §3.1). Running a model needs none of these.
-train = ["torch>=2.6", "onnxscript>=0.5"]
+train = ["torch>=2.6", "torchvision>=0.21", "onnxscript>=0.5"]
 evaluate = ["pycocotools>=2.0.8"]
 serve = ["fastapi>=0.115", "uvicorn>=0.30"]
 
@@ -163,7 +163,6 @@ platform = "linux"
 files = [
     "src", "tests", "packages/visionarch-data/src", "packages/visionarch-data/tests",
     "packages/visionarch-train/src", "packages/visionarch-train/tests",
-    "projects/shapes_demo/src", "projects/shapes_demo/tests",
 ]
 strict = true
 warn_unreachable = true
@@ -190,8 +189,8 @@ disable_error_code = ["misc", "untyped-decorator"]
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests", "projects/shapes_demo/tests"]
-pythonpath = [".", "projects/shapes_demo/src"]  # tests import `tests.architecture` and `tests.cli_helpers`
+testpaths = ["tests", "packages/visionarch-data/tests", "packages/visionarch-train/tests"]
+pythonpath = ["."]  # tests import `tests.architecture` and `tests.cli_helpers`
 addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not gpu and not hil and not train"]
 markers = [
     "unit: isolated function- and class-level tests",
@@ -225,7 +224,7 @@ exclude_also = [
 
 # ---------------------------------------------------------------- import-linter
 # Dependency direction: ER-2 (docs/ENGINEERING.md); layers: docs/ARCHITECTURE.md §2.
-# The core allowlist (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
+# The allowlist of shared/ (stdlib + numpy only) is enforced by tests/architecture/test_core_dependencies.py.
 [tool.importlinter]
 root_packages = ["visionarch", "visionarch_data", "visionarch_train"]
 include_external_packages = true
@@ -241,6 +240,24 @@ layers = [
     "visionarch.adapters.runtime | visionarch.modules.tasks | visionarch.adapters.io | visionarch.modules.guardrails | visionarch.adapters.telemetry | visionarch.modules.evaluation | visionarch.modules.analysis",
     "visionarch.shared.ops",
     "visionarch.shared.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Modules with a contract are independent; only execution uses safety and reasoning (P6)"
+type = "independence"
+modules = [
+    "visionarch.modules.data",
+    "visionarch.modules.learning",
+    "visionarch.modules.optimization",
+    "visionarch.modules.evaluation",
+    "visionarch.modules.inference",
+    "visionarch.modules.safety",
+    "visionarch.modules.reasoning",
+    "visionarch.modules.execution",
+]
+ignore_imports = [
+    "visionarch.modules.execution.* -> visionarch.modules.safety",
+    "visionarch.modules.execution.* -> visionarch.modules.reasoning",
 ]
 
 [[tool.importlinter.contracts]]

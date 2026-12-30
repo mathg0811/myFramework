@@ -125,6 +125,8 @@ approving it, name the state file of its build; to use an external model, a YAML
 
 - `run` reads from a source until it ends or is told to stop. `advance_step` handles one observation for a caller that owns the
   loop: an HTTP server or a ROS 2 node.
+- The HTTP server keeps one loop per source. `DELETE /v1/steps/{source_id}` ends a source and returns its closing events;
+  an idle source ends when its place is needed, and all end with the server. Those closing events go to the log.
 - The order is fixed. A configuration chooses the parts and their values, not the order.
 - Every observation gives exactly one record, which says whether the prediction is new, held, or missing.
 - However a run ends, the actuator is halted first, then the source and the sinks are closed.
@@ -180,7 +182,8 @@ projects/<name>/
 ```
 
 - Volleyball is the first project. Court geometry, jump height, and swing speed live there, not in the framework.
-- Project code imports only the public symbols of the framework. The tests of the framework pass without `projects/`.
+- Project code imports only the public symbols of the framework. The tests of the framework pass without `projects/`;
+  the tests of the example projects run in a CI job of their own.
 - Each project has its own lock file, because a shared one would force all projects onto the same library versions.
 - The framework lock during project work is an active rule: [`AGENTS.md`](../AGENTS.md) §2.
 

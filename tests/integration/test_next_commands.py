@@ -15,27 +15,11 @@ import yaml
 from fastapi.testclient import TestClient
 
 from visionarch.adapters.files import read_document, write_document
-from visionarch.apps.ingest.main import IngestConfig
-from visionarch.apps.lifecycle.config import BuildConfig
 from visionarch.apps.main import main
-from visionarch.apps.measure.main import EvaluateConfig
-from visionarch.apps.run.config import RunConfig
 from visionarch.apps.serve.main import create_app
-from visionarch.apps.settings import File, ModelFile, load
+from visionarch.shared.errors import InvalidInputError
 from visionarch.shared.types import Head, Label, Sample
 
-REPO = Path(__file__).resolve().parents[2]
-KINDS: dict[str, type[File]] = {
-    "build": BuildConfig,
-    "evaluate": EvaluateConfig,
-    "ingest": IngestConfig,
-    "yolox": ModelFile,
-}
-CONFIGS = [
-    path
-    for project in ("coco_check", "shapes_demo")
-    for path in sorted((REPO / "projects" / project / "configs").glob("*.yaml"))
-]
 Write = Callable[[str, dict[str, Any]], str]
 RED = {"xyxy_px": np.array([[16.0, 8, 24, 16]]), "score": np.ones(1), "class_id": np.zeros(1, int)}
 FALLBACK = {
@@ -153,13 +137,6 @@ def run_config(**changes: Any) -> dict[str, Any]:
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("path", CONFIGS, ids=lambda path: f"{path.parts[-3]}-{path.stem}")
-def test_shipped_configurations_are_valid(path: Path) -> None:
-    kind = KINDS.get(path.stem.split("_")[0], RunConfig)
-    assert load(kind, path).schema_version == 1
-
-
-@pytest.mark.integration
 def test_a_started_build_refuses_a_changed_configuration(
     write: Write, without_torch: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -226,9 +203,48 @@ def test_accuracy_and_latency_of_a_released_model(
     assert 0 < metrics["latency_p50_s"] <= metrics["latency_p99_s"]
 
 
+def server(write: Write) -> str:
+    return write("serve.yaml", run_config(source=None, sinks=[], report=""))
+
+
+@pytest.mark.integration
+def test_closing_a_source_returns_its_open_tracks_and_starts_anew(released: Write) -> None:
+    content = cv2.imencode(".png", red_image())[1].tobytes()
+    with TestClient(create_app(server(released))) as client:
+        client.post("/v1/steps/cam", content=content)
+        (event,) = client.delete("/v1/steps/cam").json()["closing_events"]
+        assert event["name"] == "track"
+        assert client.delete("/v1/steps/cam").status_code == 404
+        assert client.post("/v1/steps/cam", content=content).json()["seq"] == 0
+
+
+@pytest.mark.integration
+def test_an_idle_source_makes_room_but_one_in_use_does_not(
+    released: Write, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    monkeypatch.setattr("visionarch.apps.serve.main.MAX_SOURCES", 1)
+    content = cv2.imencode(".png", red_image())[1].tobytes()
+    with TestClient(create_app(server(released))) as client:
+        assert client.post("/v1/steps/a", content=content).status_code == 200
+        assert client.post("/v1/steps/b", content=content).status_code == 503
+        monkeypatch.setattr("visionarch.apps.serve.main.IDLE_S", 0.0)
+        assert client.post("/v1/steps/b", content=content).status_code == 200
+        counts = client.get("/v1/health").json()["counts"]
+        assert counts["source_closed{reason=idle}"] == 1
+    assert "source a closed (idle)" in caplog.text
+    assert "source b closed (shutdown)" in caplog.text
+
+
+@pytest.mark.integration
+def test_a_server_refuses_sinks_that_it_would_not_use(released: Write) -> None:
+    with pytest.raises(InvalidInputError, match="no sinks"):
+        create_app(released("serve.yaml", run_config(source=None)))
+
+
 @pytest.mark.integration
 def test_server_answers_each_image_and_names_bad_input(released: Write) -> None:
-    client = TestClient(create_app(released("serve.yaml", run_config(source=None, sinks=[]))))
+    client = TestClient(create_app(server(released)))
     content = cv2.imencode(".png", red_image())[1].tobytes()
     answers = [client.post("/v1/steps/cam", content=content).json() for _ in range(2)]
     assert [a["seq"] for a in answers] == [0, 1]
