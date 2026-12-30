@@ -7,7 +7,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from visionarch.shared.ops.boxes import iou_matrix
+from visionarch.shared.errors import ContractViolationError
+from visionarch.shared.funcs.matching import match_boxes
 from visionarch.shared.types import Array, Event, Head, Step, Timestamp
 
 
@@ -18,6 +19,12 @@ class _Track:
     kind: int
     began: Timestamp
     seen: Timestamp
+
+
+def _open(memory: object) -> tuple[tuple[_Track, ...], int]:
+    if not isinstance(memory, tuple):
+        raise ContractViolationError("this memory was not made by the tracker")
+    return memory
 
 
 class IouTracker:
@@ -37,9 +44,7 @@ class IouTracker:
         self, step: Step, values: Mapping[str, Head], memory: object
     ) -> tuple[object, Mapping[str, Head], tuple[Event, ...]]:
         """Match greedily, best overlap first; only boxes of the same class match."""
-        assert isinstance(memory, tuple)
-        tracks: tuple[_Track, ...] = memory[0]
-        number: int = memory[1]
+        tracks, number = _open(memory)
         now = step.observation.t
         gone = tuple(t for t in tracks if now.seconds_since(t.seen) > self._max_gap_s)
         alive = [t for t in tracks if now.seconds_since(t.seen) <= self._max_gap_s]
@@ -47,13 +52,10 @@ class IouTracker:
         boxes, kinds = head.arrays["xyxy_px"], head.arrays["class_id"]
         ids = np.zeros(len(boxes), np.int64)
         if alive and len(boxes):
-            overlap = iou_matrix(np.stack([t.box for t in alive]), boxes)
-            overlap[np.array([t.kind for t in alive])[:, None] != kinds[None]] = 0
-            while overlap.max() >= self._iou:
-                row, column = np.unravel_index(np.argmax(overlap), overlap.shape)
+            known = np.stack([t.box for t in alive]), np.array([t.kind for t in alive])
+            for row, column in match_boxes(*known, boxes, kinds, self._iou):
                 ids[column] = alive[row].number
                 alive[row] = replace(alive[row], box=boxes[column], seen=now)
-                overlap[row], overlap[:, column] = 0, 0
         for column in np.flatnonzero(ids == 0):
             alive.append(_Track(number, boxes[column], int(kinds[column]), now, now))
             ids[column], number = number, number + 1
@@ -62,8 +64,7 @@ class IouTracker:
 
     def finish(self, memory: object) -> tuple[Event, ...]:
         """Every track that is still open ends."""
-        assert isinstance(memory, tuple)
-        return self._ended(memory[0])
+        return self._ended(_open(memory)[0])
 
     def _ended(self, tracks: tuple[_Track, ...]) -> tuple[Event, ...]:
         return tuple(

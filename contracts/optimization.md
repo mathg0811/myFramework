@@ -78,20 +78,26 @@
 | Function | Guarantee |
 |----------|-----------|
 | `optimize` | A new artifact with the same `ModelSpec` and a `RunRecord` that names its source |
-| `check_parity` | One verdict per `<head>.<array>`: the largest difference over all pairs against its tolerance |
+| `check_parity` | One verdict per key of `tolerances`, which is `<head>.<array>`: the largest difference over all pairs against its tolerance |
+
+**Boxes.** In heads of kind `boxes`, a box is compared with the box of the same class that overlaps it most (IoU at least
+0.5, best overlap first, each box used once). The key `<head>.unmatched` is the largest share of boxes, over all pairs and
+both sides, that may stay without a counterpart. Without this key, one unmatched box rejects every key of the head.
+Boxes near the score threshold of the codec are the expected case; `evaluation` judges their effect on accuracy.
 
 ## 4. Errors
 | Error | When |
 |-------|------|
-| `InvalidInputError` | A `torch` artifact, `int8` without calibration data, no pairs |
+| `InvalidInputError` | A `torch` artifact, `int8` without calibration data, no pairs, `unmatched` for a head of another kind |
 | `ContractViolationError` | The optimizer returned no files |
 | `Dependency*Error` | Raised by the optimizer; passed through |
 
 ## 5. Invariants and limits
 - The source artifact is never changed.
-- A missing head or a different number of rows is a `reject`, not an error.
-- Limit: `check_parity` compares rows by position. Where quantization changes the order of detections, `evaluation` decides.
+- A missing head or array, another head kind, or different shapes are a `reject`, not an error.
+- Limit: rows of all other kinds are compared by position.
 
 ## 6. Mandatory test vectors
 - definition survives and lineage points back
 - parity
+- boxes are compared by overlap and unmatched boxes are limited

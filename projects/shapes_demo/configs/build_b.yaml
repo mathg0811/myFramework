@@ -25,9 +25,8 @@ check:
   metrics:
     - {type: coco_boxes, params: {head: shape}}
     - {type: class_accuracy, params: {head: light}}
-  # Boxes are not compared one by one: a box at the score threshold appears in only one of two
-  # equally good models, so their count differs. The accuracy limits below judge the final file.
-  tolerances: {light.score: 0.02}
+  # Set after measuring FP16; a box close to the score threshold may appear in only one model.
+  tolerances: {shape.xyxy_px: 5.0, shape.score: 0.02, shape.unmatched: 0.001, light.score: 0.02}
   limits:
     - {metric: coverage, higher_is_better: true, bound: 1.0}
     - {metric: shape/ap50, higher_is_better: true, bound: 0.9}
