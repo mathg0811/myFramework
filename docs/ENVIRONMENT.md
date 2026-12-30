@@ -92,7 +92,7 @@ large image datasets follow §5 rule 1. Docker Desktop not starting after an unc
 [troubleshooting/2026-12-16-docker-desktop-stale-socket.md](troubleshooting/2026-12-16-docker-desktop-stale-socket.md).
 
 ## 4. Model Store
-Model files never go into git (`ARCHITECTURE.md` §5.12). They live in `VISIONARCH_MODELS`
+Model files never go into git. They live in `VISIONARCH_MODELS`
 (default `~/.cache/visionarch/models`; on Windows `%USERPROFILE%\.cache\visionarch\models`).
 
 ```bash

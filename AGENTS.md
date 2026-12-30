@@ -107,8 +107,8 @@ Every topic has **exactly one owner**. Other documents link to the owner; they n
 | Milestones, their scope and exit criteria, current milestone | `docs/ROADMAP.md` |
 | Tasks, task status, in-flight progress, handoff notes | GitHub Issues (each assigned to a milestone) |
 | Decisions (what, why, when) and open questions | `docs/DECISIONS.md` (long rationale in `docs/adr/`) |
-| Structural principles P1–P6, layers, data flow, folder structure, contracts, conventions, guardrail rules, design risks | `docs/ARCHITECTURE.md` (exact signatures: the code in `src/visionarch/shared/core/`) |
-| Module contracts (one per module, created in Phase R2) and shared contract conventions | `contracts/` |
+| Structural principles P1–P6, layers, data flow, folder structure, contracts, conventions, guardrail rules, design risks | `docs/ARCHITECTURE.md` (exact types: `src/visionarch/shared/types.py`; signatures: `contracts/`) |
+| Module contracts (one per module) and shared contract conventions | `contracts/` |
 | Refactoring phases R0–R3: status, exit criteria, evidence; refactoring scope lock and deferred drift | `STATE/MILESTONES.md`; `STATE/HANDOFF.md` |
 | Legacy operational knowledge (`keep` / `change` / `delete` / `unknown`) | `STATE/LEGACY_INVENTORY.md` (procedure: `docs/LEGACY_MIGRATION.md`) |
 | Role procedures for coder, reviewer, orchestrator | `.agents/` |

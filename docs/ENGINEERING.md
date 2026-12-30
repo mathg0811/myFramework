@@ -27,12 +27,12 @@ reason in [`DECISIONS.md`](DECISIONS.md).
 ## 2. Engineering Rules
 | ID | Rule |
 |----|------|
-| **ER-1** | **Docs first.** A new or changed contract is written in `ARCHITECTURE.md` (or an ADR) before or in the same PR as the code, together with its contract tests. |
-| **ER-2** | **Dependency direction.** Imports follow the layers in `ARCHITECTURE.md` §2; siblings never import each other. `visionarch.shared.core` imports only the standard library and numpy. Inference code never imports data-engine or training code (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py` (`core` and `ops`: stdlib + numpy only). |
-| **ER-3** | **Errors come from the taxonomy.** Raise subclasses of `VisionArchError` (`ARCHITECTURE.md` §5.10); never a bare `Exception`. |
+| **ER-1** | **Docs first.** A new or changed contract is written in `contracts/` before or in the same PR as the code, together with its contract tests. |
+| **ER-2** | **Dependency direction.** Imports follow `ARCHITECTURE.md` §2, which names the only imports between modules. `shared/` imports only the standard library and numpy. `inference` never imports `learning` or `data` (P6). Enforced in CI by import-linter (`pyproject.toml`) and `tests/architecture/test_core_dependencies.py` (all of `shared/`: stdlib + numpy only). |
+| **ER-3** | **Errors come from the taxonomy.** Raise subclasses of `VisionArchError` ; never a bare `Exception`. |
 | **ER-4** | **Windows compatibility.** Assume `multiprocessing` spawn; use `pathlib`; never hand-parse paths or URIs (`urllib.parse` + `url2pathname` for `file:` URIs); make CUDA DLL search paths explicit; prefer Python tooling over shell scripts. |
 | **ER-5** | **Incremental delivery.** Skeleton → contracts → fake implementation → real implementation. One PR = one concern. |
-| **ER-6** | **Vectorize hot paths.** Per-frame and per-detection work uses numpy on whole arrays; Python loops over detections or keypoints hold the GIL (`ARCHITECTURE.md` §3, design warning 2). |
+| **ER-6** | **Vectorize hot paths.** Per-frame and per-detection work uses numpy on whole arrays; Python loops over detections or keypoints hold the GIL and block other threads. |
 
 ## 3. Testing
 | Kind | Location | Purpose |
@@ -42,6 +42,7 @@ reason in [`DECISIONS.md`](DECISIONS.md).
 | Architecture | `tests/architecture/` | Architecture gates with a frozen baseline ([README](../tests/architecture/README.md)) and the `core` allowlist |
 | Integration | `tests/integration/` | CLI and pipeline with a real source, configuration errors, runtime errors |
 | System, SIL | `tests/system/sil/` | The assembled application on the shipped demo configs, fake models |
+| System, training | `tests/system/train/` | The `learning` module with real PyTorch; its own CI job, excluded by default |
 | System, HIL | `tests/system/hil/` | Tests that need an NVIDIA GPU or fetched model files; the only place where a skip is allowed |
 | Workspace packages | `packages/<name>/tests/` | Tests of `visionarch-data` / `visionarch-train`; one shared root config (no `conftest.py` there: its module name would clash with `tests/conftest.py`) |
 
@@ -76,8 +77,8 @@ Configured in `pyproject.toml`; CI fails on any violation. Commands: [`ENVIRONME
   Ignored with reasons in `pyproject.toml`: `D105`, `D107`, `N818`.
 - Type checking: mypy **strict for the whole package and tests** (D-025); relax per module only with a recorded reason.
 - Docstrings: Google style on every public module, class, and function; constructor arguments are documented in the class docstring.
-- Registries: register classes with `REGISTRY.add(name, Cls)` after the class body (`ARCHITECTURE.md` §5.9).
-- Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only argument (`ARCHITECTURE.md` §5.8).
+- Registries: register classes with `REGISTRY.add(name, Cls)` after the class body (current code; the target is `ARCHITECTURE.md` §6).
+- Components that report metrics take `metrics: Metrics = NULL_METRICS` as a keyword-only argument (current code).
 - **Registered components are configurable**: every constructor parameter has a type hint that YAML values can be
   validated against (str, numbers, bools, enums, tuples, lists, dicts). Services are injected, never configured:
-  `metrics` for every component, a loaded `backend` for task models (`ARCHITECTURE.md` §3.1).
+  `metrics` for every component, a loaded `backend` for task models (current code; the target is `ARCHITECTURE.md` §6).

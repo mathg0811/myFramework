@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "content": {
+    "subject": "yolox_nano@0.1.1rc0",
+    "dataset": "coco-val2017",
+    "metrics": {
+      "coverage": 1.0,
+      "object/ap": 0.2589290275198264,
+      "object/ap50": 0.4145610052541675,
+      "object/recall": 0.4218728080029011
+    },
+    "conditions": {
+      "python": "3.11.18",
+      "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+      "numpy": "2.4.6",
+      "onnxruntime": "1.32.0",
+      "opencv-python-headless": "5.1.0.95",
+      "torch": "2.16.0",
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz x4"
+    },
+    "run": {
+      "run_id": "evaluate-b4a352781a50",
+      "kind": "evaluate",
+      "config_sha256": "b4a352781a50f6b54b88afd1a3bcdfb0b0adf9654310dbb39fe1ca98a3fdc085",
+      "code_version": "9d1651a44fec",
+      "environment": {
+        "python": "3.11.18",
+        "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+        "numpy": "2.4.6",
+        "onnxruntime": "1.32.0",
+        "opencv-python-headless": "5.1.0.95",
+        "torch": "2.16.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz x4"
+      },
+      "inputs": [
+        "coco-val2017"
+      ]
+    }
+  }
+}

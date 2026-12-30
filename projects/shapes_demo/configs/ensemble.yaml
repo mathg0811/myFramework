@@ -1,0 +1,23 @@
+# Scenario B: two multi-head models as an ensemble, at the speed of the recording, with a deadline.
+# The state files name the candidates of the two builds. After approval, write shapes@1 instead.
+schema_version: 1
+project: shapes_demo
+machine: {root: runs/shapes, threads: 4}
+source: {type: video_file, params: {path: runs/shapes/unseen/video001.mp4, realtime: true}}
+predict:
+  type: ensemble
+  params:
+    models: [runs/shapes/shapes-1-state.json, runs/shapes/shapes_b-1b-state.json]
+    combiners:
+      shape: {type: merge_boxes}
+      light: {type: mean_values, params: {array: score}}
+heads: [shape, light]
+analyzers:
+  - {type: iou_tracker, params: {head: shape}}
+fallback: {max_attempts: 1, on_transient: hold, hold_max_age_s: 0.2, on_invalid_output: miss, on_unavailable: switch}
+spare: {type: model, params: {model: runs/shapes/shapes-1-state.json}}
+timeout_s: 0.035
+deadline_s: 0.04
+sinks:
+  - {type: jsonl, params: {path: runs/shapes/out/ensemble.jsonl}}
+report: runs/shapes/out/ensemble-report.json

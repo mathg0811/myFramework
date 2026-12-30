@@ -1,11 +1,9 @@
-# ADR-0003: Target architecture — a small framework over replaceable modules
+# ADR-0003: Reasons for the target architecture
 
-- Status: **Draft**. Agreed by the developer, 2026-12-29: §1, the module map (§3), and the split criteria (§4).
-  Proposed: everything else
-- This file holds the design proposal and its rationale, **no active rules**. Active rules are in `AGENTS.md`, `.agents/`, and
-  `contracts/`; accepted parts of this design move into the contracts
-- A changed point is rewritten here, not added beside the old one
-- Existing contracts, architecture, and code are reference only for this ADR; data licences and consent
+- Status: **Draft**, accepted together with [`ARCHITECTURE.md`](../ARCHITECTURE.md) and the contracts
+- A record of reasons, candidates, and rejected alternatives, for reference only. The architecture itself is defined in
+  `ARCHITECTURE.md`, details in the contracts, active rules in `AGENTS.md` and `.agents/`
+- Existing contracts, architecture, and code are reference only for the target design; data licences and consent
   (`DATA_POLICY.md`) still bind
 - Background: [conformance review 2026-12-29](../reviews/2026-12-29.md)
 
@@ -26,41 +24,26 @@
 9. After approval, implementation runs in one continuous effort. It stops when initial development and operation are
    possible, or when a contract change is unavoidable and no other work remains.
 
-## 2. System view
-
-```text
-             contracts + assembly (own code, no AI framework)
-  ┌────────┬──────────┬───────────┬──────────────┬────────────┐
-  data ──▶ models ──▶ training ──▶ evaluation ──▶ optimization ──▶ inference
-   ▲                                    gate            gate          │
-   │                                                                  ▼
-   │                 input ──▶ execution: predict ▶ safety ▶ reasoning ▶ output / action
-   │                   ▲                                          │         │
-   │                   └──────── environment (scenario C) ◀───────┼─────────┘
-   └──────────── cases worth labelling ◀──────────────────────────┘
-                                                         serving wraps execution as an app or API
-```
-
-## 3. Module map
+## 2. External candidates
 **Own**: written here. **Adopt**: an external library behind an adapter. **Split candidate**: may become its own
-application later.
+application later. The developer agreed on the units on 2026-12-29. `contracts` became the layer `shared/`; `io` and
+`telemetry` became adapters; `assembly` and `serving` became apps; the other eight are modules.
 
-| Module | Boundary functions (draft) | External candidates | Verdict |
-|--------|----------------------------|---------------------|---------|
-| `contracts` | Types, error types, validation, versioning, serialization | numpy; JSON Schema for the serialized form | Own |
-| `assembly` | `load_config`, `build`, `register` | pydantic | Own, thin |
-| `data` | `ingest`, `select`, `label`, `split`, `load` | CVAT, Label Studio, FiftyOne, DVC, Hugging Face `datasets` | Adopt; split candidate |
-| `models` | `build_model`, `compose_heads`, `ensemble`, `predict_next_state` | PyTorch, torchvision, timm, Transformers, segmentation-models-pytorch | Adopt; own the composition |
-| `training` | `fit`, `resume`, `track` | Lightning or Accelerate, Optuna, MLflow or W&B | Adopt |
-| `evaluation` | `evaluate`, `benchmark`, `compare`, `gate` | TorchMetrics, pycocotools, TrackEval | Adopt metrics; own the gates |
-| `optimization` | `export`, `quantize`, `verify_parity` | `torch.export`, ONNX, torchao, NVIDIA Model Optimizer | Adopt; own the parity check |
-| `inference` | `load`, `infer`, `close` | ONNX Runtime, TensorRT, OpenVINO, ExecuTorch, native PyTorch | Adopt, one adapter each |
-| `execution` | `run`, `step`, `stop` (open and closed loop, deadlines) | ROS 2 executors for C; Ray for scale-out | Own, thin |
-| `reasoning` | `update_state`, `track`, `analyze` | Supervision, Roboflow Trackers | Adopt trackers; own the contract |
-| `safety` | `check`, `shield`, `fallback`, `combine_uncertainty` | Torch-Uncertainty (training side) | Own |
-| `io` | `read`, `write`, `act`, `reset` | OpenCV, PyAV, ROS 2, MuJoCo, Gymnasium, MCAP, Rerun | Adopt; ROS bridge is a split candidate |
-| `serving` | `serve`, `health` | FastAPI, BentoML, LitServe | Adopt |
-| `telemetry` | `count`, `time`, `log` | OpenTelemetry, Prometheus client | Adopt |
+| Unit | External candidates | Verdict |
+|------|---------------------|---------|
+| `contracts` | numpy; JSON Schema for the serialized form | Own |
+| `assembly` | pydantic | Own, thin |
+| `data` | CVAT, Label Studio, FiftyOne, DVC, Hugging Face `datasets` | Adopt; split candidate |
+| `learning` | PyTorch, torchvision, timm, Transformers, segmentation-models-pytorch; Lightning or Accelerate, Optuna | Adopt; own the composition |
+| `evaluation` | TorchMetrics, pycocotools, TrackEval | Adopt metrics; own the gates |
+| `optimization` | ONNX Runtime tools, NVIDIA Model Optimizer | Adopt; own the parity check |
+| `inference` | ONNX Runtime, TensorRT, OpenVINO, ExecuTorch, native PyTorch | Adopt, one adapter each |
+| `execution` | ROS 2 executors for C; Ray for scale-out | Own, thin |
+| `reasoning` | Supervision, Roboflow Trackers | Adopt trackers; own the contract |
+| `safety` | Torch-Uncertainty (training side) | Own |
+| `io` | OpenCV, PyAV, ROS 2, MuJoCo, Gymnasium, MCAP, Rerun | Adopt; ROS bridge is a split candidate |
+| `serving` | FastAPI, BentoML, LitServe | Adopt |
+| `telemetry` | OpenTelemetry, Prometheus client | Adopt |
 
 **Checked on PyPI, 2026-12-29** (latest release and declared licence; not a legal review, and not tried in code):
 
@@ -75,91 +58,57 @@ application later.
 | ROS 2 `rclpy` is not on PyPI | Own environment; connect through messages, not imports |
 | TensorRT and the CVAT server were not checked | Check before adoption |
 
-## 4. When to split into a separate application
-An external library is preferred when it is a market standard with a compatible licence and active maintenance. Otherwise a
-part becomes its own application and repository when at least two hold: useful without this framework; conflicting
-dependencies or environment; its own release cycle; its own interface or server. It connects through versioned files or an
-API, never shared imports. Anything else is a small module behind the same contract.
+## 3. Splitting into separate applications
+The developer wants large parts to become applications of their own, so that this repository stays small. The criteria are
+in [`ARCHITECTURE.md`](../ARCHITECTURE.md) §5.1.
 
-### 4.1 Open point: who owns PyTorch
-The module map gives PyTorch to `models` and `training`, and to `inference` for models that cannot be exported. Under the
-dependency tiers a framework used inside a module needs a single owner; with two owners it must move behind an adapter.
-**Proposal**: merge `models` and `training` into one module, `learning`, the single owner of PyTorch. It hands over a
-`ModelArtifact`. Native PyTorch inference is one runtime adapter beside ONNX Runtime. `evaluation` and `reasoning` exchange
-neutral arrays only. The map in §3 then has 13 units.
+## 4. Why models and training are one module
+Agreed by the developer, 2026-12-29. The reason is cohesion, not a simpler adapter:
+- a model definition and its training settings are always used and changed together (heads, losses, frozen layers, weights);
+- external model libraries hand over a model as a training framework object, so a boundary between the two would have to
+  expose PyTorch;
+- the useful boundary is after training: other modules need the finished model, not how it was made;
+- a remote training job needs both at once: model and training settings are submitted as one bundle (developer).
 
-## 5. Contracts to define
+`learning` is therefore the single owner of PyTorch inside modules (Tier 3).
 
-| Contract | Carries | Crosses |
-|----------|---------|---------|
-| `Observation` | Timestamped streams: images, depth, joint states, text | io → execution, data |
-| `Prediction` | Named outputs per head, with uncertainty and source model | inference → safety, reasoning |
-| `State` | Estimated or predicted world state, time, horizon, uncertainty | reasoning, world model → policy |
-| `Action` | Proposed command, action space, validity time | model → safety shield → io |
-| `Verdict` | Accept, flag, or reject, with reasons | safety → everything downstream |
-| `DatasetVersion` | Samples, labels, splits, licence, hashes | data → training, evaluation |
-| `ModelArtifact` | Files, input / output specification, runtime, lineage | training → optimization → inference |
-| `EvaluationReport` | Metrics, conditions, baseline, gate result | evaluation → optimization, serving |
-| `RunRecord` | Config, versions, environment, produced artifacts | every stage |
+| Concern | Where |
+|---------|-------|
+| `ModelSpec`: backbone, heads, weights source, named inputs and outputs | Part of the `learning` contract; copied into the `ModelArtifact` |
+| `TrainSpec`: data version, losses, optimizer, schedule, frozen parts | Part of the `learning` contract; refers to a `ModelSpec`; stays out of inference |
+| Training job: `ModelSpec`, `TrainSpec`, data version, code version, environment | Part of the `learning` contract, serializable; the same job runs locally or in the cloud and returns a `ModelArtifact` |
+| Submitting a job to a cloud service | An adapter, one per service; checks that the data may leave the machine (`DATA_POLICY.md`) |
+| Loading external weights | An adapter, because it is external I/O |
+| An external backbone (for example a YOLO-family model) with own heads | Inside `learning`; seen from outside only as named outputs |
+| Native PyTorch inference | A runtime adapter beside ONNX Runtime, reading a `ModelArtifact` |
+| Combining several finished models at run time | Outside `learning`: it works on `Prediction`s |
 
-**Proposed contract conventions** (move to `contracts/_shared.md` on approval)
-- Every contract that leaves a process has a versioned serialized form.
-- Converters live in the module that uses the external type, never in `contracts`.
-- An ensemble returns a normal `Prediction`, so callers cannot tell one model from several.
-- A model's composition is internal; its heads appear only as named outputs.
+Rejected: separate `models` and `training` modules. Their contract would expose PyTorch objects or duplicate them in
+neutral types. Reconsider if a second training framework is needed or if model definitions gain users outside training.
 
-### 5.1 Errors and logging
-**Proposed**; moves to `contracts/_shared.md` on approval. Neither is a new module. What every module must share is in `contracts`; what is done with it has one owner.
+## 5. Main choices
 
-| Concern | Owner | Rule |
-|---------|-------|------|
-| Error types | `contracts` | One small hierarchy, grouped by what the caller can do: retry, degrade, or stop |
-| Conversion of library errors | Each adapter | An external exception never crosses a module boundary; the original is kept as the cause |
-| Reaction to an error | `safety` | The fallback policy chooses retry, switch, last good result, empty result, or stop |
-| Carrying out the reaction | `execution` | The only place that retries, switches, or stops a run |
-| Diagnostic log lines | Every module | Python's standard `logging`; modules never configure handlers |
-| Metrics and structured events | Interface in `contracts`, implementation in `telemetry` | Injected by `assembly`; a module never imports `telemetry` |
-| Log format, destinations, alerts | `telemetry`, set up by `assembly` or `serving` | One setup per process |
+| Choice | Reason |
+|--------|--------|
+| A prediction is a set of named heads of known kinds | One type serves a single model, a multi-head model, a cascade, and an ensemble |
+| `State` uses the same heads as `Prediction`, plus a horizon | A world model and an analyzer produce the same thing |
+| An actuator accepts only a `ShieldedAction` | A proposal of a model can never reach a device unchecked |
+| A step says whether its prediction is new, held, or missing; only new ones change memory | A held result must not look like a motionless person (`LEGACY_INVENTORY.md` C1 - C4) |
+| `safety` chooses the reaction to an error, `execution` carries it out | One place each to change policy and mechanics |
+| Problems that do not stop a run are verdicts, counted by `execution` | No other module needs a metrics interface |
+| A training job is one document | The same job runs here or in the cloud |
+| Export belongs to `learning`, optimization starts from the exported file | Keeps PyTorch in one module |
+| The order of model building is code in an app, with a saved state, not an agent or a workflow engine | Repeatable, and it survives waiting for people and remote machines |
+| Only a person releases a model | A gate can reject, it cannot approve |
+| Data types that an adapter receives are shared types | Adapters never import modules |
 
-- An error is a failure to produce a result; a `Verdict` judges a result that exists. They are not mixed.
-- No module drops an error silently: it raises, or it records an event and says what it did instead.
-- Failure of a metrics or log exporter never stops a run; it is counted and reported at the end.
+Rejected: a generic pipeline graph configured in YAML. Three scenarios need one fixed order of steps, and a graph language
+would grow into a framework of its own.
 
-## 6. Configuration
-- One schema of our own, independent of external tools: `type` selects an implementation, the other keys configure it.
-- An adapter converts it to the library's native form (for example, Trainer arguments).
-- Library-specific settings sit under that adapter's own key and are validated by the adapter, so changing the library
-  changes one section.
-- Selection, wiring, and values only. Logic is code.
-
-## 7. Isolated project spaces
-
-```text
-src/visionarch/            framework: contracts, assembly, own modules, adapters
-projects/<name>/
-  pyproject.toml, lock     own dependencies and environment
-  configs/                 assembly and domain values
-  src/<package>/           project-only algorithms, loaded as plugins
-  tests/  reports/
-```
-
-- Each project has its own lock file. A shared uv workspace resolves all members together, so projects with conflicting
-  dependencies could not coexist in one.
-- The framework's tests pass with `projects/` removed.
-- **Contract trial**: before approval, throwaway fakes run scenarios A, B, and C through the contracts outside
-  production code. After approval they may stay as an isolated project that guards the contracts.
-
-### 7.1 How the framework lock could be enforced (proposed)
+## 6. How the framework lock could be enforced (proposed)
 The rule itself is in `AGENTS.md` §2. Proposed mechanics, starting with the first release built from this design:
 - the project's lock file names a tagged framework release, because a path dependency on `src/` follows every edit;
 - CI rejects a pull request that changes both a project and the framework;
 - change requests carry the label `framework-request` and state the need, why a plugin cannot meet it, and the contract
   touched;
 - a workaround in the project's own space is linked to its issue and removed after the release.
-
-## 8. Path to approval
-1. Module map (§3) and split criteria (§4) — agreed 2026-12-29, except §4.1
-2. Contract details (§5), checked on paper against A, B, and C
-3. Contract trial with fakes; corrections
-4. Developer approval; decision rows, `VISION.md`, and `ARCHITECTURE.md` updated
-5. Implementation in one continuous effort, with verification and gates

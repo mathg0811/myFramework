@@ -3,7 +3,6 @@
   "gates": {
     "CONTRACT_SPEC_ALIGNMENT": {
       "src/visionarch/modules/analysis: missing contracts/analysis.md": 1,
-      "src/visionarch/modules/evaluation: missing contracts/evaluation.md": 1,
       "src/visionarch/modules/guardrails: missing contracts/guardrails.md": 1,
       "src/visionarch/modules/pipeline: missing contracts/pipeline.md": 1,
       "src/visionarch/modules/tasks: missing contracts/tasks.md": 1

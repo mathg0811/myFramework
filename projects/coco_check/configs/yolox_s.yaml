@@ -1,0 +1,27 @@
+# Official YOLOX-s export, fetched on first use and verified by its hash.
+schema_version: 1
+version: 0.1.1rc0
+license: unknown
+license_notes: ["code and weights: Apache-2.0 (Megvii); trained on COCO images with mixed rights"]
+model:
+  name: yolox_s
+  backbone: yolox-s
+  weights:
+    uri: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx
+    sha256: c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063
+    size_bytes: 35858002
+  inputs: [{name: image, kind: image, shape: [640, 640, 3]}]
+  params: {codec: {type: yolox, params: {score: 0.001, iou: 0.65}}}
+  heads:
+    - name: object
+      kind: boxes
+      labels: [
+        person, bicycle, car, motorcycle, airplane, bus, train, truck, boat, traffic light,
+        fire hydrant, stop sign, parking meter, bench, bird, cat, dog, horse, sheep, cow,
+        elephant, bear, zebra, giraffe, backpack, umbrella, handbag, tie, suitcase, frisbee,
+        skis, snowboard, sports ball, kite, baseball bat, baseball glove, skateboard,
+        surfboard, tennis racket, bottle, wine glass, cup, fork, knife, spoon, bowl, banana,
+        apple, sandwich, orange, broccoli, carrot, hot dog, pizza, donut, cake, chair, couch,
+        potted plant, bed, dining table, toilet, tv, laptop, mouse, remote, keyboard,
+        cell phone, microwave, oven, toaster, sink, refrigerator, book, clock, vase, scissors,
+        teddy bear, hair drier, toothbrush]

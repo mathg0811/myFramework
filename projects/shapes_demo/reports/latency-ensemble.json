@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "content": {
+    "subject": "shapes@7a889ae9f04d+shapes_b@f10e774c0522",
+    "dataset": "",
+    "metrics": {
+      "latency_p50_s": 0.006378697,
+      "latency_p99_s": 0.007444022000000001
+    },
+    "conditions": {
+      "python": "3.11.18",
+      "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+      "numpy": "2.4.6",
+      "onnxruntime": "1.32.0",
+      "opencv-python-headless": "5.1.0.95",
+      "torch": "2.16.0",
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz x4"
+    },
+    "run": {
+      "run_id": "bench-a7dd23a710a5",
+      "kind": "bench",
+      "config_sha256": "a7dd23a710a57819901788721e957b43cd7a82a86b59c6d954d4e8fbe177b549",
+      "code_version": "9d1651a44fec",
+      "environment": {
+        "python": "3.11.18",
+        "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+        "numpy": "2.4.6",
+        "onnxruntime": "1.32.0",
+        "opencv-python-headless": "5.1.0.95",
+        "torch": "2.16.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz x4"
+      },
+      "inputs": []
+    }
+  }
+}

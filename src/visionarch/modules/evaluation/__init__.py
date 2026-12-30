@@ -1,30 +1,21 @@
-"""Evaluation metrics (numpy only): keypoint OKS / AP / PCK and run-to-run agreement.
+"""Public symbols of the evaluation module."""
 
-Shared by benchmarks (FP16 vs FP32, FM-RT-03), the data engine (baseline accuracy, M3), and training
-evaluation (M4) — one implementation, so every report computes the same numbers.
-"""
-
-from visionarch.modules.evaluation.compare import compare_runs, render_comparison
-from visionarch.modules.evaluation.keypoints import (
-    OKS_THRESHOLDS,
-    PoseSample,
-    PoseTruth,
-    average_precision,
-    greedy_match,
-    oks_matrix,
-    pck,
-    sigmas_for,
+from visionarch.modules.evaluation._ports import MetricPort
+from visionarch.modules.evaluation.api import (
+    BenchmarkPlan,
+    Limit,
+    benchmark,
+    evaluate,
+    gate,
+    pair_cases,
 )
 
 __all__ = [
-    "OKS_THRESHOLDS",
-    "PoseSample",
-    "PoseTruth",
-    "average_precision",
-    "compare_runs",
-    "greedy_match",
-    "oks_matrix",
-    "pck",
-    "render_comparison",
-    "sigmas_for",
+    "BenchmarkPlan",
+    "Limit",
+    "MetricPort",
+    "benchmark",
+    "evaluate",
+    "gate",
+    "pair_cases",
 ]

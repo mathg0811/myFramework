@@ -15,7 +15,10 @@ from visionarch.apps.config.loader import load_config
 pytestmark = pytest.mark.integration
 
 CONFIGS = sorted(
-    [*(REPO / "configs").glob("*.yaml"), *(REPO / "projects").glob("*/configs/*.yaml")]
+    [
+        *(REPO / "configs").glob("*.yaml"),
+        *(REPO / "projects/volleyball_pose/configs").glob("*.yaml"),
+    ]
 )
 
 

@@ -6,6 +6,11 @@ under **Changed**. Each release closes a milestone of [`docs/ROADMAP.md`](docs/R
 
 ## [Unreleased] — M2 Baseline Inference
 
+### Added
+- **Target architecture, provisional (D-064):** eight modules with machine-checked contracts, and the command
+  `visionarch-next` with `ingest`, `build`, `build approve`, `run`, `serve`, `evaluate`, and `bench`. It stands beside the
+  `visionarch` command. Examples with results: `projects/shapes_demo` and `projects/coco_check`.
+
 ### Changed
 - **Breaking: import paths.** `src/visionarch/` is split into four layers (D-058): `visionarch.core` and `ops` moved to
   `visionarch.shared`; `runtime`, `io`, and `telemetry` to `visionarch.adapters`; `tasks`, `guardrails`, `analysis`,

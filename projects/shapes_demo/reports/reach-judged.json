@@ -1,0 +1,71 @@
+{
+  "with_rule": {
+    "steps": 250,
+    "steps_without_command": [
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      226,
+      227,
+      229,
+      231,
+      232,
+      233,
+      234
+    ],
+    "error_mm_median_after_2s": 4.04,
+    "error_mm_p95_after_2s": 26.87,
+    "largest_speed_m_per_s": 0.5,
+    "lowest_position_m": [
+      0.12,
+      0.078
+    ],
+    "highest_position_m": [
+      0.74,
+      0.424
+    ],
+    "shield": {
+      "flag: table": 13,
+      "accept: table": 215
+    }
+  },
+  "without_rule": {
+    "steps": 250,
+    "steps_without_command": [
+      226,
+      227,
+      229,
+      231,
+      232,
+      233,
+      234
+    ],
+    "error_mm_median_after_2s": 4.28,
+    "error_mm_p95_after_2s": 162.28,
+    "largest_speed_m_per_s": 0.5,
+    "lowest_position_m": [
+      0.12,
+      0.078
+    ],
+    "highest_position_m": [
+      0.74,
+      0.424
+    ],
+    "shield": {
+      "flag: table": 36,
+      "accept: table": 207
+    }
+  }
+}

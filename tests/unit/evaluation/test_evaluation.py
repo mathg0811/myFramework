@@ -11,15 +11,14 @@ import pytest
 
 from visionarch.adapters.io.sinks.jsonl import JsonLinesSink, read_records
 from visionarch.apps.cli import EXIT_CONFIG, EXIT_OK, main
-from visionarch.modules.evaluation import (
+from visionarch.modules.evaluation.compare import compare_runs, render_comparison
+from visionarch.modules.evaluation.keypoints import (
     PoseSample,
     PoseTruth,
     average_precision,
-    compare_runs,
     greedy_match,
     oks_matrix,
     pck,
-    render_comparison,
     sigmas_for,
 )
 from visionarch.shared.core import (
