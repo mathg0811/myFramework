@@ -44,6 +44,24 @@
       {
         "level": "accept",
         "rule": "parity",
+        "target": "shape.xyxy_px",
+        "reason": ""
+      },
+      {
+        "level": "accept",
+        "rule": "parity",
+        "target": "shape.score",
+        "reason": ""
+      },
+      {
+        "level": "accept",
+        "rule": "parity",
+        "target": "shape.unmatched",
+        "reason": ""
+      },
+      {
+        "level": "accept",
+        "rule": "parity",
         "target": "light.score",
         "reason": ""
       },

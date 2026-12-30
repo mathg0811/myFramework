@@ -21,15 +21,21 @@ bright or dark. Limits: AP50 at least 0.90, light accuracy at least 0.95, every 
 | Ensemble of both | FP16 | — | — | — | — | 6.4 / 7.4 ms |
 
 FP16 makes the file smaller but not faster on a CPU. The FP32 and INT8 rows start from the same trained weights.
-For these two rows the light score could differ by 0.05 after conversion, instead of the 0.02 in `build.yaml`; their
-configurations are not in the repository.
+Their configurations
+are not in the repository. The accuracy reports of FP16 and INT8 were made again with commit `df9179b`; the code version
+inside them is that of the training.
 
-- All of them wait for a person's approval. None was released.
+- The candidates wait for a person's approval. None was released.
 - **The gate works:** the first model, trained on 48 videos, reached AP50 0.853 and was rejected. More data
   fixed it; the accuracy limits stayed.
-- **One check was taken out:** the comparison of boxes before and after conversion rejected the first model too, because it
-  compares them one by one and a box at the score threshold appears in only one of the two files. These configurations
-  compare only the light head; boxes are covered by the accuracy limits. See `DEFER` in [`HANDOFF.md`](../../STATE/HANDOFF.md).
+- **The comparison with the unconverted model tells the precisions apart.** Boxes are matched by overlap, on all 5,550 test
+  frames. The limits were set after measuring FP16, so for FP16 they only guard against later changes.
+
+  | Model | Boxes without a counterpart (limit 0.1 %) | Largest score difference (limit 0.02) | Result |
+  |-------|------|------|--------|
+  | `shapes` FP16 | 0.01 % | 0.004 | accepted |
+  | `shapes_b` FP16 | none | 0.004 | accepted |
+  | `shapes` INT8 | 2.08 % | 0.27 | rejected, although its AP50 is within the limit |
 - With equal seeds, a second run from nothing gave the same losses and metrics on the same machine.
 
 ### Running it
@@ -44,6 +50,7 @@ Videos of 150 frames that were not part of the dataset, from different seeds.
 - **Two models disturbed each other:** waiting threads of ONNX Runtime took the processor from the other model. Without
   them the ensemble's p99 fell from 22 to 11 ms in the first comparison.
 - HTTP: two images in a row kept their track; a request without an image got status 422.
+  With 64 sources open, further ones got 503 until one was closed.
 
 ### Closed loop
 A pointer follows a moving circle that it sees through the trained model. From frame 120 to 134 the lens is covered.

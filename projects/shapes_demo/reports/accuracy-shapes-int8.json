@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "content": {
-    "stage": "wait_approval",
+    "stage": "rejected",
     "report": {
       "subject": "shapes@b130b22d6906",
       "dataset": "shapes@1",
@@ -41,6 +41,24 @@
       }
     },
     "verdicts": [
+      {
+        "level": "reject",
+        "rule": "parity",
+        "target": "shape.xyxy_px",
+        "reason": "2.08% of the boxes have no counterpart, allowed are 0.10%"
+      },
+      {
+        "level": "reject",
+        "rule": "parity",
+        "target": "shape.score",
+        "reason": "2.08% of the boxes have no counterpart, allowed are 0.10%"
+      },
+      {
+        "level": "reject",
+        "rule": "parity",
+        "target": "shape.unmatched",
+        "reason": "2.08% of the boxes have no counterpart, allowed are 0.10%"
+      },
       {
         "level": "accept",
         "rule": "parity",
