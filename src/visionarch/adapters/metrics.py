@@ -6,6 +6,7 @@ import contextlib
 import io
 from collections import deque
 from collections.abc import Mapping
+from threading import Lock
 from typing import Any
 
 import numpy as np
@@ -95,29 +96,38 @@ class ClassAccuracy:
 
 
 class RunMetrics:
-    """Counters, and the latest durations of a run; memory stays bounded in a long one."""
+    """Counters, and the latest durations of a run; memory stays bounded in a long one.
+
+    Safe to share between threads, as in a server.
+    """
 
     def __init__(self) -> None:
         self.counts: dict[str, int] = {}
         self.seconds: dict[str, deque[float]] = {}
+        self._lock = Lock()
 
     def count(self, name: str, labels: Mapping[str, str]) -> None:
         """Add one under ``name{label=value}``."""
         inner = ",".join(f"{key}={value}" for key, value in sorted(labels.items()))
         key = f"{name}{{{inner}}}" if inner else name
-        self.counts[key] = self.counts.get(key, 0) + 1
+        with self._lock:
+            self.counts[key] = self.counts.get(key, 0) + 1
 
     def time(self, name: str, seconds: float) -> None:
         """Keep a duration."""
-        self.seconds.setdefault(name, deque(maxlen=KEPT_DURATIONS)).append(seconds)
+        with self._lock:
+            self.seconds.setdefault(name, deque(maxlen=KEPT_DURATIONS)).append(seconds)
 
     def summary(self) -> dict[str, object]:
         """Counts, and median and 99th percentile of the durations in milliseconds."""
+        with self._lock:
+            counts = dict(self.counts)
+            seconds = {name: tuple(values) for name, values in self.seconds.items()}
         times = {
             name: {
                 "p50_ms": round(float(np.percentile(values, 50)) * 1e3, 3),
                 "p99_ms": round(float(np.percentile(values, 99)) * 1e3, 3),
             }
-            for name, values in self.seconds.items()
+            for name, values in seconds.items()
         }
-        return {"counts": dict(sorted(self.counts.items())), "seconds": times}
+        return {"counts": dict(sorted(counts.items())), "seconds": times}

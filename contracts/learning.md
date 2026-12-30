@@ -150,7 +150,7 @@
 ## 3. Behaviour
 | Function | Guarantee |
 |----------|-----------|
-| `check_job` | Every problem of a job at once, before a costly run: a loss without a head, a head with neither loss nor freeze entry, an empty split, the same split twice |
+| `check_job` | Every problem of a job at once, before a costly run: a loss without a head, a head with neither loss nor freeze entry, a freeze entry that names no part, nothing left to train, an empty split, the same split twice |
 | `train` | A finished `ModelArtifact` of format `torch`. `resume_from` continues from a checkpoint |
 | `submit`, `collect` | Sends the job as a JSON document; the remote side rebuilds the identical job. `None` until it is finished |
 | `export` | A new artifact in another format with the same `ModelSpec`. Conversion needs PyTorch, therefore it belongs here |

@@ -76,6 +76,13 @@ def test_check_job_names_every_problem_and_corrupt_checkpoint_is_reported() -> N
         train=replace(good.train, loss_weights={"person": 1.0, "typo": 1.0}, val_split="train"),
     )
     assert {v.target for v in check_job(bad)} == {"loss_weights", "heads", "val_split"}
+    typo = replace(good, train=replace(good.train, freeze=("neck",)))
+    assert {v.target for v in check_job(typo)} == {"freeze"}
+    heads = tuple(head.name for head in good.model.heads)
+    idle = replace(good, train=replace(good.train, freeze=("backbone", *heads)))
+    assert {v.reason for v in check_job(idle)} == {"nothing is left to train"}
+    no_loss = replace(good, train=replace(good.train, freeze=heads, loss_weights={}))
+    assert {v.reason for v in check_job(no_loss)} == {"nothing is left to train"}
     store = Store()
     file = train(good, Reader(), store, Tracker()).files[0]
     store.files[file.uri] = b"changed"

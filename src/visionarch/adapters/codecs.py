@@ -14,6 +14,12 @@ from visionarch.shared.types import Array, Head, HeadSpec, ModelSpec, Observatio
 Sizes = list[tuple[int, int, float]]  # height, width, and scale of each image
 
 
+def _sizes(context: object) -> Sizes:
+    if not isinstance(context, list):
+        raise ContractViolationError("decode needs the context that encode returned")
+    return context
+
+
 class _ImageCodec:
     """Letterboxed images as one batch; subclasses decode."""
 
@@ -61,8 +67,7 @@ class GridCodec(_ImageCodec):
         self, tensors: Mapping[str, Array], context: object
     ) -> tuple[Mapping[str, Head], ...]:
         """One dictionary of heads per image."""
-        assert isinstance(context, list)
-        sizes: Sizes = context
+        sizes = _sizes(context)
         return tuple(
             {head.name: self._head(head, tensors[head.name][i], size) for head in self.spec.heads}
             for i, size in enumerate(sizes)
@@ -93,8 +98,7 @@ class YoloxCodec(_ImageCodec):
         self, tensors: Mapping[str, Array], context: object
     ) -> tuple[Mapping[str, Head], ...]:
         """Boxes of all classes under the one head of the definition."""
-        assert isinstance(context, list)
-        sizes: Sizes = context
+        sizes = _sizes(context)
         (raw,) = tensors.values()
         cells = np.concatenate([self._cells(stride) for stride in (8, 16, 32)])
         if raw.shape[1] != len(cells):

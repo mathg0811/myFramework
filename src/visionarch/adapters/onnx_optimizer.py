@@ -13,7 +13,11 @@ from onnxruntime.quantization import CalibrationDataReader, QuantFormat, QuantTy
 from onnxruntime.quantization.shape_inference import quant_pre_process
 
 from visionarch.adapters.files import FileStore
-from visionarch.shared.errors import InvalidInputError
+from visionarch.shared.errors import (
+    ContractViolationError,
+    DependencyFailureError,
+    InvalidInputError,
+)
 from visionarch.shared.types import (
     Array,
     FileRef,
@@ -65,24 +69,37 @@ class OnnxOptimizer:
             return artifact.files
         if plan.precision not in {"fp16", "int8"}:
             raise InvalidInputError(f"unknown precision {plan.precision!r}")
+        rows = _Calibration(self._codec(artifact.spec), calibration)
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "model.onnx"
-            if plan.precision == "fp16":
-                model = float16.convert_float_to_float16(onnx.load(str(source)))
-                onnx.save(model, str(target))
-            else:
-                prepared = Path(folder) / "prepared.onnx"
-                quant_pre_process(str(source), str(prepared), skip_symbolic_shape=True)
-                quantize_static(
-                    str(prepared),
-                    str(target),
-                    _Calibration(self._codec(artifact.spec), calibration),
-                    quant_format=QuantFormat.QDQ,
-                    per_channel=True,
-                    activation_type=QuantType.QUInt8,
-                    weight_type=QuantType.QInt8,
-                    op_types_to_quantize=list(plan.params.get("operators", ["Conv"])),
-                )
-            onnx.checker.check_model(str(target))
+            try:
+                if plan.precision == "fp16":
+                    model = float16.convert_float_to_float16(onnx.load(str(source)))
+                    onnx.save(model, str(target))
+                else:
+                    _quantize(source, target, rows, list(plan.params.get("operators", ["Conv"])))
+            except Exception as error:  # the libraries have no common base class
+                raise DependencyFailureError(
+                    f"{source.name} to {plan.precision}: {error}"
+                ) from error
+            try:
+                onnx.checker.check_model(str(target))
+            except Exception as error:
+                raise ContractViolationError(f"the converted file is invalid: {error}") from error
             name = f"{source.stem}-{plan.precision}.onnx"
             return (self._store.save(name, target.read_bytes()),)
+
+
+def _quantize(source: Path, target: Path, rows: _Calibration, operators: list[str]) -> None:
+    prepared = target.with_name("prepared.onnx")
+    quant_pre_process(str(source), str(prepared), skip_symbolic_shape=True)
+    quantize_static(
+        str(prepared),
+        str(target),
+        rows,
+        quant_format=QuantFormat.QDQ,
+        per_channel=True,
+        activation_type=QuantType.QUInt8,
+        weight_type=QuantType.QInt8,
+        op_types_to_quantize=operators,
+    )

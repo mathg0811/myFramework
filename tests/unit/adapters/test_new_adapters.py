@@ -1,7 +1,11 @@
 """Adapters of the target architecture against real libraries and real files."""
 
+import hashlib
+import http.client
+import io
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,6 +23,7 @@ from visionarch.adapters.files import (
     LabelFolder,
     Sinks,
     steps_to_review,
+    write_atomic,
     write_document,
 )
 from visionarch.adapters.iou_tracker import IouTracker
@@ -39,6 +44,7 @@ from visionarch.shared.types import (
     Decision,
     EvaluationReport,
     Event,
+    FileRef,
     Head,
     HeadSpec,
     Label,
@@ -367,3 +373,114 @@ def test_run_metrics_summarize() -> None:
         "counts": {"verdict{level=flag,rule=speed}": 1},
         "seconds": {"total": {"p50_ms": 2.0, "p99_ms": 2.0}},
     }
+
+
+class Answer(io.BytesIO):
+    """What ``urlopen`` returns."""
+
+
+@pytest.mark.unit
+def test_a_bad_download_is_not_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    good, answers = b"model", [b"half", b"model"]
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_, **__: Answer(answers.pop(0)))
+    file = FileRef("https://host/a%20b.onnx?token=x/y", hashlib.sha256(good).hexdigest(), 5)
+    store = FileStore(tmp_path)
+    with pytest.raises(DependencyFailureError):
+        store.path(file)
+    assert not list(tmp_path.iterdir())
+    assert store.load(file) == good
+    assert store.path(file).name.endswith("-a b.onnx")
+    assert not answers
+
+
+@pytest.mark.unit
+def test_a_damaged_copy_of_a_remote_file_is_fetched_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_, **__: Answer(b"model"))
+    file = FileRef("https://host/m.onnx", hashlib.sha256(b"model").hexdigest(), 5)
+    store = FileStore(tmp_path)
+    store.path(file).write_bytes(b"damaged")
+    assert store.load(file) == b"model"
+
+
+@pytest.mark.unit
+def test_a_broken_connection_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object, **__: object) -> None:
+        raise http.client.IncompleteRead(b"")
+
+    monkeypatch.setattr("urllib.request.urlopen", fail)
+    with pytest.raises(DependencyUnavailableError):
+        FileStore(tmp_path).path(FileRef("https://host/m.onnx", "0" * 64, 5))
+
+
+@pytest.mark.unit
+def test_two_writers_of_one_file_do_not_share_a_temporary_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    used: list[Path] = []
+    write = Path.write_bytes
+
+    def note(path: Path, content: bytes) -> int:
+        used.append(path)
+        return write(path, content)
+
+    monkeypatch.setattr(Path, "write_bytes", note)
+    write_atomic(tmp_path / "a", b"1")
+    write_atomic(tmp_path / "a", b"2")
+    assert used[0] != used[1]
+    assert [path.name for path in tmp_path.iterdir()] == ["a"]
+
+
+@pytest.mark.unit
+def test_registry_ignores_files_that_are_no_release(tmp_path: Path) -> None:
+    (tmp_path / "m").mkdir()
+    (tmp_path / "m" / "notes.json").write_text("{}")
+    with pytest.raises(InvalidInputError):
+        ModelRegistry(tmp_path).get("m@1")
+
+
+@pytest.mark.unit
+def test_optimizer_converts_errors_of_its_libraries(tmp_path: Path) -> None:
+    store = FileStore(tmp_path)
+    model = replace(
+        artifact("red", *SPEC.heads), spec=SPEC, files=(store.save("red.onnx", b"no model"),)
+    )
+    optimizer = OnnxOptimizer(store, GridCodec)
+    for precision in ("fp16", "int8"):
+        with pytest.raises(DependencyFailureError):
+            optimizer.optimize(model, OptimizePlan(precision, "onnx"), (camera("cam", 0),))
+
+
+@pytest.mark.unit
+def test_foreign_context_and_memory_break_the_contract() -> None:
+    with pytest.raises(ContractViolationError):
+        GridCodec(SPEC).decode({}, None)
+    with pytest.raises(ContractViolationError):
+        IouTracker("person").finish(None)
+
+
+@pytest.mark.unit
+def test_no_time_left_is_a_timeout(tmp_path: Path) -> None:
+    red_file(tmp_path)
+    with pytest.raises(DependencyTimeoutError):
+        OrtRuntime(tmp_path / "red.onnx").run({}, 0.0)
+
+
+@pytest.mark.unit
+def test_run_metrics_count_every_call_of_several_threads() -> None:
+    metrics = RunMetrics()
+
+    def work(number: int) -> None:
+        for step in range(500):
+            metrics.count("steps", {})
+            metrics.time(f"{number}-{step}", 0.1)
+            if step % 100 == 0:
+                metrics.summary()
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(work, range(8)))
+    assert metrics.counts == {"steps": 4000}
+    assert len(metrics.seconds) == 4000

@@ -16,7 +16,11 @@ from tests.fakes import Store, Tracker
 
 from visionarch.modules.data import DatasetPlan, build_version
 from visionarch.modules.learning import TrainingJob, TrainSpec, export, train
-from visionarch.shared.errors import DependencyFailureError, InvalidInputError
+from visionarch.shared.errors import (
+    DependencyFailureError,
+    DependencyUnavailableError,
+    InvalidInputError,
+)
 from visionarch.shared.types import (
     Clock,
     FileRef,
@@ -166,6 +170,7 @@ def test_mistakes_are_errors() -> None:
     for model in (
         replace(job.model, backbone="unknown"),
         replace(job.model, params={"backbone": {"typo": 1}}),
+        replace(job.model, backbone="torchvision_resnet", params={"backbone": {"depth": 19}}),
         replace(job.model, inputs=(StreamSpec("image", StreamKind.IMAGE, (50, 64, 3)),)),
     ):
         with pytest.raises(InvalidInputError):
@@ -173,3 +178,25 @@ def test_mistakes_are_errors() -> None:
     wrong = replace(job, train=replace(job.train, params={"learning_rate": 1}))
     with pytest.raises(InvalidInputError):
         train(wrong, Squares(), store, Tracker())
+
+
+@pytest.mark.train
+def test_a_checkpoint_of_another_model_and_a_missing_device_are_named() -> None:
+    store, job = Store(), make_job(epochs=1)
+    first = train(job, Squares(), store, Tracker())
+    wider = replace(job, model=replace(job.model, params={"backbone": {"width": 32}}))
+    with pytest.raises(InvalidInputError, match="does not fit"):
+        train(wider, Squares(), store, Tracker(), resume_from=first.files[0])
+    elsewhere = replace(job, train=replace(job.train, params={"device": "cuda:99"}))
+    with pytest.raises(DependencyUnavailableError):
+        train(elsewhere, Squares(), store, Tracker())
+
+
+@pytest.mark.train
+def test_a_torchvision_backbone_trains_and_exports() -> None:
+    store, job = Store(), make_job(epochs=1, samples=8)
+    job = replace(job, model=replace(job.model, backbone="torchvision_resnet", params={}))
+    exported = export(train(job, Squares(), store, Tracker()), "onnx", store)
+    session = ort.InferenceSession(store.files[exported.files[0].uri])
+    found = session.run(None, {"images": np.zeros((1, 3, 48, 64), np.float32)})
+    assert [value.shape for value in found] == [(1, 48, 6), (1, 1)]

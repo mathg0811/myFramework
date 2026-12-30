@@ -41,4 +41,5 @@ class ModelRegistry:
         return read_document(Release, self._root / name / f"{number}.json").artifact
 
     def _numbers(self, name: str) -> list[int]:
-        return sorted(int(path.stem) for path in (self._root / name).glob("*.json"))
+        files = (self._root / name).glob("*.json")
+        return sorted(int(path.stem) for path in files if path.stem.isdecimal())

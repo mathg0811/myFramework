@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
-import os
 import shutil
-import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Protocol, TypeVar
+from urllib.parse import unquote, urlsplit
+from uuid import uuid4
 
 from visionarch.shared.errors import (
     DependencyFailureError,
@@ -23,12 +25,27 @@ from visionarch.shared.types import Event, FileRef, Label, ReviewItem, StepRecor
 T = TypeVar("T")
 
 
+@contextmanager
+def _replacing(path: Path) -> Iterator[Path]:
+    """A temporary file of its own beside the target; it takes the place only on success."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{uuid4().hex}")
+    try:
+        yield temporary
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def write_atomic(path: Path, content: bytes) -> None:
     """Write beside the target, then replace it: a crash never leaves half a file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}")
-    temporary.write_bytes(content)
-    temporary.replace(path)
+    with _replacing(path) as temporary:
+        temporary.write_bytes(content)
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def write_document(path: Path, value: object) -> None:
@@ -65,41 +82,49 @@ class FileStore:
         source = Path(uri)
         if not source.is_file():
             raise InvalidInputError(f"{uri} does not exist")
-        with source.open("rb") as file:
-            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        digest = _sha256(source)
         name = f"{digest[:16]}{source.suffix.lower()}"
         target = self._inside(name)
         if not target.exists():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            partial = target.with_name(f".{name}")
-            shutil.copyfile(source, partial)
-            partial.replace(target)
+            with _replacing(target) as partial:
+                shutil.copyfile(source, partial)
         return FileRef(name, digest, source.stat().st_size)
 
     def path(self, file: FileRef) -> Path:
         """Local path of a verified file."""
-        remote = file.uri.startswith("https://")
-        path = self._inside(f"{file.sha256[:16]}-{Path(file.uri).name}" if remote else file.uri)
-        if remote and not path.exists():
-            self._fetch(file.uri, path)
+        if file.uri.startswith("https://"):
+            name = Path(unquote(urlsplit(file.uri).path)).name
+            path = self._inside(f"{file.sha256[:16]}-{name}")
+            if not path.is_file() or _sha256(path) != file.sha256:
+                self._fetch(file, path)
+            return path
+        path = self._inside(file.uri)
         if not path.is_file():
             raise InvalidInputError(f"{file.uri} is not in {self.root}")
-        with path.open("rb") as content:
-            digest = hashlib.file_digest(content, "sha256").hexdigest()
-        if digest != file.sha256:
-            raise DependencyFailureError(f"{file.uri}: the content does not match its hash")
+        _require_hash(file, path)
         return path
 
     def load(self, file: FileRef) -> bytes:
         """Verified content."""
         return self.path(file).read_bytes()
 
-    def _fetch(self, url: str, path: Path) -> None:
-        try:
-            with urllib.request.urlopen(url, timeout=self._timeout_s) as response:
-                write_atomic(path, response.read())
-        except (urllib.error.URLError, TimeoutError) as error:
-            raise DependencyUnavailableError(f"cannot fetch {url}: {error}") from error
+    def _fetch(self, file: FileRef, path: Path) -> None:
+        """Only verified content gets the final name, so a bad download can be repeated."""
+        with _replacing(path) as partial:
+            try:
+                with (
+                    urllib.request.urlopen(file.uri, timeout=self._timeout_s) as response,
+                    partial.open("wb") as target,
+                ):
+                    shutil.copyfileobj(response, target)
+            except (OSError, http.client.HTTPException) as error:
+                raise DependencyUnavailableError(f"cannot fetch {file.uri}: {error}") from error
+            _require_hash(file, partial)
+
+
+def _require_hash(file: FileRef, path: Path) -> None:
+    if _sha256(path) != file.sha256:
+        raise DependencyFailureError(f"{file.uri}: the content does not match its hash")
 
 
 class Sink(Protocol):

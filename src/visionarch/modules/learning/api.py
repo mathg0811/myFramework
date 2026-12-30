@@ -61,6 +61,11 @@ def check_job(job: TrainingJob) -> tuple[Verdict, ...]:
         problems.append(("loss_weights", "a loss names no head of the model"))
     if not names - set(job.train.freeze) <= set(job.train.loss_weights):
         problems.append(("heads", "a head has neither a loss nor a freeze entry"))
+    parts = names | {"backbone"}
+    if not set(job.train.freeze) <= parts:
+        problems.append(("freeze", "an entry names no part of the model"))
+    if not job.train.loss_weights or parts <= set(job.train.freeze):
+        problems.append(("freeze", "nothing is left to train"))
     if not job.train.dataset.splits.get(job.train.train_split):
         problems.append(("train_split", "the split is empty"))
     if job.train.train_split == job.train.val_split:

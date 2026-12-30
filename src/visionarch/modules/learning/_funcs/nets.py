@@ -5,10 +5,11 @@ from __future__ import annotations
 import torch
 from torch import Tensor, nn
 
-from visionarch.shared.errors import InvalidInputError
+from visionarch.shared.errors import DependencyUnavailableError, InvalidInputError
 from visionarch.shared.types import HeadSpec, ModelSpec, StreamKind
 
 STRIDE = 8
+RESNET_DEPTHS = (18, 34, 50, 101, 152)
 
 
 def _block(inputs: int, outputs: int, stride: int) -> nn.Sequential:
@@ -35,8 +36,12 @@ def _tiny_conv(width: int = 32) -> tuple[nn.Module, int]:
 
 def _torchvision_resnet(depth: int = 18) -> tuple[nn.Module, int]:
     """The first stages of a torchvision ResNet, up to stride 8."""
-    import torchvision
-
+    if depth not in RESNET_DEPTHS:
+        raise InvalidInputError(f"no ResNet of depth {depth}: {list(RESNET_DEPTHS)}")
+    try:
+        import torchvision
+    except ModuleNotFoundError as error:
+        raise DependencyUnavailableError("this backbone needs torchvision") from error
     net = getattr(torchvision.models, f"resnet{depth}")(weights=None)
     stages = [net.conv1, net.bn1, net.relu, net.maxpool, net.layer1, net.layer2]
     return nn.Sequential(*stages), net.layer2[-1].bn2.num_features if depth < 50 else 512

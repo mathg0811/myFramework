@@ -56,6 +56,8 @@ class OrtRuntime:
 
     def run(self, tensors: Mapping[str, Array], timeout_s: float | None) -> Mapping[str, Array]:
         """Execute once; a run over time is terminated between two operators."""
+        if timeout_s is not None and timeout_s <= 0:
+            raise DependencyTimeoutError("no time left for the model")
         feed = {
             name: value.astype(self._types.get(name, value.dtype), copy=False)
             for name, value in tensors.items()

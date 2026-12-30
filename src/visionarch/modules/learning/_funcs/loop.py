@@ -13,7 +13,11 @@ from torch import Tensor
 from torch.nn import functional
 
 from visionarch.modules.learning._funcs.nets import STRIDE, BoxesHead, Network, input_size
-from visionarch.shared.errors import DependencyFailureError, InvalidInputError
+from visionarch.shared.errors import (
+    DependencyFailureError,
+    DependencyUnavailableError,
+    InvalidInputError,
+)
 from visionarch.shared.funcs.letterbox import letterbox
 from visionarch.shared.types import Array, Head, ModelSpec
 
@@ -105,7 +109,10 @@ class Trainer:
         torch.manual_seed(seed)
         self.spec, self.seed, self.epochs, self.done = spec, seed, epochs, 0
         self.options = _options(params)
-        self.net = Network(spec).to(self.options["device"])
+        try:
+            self.net = Network(spec).to(self.options["device"])
+        except (RuntimeError, AssertionError) as error:  # PyTorch raises both for a missing device
+            raise DependencyUnavailableError(f"{self.options['device']}: {error}") from error
 
     def load(self, content: bytes, *, weights_only: bool) -> None:
         """Continue a checkpoint, or start from weights that fit by name and shape."""
@@ -114,8 +121,13 @@ class Trainer:
         except (pickle.UnpicklingError, RuntimeError, EOFError) as error:
             raise DependencyFailureError(f"not a readable checkpoint: {error}") from error
         if not weights_only:
-            self.net.load_state_dict(state["network"])
-            self.done = int(state["epochs"])
+            try:
+                self.net.load_state_dict(state["network"])
+                self.done = int(state["epochs"])
+            except (KeyError, TypeError, RuntimeError) as error:
+                raise InvalidInputError(
+                    f"the checkpoint does not fit the model: {error}"
+                ) from error
             return
         own = self.net.state_dict()
         given = state.get("network", state)
